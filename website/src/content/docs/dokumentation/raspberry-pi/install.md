@@ -37,9 +37,10 @@ because it needs a token that is valid for 24 hours only.
 
    ```bash
    docker compose version
+   docker info
    ```
 
-   You should see a version number and no permission error.
+   You should see the Compose version, then the daemon details with no permission error.
 
 ## Get the client files
 
@@ -48,12 +49,13 @@ sudo apt install -y git
 git clone --depth 1 https://github.com/Open-Locker/Open-Locker.git
 cd Open-Locker/locker-client
 cp .env.example .env
+chmod 600 .env
 mkdir -p config data
 chmod 700 data
 cp locker-config.yml.example config/locker-config.yml
 ```
 
-Keep `data/` private. It will hold the client's MQTT login. Never use `chmod 777` on it.
+Keep `.env` and `data/` private. `.env` will hold the token and the bootstrap password, and `data/` will hold the client's MQTT login. Never use `chmod 777` on them.
 
 ## Point the client at the adapter
 

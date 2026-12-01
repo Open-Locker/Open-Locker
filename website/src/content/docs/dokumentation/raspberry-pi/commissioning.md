@@ -14,8 +14,9 @@ bank shows as online in the admin panel.
 - The client files from [Install the client](/dokumentation/raspberry-pi/install/).
 - An admin account on the backend, with the `lockerbank.configure` permission.
 - From your backend's administrator:
-  - The broker URL, for example `mqtts://mqtt.example.com:8883`. The certificate must chain to a
-    CA in the Pi's system store. Certificate checks cannot be turned off.
+  - The broker URL, for example `mqtts://mqtt.example.com:8883`. The certificate must come from a
+    public CA. The client runs in its own container, so a CA installed on the Pi does not count, and a
+    private CA is not supported. Certificate checks cannot be turned off.
   - The bootstrap user and password: the backend's `MQTT_PROVISIONING_USERNAME` and
     `MQTT_PROVISIONING_PASSWORD`.
 
@@ -51,7 +52,7 @@ There are no screenshots of these steps yet. The labels below come from the pane
    docker compose logs -f locker-client
    ```
 
-3. The client enrolls within 30 seconds. If enrollment fails, the log shows `Fatal startup error`
+3. After it connects to the broker, the client waits up to 30 seconds for the backend to answer. If enrollment fails, the log shows `Fatal startup error`
    and the container restarts. See [Troubleshooting](/dokumentation/raspberry-pi/troubleshooting/#enrollment).
 
 The client reads the token only until it has its own login in `data/`. After that, the token in

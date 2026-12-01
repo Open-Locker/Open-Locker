@@ -14,8 +14,10 @@ Anschließend erscheint der Schrank im Admin-Panel als online.
 - Die Client-Dateien aus [Client installieren](/de/dokumentation/raspberry-pi/install/).
 - Ein Admin-Konto im Backend mit der Berechtigung `lockerbank.configure`.
 - Von der Administration des Backends:
-  - Die Broker-URL, zum Beispiel `mqtts://mqtt.example.com:8883`. Das Zertifikat muss auf eine CA im
-    Systemspeicher des Pi zurückgehen. Die Zertifikatsprüfung lässt sich nicht abschalten.
+  - Die Broker-URL, zum Beispiel `mqtts://mqtt.example.com:8883`. Das Zertifikat muss von einer
+    öffentlichen CA stammen. Der Client läuft in seinem eigenen Container, eine auf dem Pi installierte CA
+    zählt also nicht, und eine private CA wird nicht unterstützt. Die Zertifikatsprüfung lässt sich nicht
+    abschalten.
   - Bootstrap-Benutzer und -Passwort: `MQTT_PROVISIONING_USERNAME` und `MQTT_PROVISIONING_PASSWORD`
     des Backends.
 
@@ -52,7 +54,8 @@ Panels.
    docker compose logs -f locker-client
    ```
 
-3. Der Client registriert sich innerhalb von 30 Sekunden. Schlägt das fehl, zeigt das Log
+3. Nach der Verbindung zum Broker wartet der Client bis zu 30 Sekunden auf die Antwort des Backends. Schlägt die
+   Registrierung fehl, zeigt das Log
    `Fatal startup error`, und der Container startet neu. Siehe
    [Fehlerbehebung](/de/dokumentation/raspberry-pi/troubleshooting/#registrierung).
 

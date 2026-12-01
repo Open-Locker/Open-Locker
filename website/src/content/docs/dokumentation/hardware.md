@@ -39,9 +39,10 @@ separately once there is a repeatable cabinet design.
   referenced in this document.
 - Use neutral technical names when sourcing parts. Marketplace titles often
   contain marketing language that is not useful for documentation.
-- The Modbus relay board must be the Waveshare board listed below because the
-  current implementation depends on verified Waveshare-specific flash and
-  digital-input behavior. See
+- Current client images drive the RS485 lock panel. The Waveshare relay board
+  listed below works only with the legacy image `client-v1.0.0-beta.1`, which
+  depends on its Waveshare-specific flash and digital-input behavior. See
+  [ADR-0089](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0089-rs485-lock-board-behind-a-protocol-neutral-bus-port.md) and
   [`docs/adr/0004-waveshare-hardware-flash-and-supported-boards.md`](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0004-waveshare-hardware-flash-and-supported-boards.md).
 - Cable lengths depend on cabinet size and wire routing.
 - Power supply sizing depends on the number of compartments, locks, and relay
@@ -139,7 +140,7 @@ These parts are shared by both build profiles unless noted otherwise.
 
 | Item | Typical quantity | Notes | Example link |
 | --- | --- | --- | --- |
-| 8-channel Modbus RTU relay board with digital inputs | 1 per up to 8 compartments | Required part. Use the Waveshare `Modbus RTU Relay (D)` board because the current software uses its flash and digital-input features. Each compartment needs one relay output and one digital input. | [Waveshare relay board](https://www.amazon.de/dp/B0CRKPYVSN) |
+| 8-channel Modbus RTU relay board with digital inputs | 1 per up to 8 compartments | Legacy image `client-v1.0.0-beta.1` only. Current images use the [RS485 lock panel](/dokumentation/raspberry-pi/parts/#lock-panel-and-locks) instead. Each compartment needs one relay output and one digital input. | [Waveshare relay board](https://www.amazon.de/dp/B0CRKPYVSN) |
 | 12 V cabinet lock with feedback switch | 1 per compartment | Use a lock variant with an integrated status or detection switch if possible. Exact mounting depends on the cabinet material and door design. | [Example A](https://www.amazon.de/dp/B07B9WMKG2), [Example B](https://www.amazon.de/dp/B071WBDFZR) |
 | Rectifier diode `1N4007` | 1 per lock | Recommended as a flyback protection diode across inductive 12 V loads such as cabinet locks. | [Example diodes](https://www.amazon.de/Doradus-100pcs-1n4007-in4007-Gleichrichterdiode/dp/B01D2UEBSQ?source=ps-sl-shoppingads-lpcontext&ref_=fplfs&psc=1&smid=A32CPP7DOUV3) |
 | 12 V DC power supply | 1 per cabinet | Size the power supply for the maximum number of simultaneously active locks plus controller and relay board overhead. | [Example PSU](https://www.amazon.de/dp/B07GFFG1BQ) |
@@ -162,7 +163,7 @@ full list.
 | Item | Typical quantity | Notes | Example link |
 | --- | --- | --- | --- |
 | Raspberry Pi 4 or 5 | 1 per cabinet controller | The current build uses a Raspberry Pi 4 with 4 GB RAM. | No fixed supplier |
-| USB to RS485 adapter | 1 | Used to connect the Raspberry Pi to the Modbus RTU relay board. | [Waveshare USB to RS485 adapter](https://www.amazon.de/dp/B0B87D9LNC) |
+| USB to RS485 adapter | 1 | Connects the Raspberry Pi to the RS485 lock panel, or to the relay board on the legacy image. | [Waveshare USB to RS485 adapter](https://www.amazon.de/dp/B0B87D9LNC) |
 | 12 V to 5 V DC-DC converter | 1 | Used to power the Raspberry Pi from the cabinet's 12 V supply. | [Example DC-DC converter](https://www.amazon.de/dp/B09PFV3SWN) |
 
 ## ESP-Based Build Status

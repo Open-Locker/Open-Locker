@@ -20,9 +20,9 @@ Ob der Container ständig neu startet, zeigt `docker compose ps`.
 | --- | --- | --- |
 | `PROVISIONING_TOKEN is required for first-time provisioning` | Der Client hat noch keinen Login, und `.env` enthält kein Token | `PROVISIONING_TOKEN` setzen, dann `docker compose up -d` |
 | `Invalid or expired provisioning token.` | Das Token wurde benutzt, ersetzt oder ist älter als 24 Stunden | **Provisionierung neu starten** wählen, das neue Token in `.env` eintragen und den Client neu starten |
-| `Provisioning timed out` | Innerhalb von 30 Sekunden kam keine Antwort vom Backend | `MQTT_BROKER_URL`, Bootstrap-Benutzer und -Passwort prüfen und ob der Pi den Broker erreicht |
+| `Provisioning timed out` | Die Verbindung zum Broker stand, aber das Backend antwortete nicht innerhalb von 30 Sekunden | `MQTT_BROKER_URL`, Bootstrap-Benutzer und -Passwort prüfen und ob der Pi den Broker erreicht |
 | `Missing MQTT_DEFAULT_USERNAME or MQTT_DEFAULT_PASSWORD environment variables` | Der Bootstrap-Login fehlt in `.env` | Beide setzen, aus `MQTT_PROVISIONING_USERNAME` und `MQTT_PROVISIONING_PASSWORD` des Backends |
-| Das Log zeigt einen Zertifikatsfehler | Das Zertifikat des Brokers geht auf keine CA im Speicher des Pi zurück, oder sein Name passt nicht zur URL | Ein Zertifikat einer öffentlichen CA verwenden. Die Prüfung lässt sich nicht abschalten |
+| Das Log zeigt einen Zertifikatsfehler | Das Zertifikat des Brokers stammt von keiner öffentlichen CA, oder sein Name passt nicht zur URL | Ein Zertifikat einer öffentlichen CA verwenden. Die Prüfung lässt sich nicht abschalten |
 
 ## Schlosspanel
 

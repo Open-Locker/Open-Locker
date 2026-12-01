@@ -39,9 +39,10 @@ USB-RS485-Adapter zeigt. Gestartet wird der Client auf der
 
    ```bash
    docker compose version
+   docker info
    ```
 
-   Es sollte eine Versionsnummer erscheinen und kein Berechtigungsfehler.
+   Es sollte die Compose-Version erscheinen, dann die Angaben zum Daemon ohne Berechtigungsfehler.
 
 ## Client-Dateien holen
 
@@ -50,12 +51,13 @@ sudo apt install -y git
 git clone --depth 1 https://github.com/Open-Locker/Open-Locker.git
 cd Open-Locker/locker-client
 cp .env.example .env
+chmod 600 .env
 mkdir -p config data
 chmod 700 data
 cp locker-config.yml.example config/locker-config.yml
 ```
 
-`data/` privat halten. Dort liegt später der MQTT-Login des Clients. Nie `chmod 777` darauf
+`.env` und `data/` privat halten. In `.env` stehen später das Token und das Bootstrap-Passwort, in `data/` der MQTT-Login des Clients. Nie `chmod 777` darauf
 anwenden.
 
 ## Client auf den Adapter einstellen

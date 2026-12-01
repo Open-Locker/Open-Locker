@@ -41,9 +41,11 @@ dokumentiert werden, sobald es ein wiederholbares Schrankdesign gibt.
 - Für die Beschaffung verwenden wir möglichst neutrale technische
   Bezeichnungen. Marketplace-Titel enthalten oft Marketing-Sprache, die für
   die Dokumentation wenig hilfreich ist.
-- Das Modbus-Relaisboard muss das unten genannte Waveshare-Board sein, weil die
-  aktuelle Implementierung auf verifiziertem Waveshare-spezifischem Flash- und
+- Aktuelle Client-Images steuern das RS485-Schlosspanel. Das unten genannte
+  Waveshare-Relaisboard funktioniert nur mit dem Legacy-Image
+  `client-v1.0.0-beta.1`, das auf seinem Waveshare-spezifischen Flash- und
   Digital-Input-Verhalten basiert. Siehe
+  [ADR-0089](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0089-rs485-lock-board-behind-a-protocol-neutral-bus-port.md) und
   [`docs/adr/0004-waveshare-hardware-flash-and-supported-boards.md`](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0004-waveshare-hardware-flash-and-supported-boards.md).
 - Kabellängen hängen von der Schrankgröße und der Kabelführung ab.
 - Die Dimensionierung des Netzteils hängt von der Anzahl der Fächer,
@@ -136,7 +138,7 @@ Diese Teile gelten für beide Build-Profile, sofern nicht anders angegeben.
 
 | Teil | Typische Menge | Hinweise | Beispiellink |
 | --- | --- | --- | --- |
-| 8-Kanal-Modbus-RTU-Relaisboard mit Digitaleingängen | 1 pro bis zu 8 Fächern | Erforderliches Teil. Verwendet das Waveshare `Modbus RTU Relay (D)` Board, weil die aktuelle Software dessen Flash- und Digital-Input-Funktionen nutzt. Pro Fach wird ein Relaisausgang und ein Digitaleingang benötigt. | [Waveshare-Relaisboard](https://www.amazon.de/dp/B0CRKPYVSN) |
+| 8-Kanal-Modbus-RTU-Relaisboard mit Digitaleingängen | 1 pro bis zu 8 Fächern | Nur Legacy-Image `client-v1.0.0-beta.1`. Aktuelle Images nutzen stattdessen das [RS485-Schlosspanel](/de/dokumentation/raspberry-pi/parts/#schlosspanel-und-schlösser). Pro Fach wird ein Relaisausgang und ein Digitaleingang benötigt. | [Waveshare-Relaisboard](https://www.amazon.de/dp/B0CRKPYVSN) |
 | 12-V-Schrankschloss mit Rückmeldekontakt | 1 pro Fach | Wenn möglich, ein Schloss mit integriertem Status- oder Erkennungsschalter verwenden. Die konkrete Montage hängt vom Schrankmaterial und Türdesign ab. | [Beispiel A](https://www.amazon.de/dp/B07B9WMKG2), [Beispiel B](https://www.amazon.de/dp/B071WBDFZR) |
 | Gleichrichterdiode `1N4007` | 1 pro Schloss | Empfohlen als Freilaufdiode parallel zu induktiven 12-V-Lasten wie Schrankschlössern. | [Beispiel-Dioden](https://www.amazon.de/Doradus-100pcs-1n4007-in4007-Gleichrichterdiode/dp/B01D2UEBSQ?source=ps-sl-shoppingads-lpcontext&ref_=fplfs&psc=1&smid=A32CPP7DOUV3) |
 | 12-V-DC-Netzteil | 1 pro Schrank | Das Netzteil für die maximal gleichzeitig aktiven Schlösser plus Controller- und Relaisboard-Reserve dimensionieren. | [Beispiel-Netzteil](https://www.amazon.de/dp/B07GFFG1BQ) |
@@ -159,7 +161,7 @@ Waveshare-Relaisboard. Die vollständige Liste steht unter
 | Teil | Typische Menge | Hinweise | Beispiellink |
 | --- | --- | --- | --- |
 | Raspberry Pi 4 oder 5 | 1 pro Schrank-Controller | Der aktuelle Aufbau verwendet einen Raspberry Pi 4 mit 4 GB RAM. | Kein fester Anbieter |
-| USB-zu-RS485-Adapter | 1 | Verbindet den Raspberry Pi mit dem Modbus-RTU-Relaisboard. | [Waveshare USB-zu-RS485-Adapter](https://www.amazon.de/dp/B0B87D9LNC) |
+| USB-zu-RS485-Adapter | 1 | Verbindet den Raspberry Pi mit dem RS485-Schlosspanel, beim Legacy-Image mit dem Relaisboard. | [Waveshare USB-zu-RS485-Adapter](https://www.amazon.de/dp/B0B87D9LNC) |
 | 12-V-zu-5-V-DC-DC-Wandler | 1 | Versorgt den Raspberry Pi aus der 12-V-Stromversorgung des Schranks. | [Beispiel-DC-DC-Wandler](https://www.amazon.de/dp/B09PFV3SWN) |
 
 ## Status der ESP-Variante
