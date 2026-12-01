@@ -12,7 +12,7 @@ links are examples only, and we have no affiliate relationship with any supplier
 
 | Part | Quantity | Requirement | Example |
 | --- | --- | --- | --- |
-| Raspberry Pi | 1 | A model that runs a 64-bit OS: Pi 3, 4, 5 or Zero 2 W. The client image is built for `arm64` only. Our build uses a Pi 4 with 4 GB of RAM; the other models have not been tried. The Zero 2 W also needs a micro-USB OTG adapter for the USB-A adapter below | No fixed supplier |
+| Raspberry Pi | 1 | Pi 4 with 4 GB of RAM: our build uses it. A Pi 3 or Pi 5 should work, because they run a 64-bit OS and the client image is built for `arm64` only, but they have not been tried | No fixed supplier |
 | microSD card | 1 | For Raspberry Pi OS Lite (64-bit). No size or brand has been tested | No fixed supplier |
 | USB-to-RS485 adapter | 1 | Connects the Pi to the panel. The client sets 9600 baud, 8N1 | [Waveshare USB to RS485](https://www.amazon.de/dp/B0B87D9LNC) |
 | 12 V to 5 V DC-DC converter | 1 | Powers the Pi from the cabinet's 12 V supply. Check that it can give the current your Pi model needs; see [Power](/dokumentation/raspberry-pi/wiring/#power) | [Example converter](https://www.amazon.de/dp/B09PFV3SWN) |
