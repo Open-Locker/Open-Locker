@@ -12,7 +12,6 @@ export const resources = {
       common: {
         account: 'Account',
         all: 'All',
-        close: 'Close',
         cancel: 'Cancel',
         unknown: 'Unknown',
         unknownUser: 'Unknown user',
@@ -174,7 +173,6 @@ export const resources = {
       common: {
         account: 'Konto',
         all: 'Alle',
-        close: 'Schließen',
         cancel: 'Abbrechen',
         unknown: 'Unbekannt',
         unknownUser: 'Unbekannter Benutzer',
