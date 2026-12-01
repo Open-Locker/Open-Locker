@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Aggregates\LockerBankAggregate;
-use App\Enums\LockerAdapterType;
 use App\Models\Compartment;
 use App\Models\LockerBank;
 use Illuminate\Support\Facades\Log;
@@ -68,8 +67,7 @@ class LockerService
         }
 
         if (
-            $lockerBank->adapter_type === LockerAdapterType::Rs485LockBoard
-            && $lockerBank->compartments()
+            $lockerBank->compartments()
                 ->where(function ($query): void {
                     $query->where('slave_id', '<', 1)
                         ->orWhere('slave_id', '>', 31);

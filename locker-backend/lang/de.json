@@ -335,8 +335,6 @@
     "Members": "Mitglieder",
     "Method Not Allowed": "Methode nicht erlaubt",
     "Misdirected Request": "Fehlgeleitete Anfrage",
-    "Modbus slave ID (1-255).": "Modbus-Slave-ID (1-255).",
-    "Modbus slave ID of the IO board (1-255).": "Modbus-Slave-ID des IO-Boards (1-255).",
     "Moved Permanently": "Permanent verschoben",
     "Multi-Status": "Multistatus",
     "Multiple Choices": "Mehrere Auswahlmöglichkeiten",
@@ -627,12 +625,10 @@
     "Compartment opened without a command": "Fach ohne Befehl geöffnet",
     "Compartment was already open": "Fach war bereits offen",
     "Defines whether an active feedback input represents a closing or opening door.": "Legt fest, ob ein aktiver Rückmeldeeingang eine schließende oder öffnende Tür bedeutet.",
-    "Hardware adapter": "Hardware-Adapter",
     "Lock feedback polarity": "Polarität der Schlossrückmeldung",
     "No unlock pulse has been sent to this compartment.": "An dieses Fach wurde noch kein Entriegelungsimpuls gesendet.",
     "RS485 board address set by the DIP switches (1-31).": "RS485-Board-Adresse, eingestellt über die DIP-Schalter (1-31).",
     "RS485 locker board": "RS485-Schließfachboard",
-    "Selects the board protocol and relay pulse implementation used by the locker client.": "Wählt das Board-Protokoll und die Relais-Impuls-Implementierung, die der Locker-Client verwendet.",
     "The compartment was accessible before it was unlocked. It may have been left ajar, or its latch may not be holding.": "Das Fach war schon vor dem Entriegeln zugänglich. Es wurde möglicherweise nur angelehnt, oder die Verriegelung hält nicht.",
     "The last unlock pulse on this compartment was :minutes minutes earlier.": "Der letzte Entriegelungsimpuls an diesem Fach war :minutes Minuten zuvor.",
     "The last unlock pulse was sent but the door never opened. The lock may be jammed or blocked, or the door sensor may have failed.": "Der letzte Entriegelungsimpuls wurde gesendet, aber die Tür hat sich nicht geöffnet. Das Schloss könnte klemmen oder blockiert sein, oder der Türsensor ist ausgefallen.",
@@ -640,6 +636,5 @@
     "The unlock pulse was sent but the door did not open.": "Der Entriegelungsimpuls wurde gesendet, aber die Tür hat sich nicht geöffnet.",
     "This may indicate a break-in, tampering, a faulty lock, or a failing door sensor.": "Das kann auf einen Einbruch, eine Manipulation, ein defektes Schloss oder einen ausfallenden Türsensor hindeuten.",
     "This user cannot be deleted.": "Dieser Benutzer kann nicht gelöscht werden.",
-    "Unlock pulse sent to compartment :compartment": "Entriegelungsimpuls an Fach :compartment gesendet",
-    "Waveshare Modbus relay board": "Waveshare-Modbus-Relaisboard"
+    "Unlock pulse sent to compartment :compartment": "Entriegelungsimpuls an Fach :compartment gesendet"
 }
