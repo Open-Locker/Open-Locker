@@ -306,7 +306,7 @@ admin panel is available under `/admin` on the configured backend URL.
 
 ### Prerequisites
 
-- Raspberry Pi 3/4/5 or Zero 2 W with 64-bit Raspberry Pi OS
+- Raspberry Pi 4 (tested) or Pi 3/5 (not tried) with 64-bit Raspberry Pi OS
 - Docker with the Compose plugin
 - a USB-to-RS485 adapter and the dedicated RS485 lock board
 - recommended hardware from the [Bill of Materials](Bill-of-Materials.md)

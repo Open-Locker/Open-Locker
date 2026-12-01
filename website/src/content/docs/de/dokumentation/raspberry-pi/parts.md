@@ -12,7 +12,7 @@ Händler-Links sind nur Beispiele, und mit keinem Händler besteht eine Affiliat
 
 | Teil | Anzahl | Anforderung | Beispiel |
 | --- | --- | --- | --- |
-| Raspberry Pi | 1 | Ein Modell mit 64-Bit-Betriebssystem: Pi 3, 4, 5 oder Zero 2 W. Das Client-Image gibt es nur für `arm64`. Unser Aufbau nutzt einen Pi 4 mit 4 GB RAM; die anderen Modelle wurden nicht ausprobiert. Der Zero 2 W braucht außerdem einen Micro-USB-OTG-Adapter für den USB-A-Adapter unten | Kein fester Händler |
+| Raspberry Pi | 1 | Pi 4 mit 4 GB RAM: unser Aufbau nutzt ihn. Ein Pi 3 oder Pi 5 sollte funktionieren, weil beide ein 64-Bit-Betriebssystem ausführen und es das Client-Image nur für `arm64` gibt, sie wurden aber nicht ausprobiert | Kein fester Händler |
 | microSD-Karte | 1 | Für Raspberry Pi OS Lite (64-bit). Keine Größe oder Marke wurde getestet | Kein fester Händler |
 | USB-RS485-Adapter | 1 | Verbindet den Pi mit dem Panel. Der Client stellt 9600 Baud, 8N1 ein | [Waveshare USB to RS485](https://www.amazon.de/dp/B0B87D9LNC) |
 | DC-DC-Wandler 12 V auf 5 V | 1 | Versorgt den Pi aus dem 12-V-Netzteil des Schranks. Prüfen, dass er den Strom liefert, den das Pi-Modell braucht; siehe [Stromversorgung](/de/dokumentation/raspberry-pi/wiring/#stromversorgung) | [Beispiel-Wandler](https://www.amazon.de/dp/B09PFV3SWN) |
