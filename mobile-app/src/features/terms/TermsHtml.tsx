@@ -17,7 +17,8 @@ type Props = {
 export default function TermsHtml({ html, textColor, linkColor, fontScale, onOpenLink }: Props) {
   const onClick = (event: MouseEvent<HTMLDivElement>) => {
     const link = (event.target as HTMLElement).closest('a');
-    if (!link) return;
+    // In-page anchors (#section) scroll inside the WebView; only other links leave the app.
+    if (!link || link.getAttribute('href')?.startsWith('#')) return;
     event.preventDefault();
     void onOpenLink(link.href);
   };
