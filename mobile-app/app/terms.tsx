@@ -1,11 +1,12 @@
 import React from 'react';
 import { Stack, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActivityIndicator, HelperText, Surface, Text, useTheme } from 'react-native-paper';
-import RenderHtml from 'react-native-render-html';
 
+import TermsHtml from '@/src/features/terms/TermsHtml';
+import { isOpenableTermsLink } from '@/src/features/terms/termsLink';
 import { baseApi } from '@/src/store/baseApi';
 import { clearPersistedAuth } from '@/src/store/authStorage';
 import { clearCredentials } from '@/src/store/authSlice';
@@ -42,7 +43,7 @@ export default function TermsScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
-  const { width } = useWindowDimensions();
+  const { fontScale } = useWindowDimensions();
   const dispatch = useAppDispatch();
   const [acceptTerms, acceptTermsState] = usePostTermsAcceptMutation();
   const [logoutCurrentSession] = usePostLogoutMutation();
@@ -163,19 +164,20 @@ export default function TermsScreen() {
               </Text>
             ) : null}
             {currentTerms?.content ? (
-              <RenderHtml
-                contentWidth={Math.max(0, width - 56)}
-                source={{ html: currentTerms.content }}
-                baseStyle={{
-                  color: theme.colors.onSurface,
-                  fontSize: 16,
-                  lineHeight: 24,
+              <TermsHtml
+                html={currentTerms.content}
+                textColor={theme.colors.onSurface}
+                linkColor={theme.colors.primary}
+                fontScale={fontScale}
+                onOpenLink={async (href) => {
+                  if (isOpenableTermsLink(href)) {
+                    await Linking.openURL(href).catch(() => undefined);
+                  }
                 }}
-                tagsStyles={{
-                  p: { marginTop: 0, marginBottom: 12 },
-                  h1: { fontSize: 24, lineHeight: 32, marginTop: 0, marginBottom: 12 },
-                  h2: { fontSize: 20, lineHeight: 28, marginTop: 0, marginBottom: 12 },
-                  li: { marginBottom: 8 },
+                dom={{
+                  matchContents: true,
+                  scrollEnabled: false,
+                  containerStyle: { width: '100%' },
                 }}
               />
             ) : (
