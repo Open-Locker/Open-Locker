@@ -31,14 +31,19 @@ Aufzeichnung der bearbeiteten Kommandos. Die Sicherung so privat halten wie den 
 öffnet diesen Schrank.
 
 Dateien in `data/` nie als Routinelösung löschen. Der Client startet bei einer beschädigten Datei
-absichtlich nicht: Sie stattdessen aus der Sicherung wiederherstellen.
+absichtlich nicht: Nur diese Datei aus der Sicherung wiederherstellen.
+
+Eine Sicherung ist älter als der laufende Ordner. Wird `.mqtt-dedup-state.json` aus ihr
+wiederhergestellt, fehlt die Aufzeichnung aller seitdem bearbeiteten Kommandos, und ein Kommando, das
+der Broker erneut zustellt, kann erneut laufen. Diese Datei nur wiederherstellen, wenn sie die beschädigte
+ist, und den Schrank danach beobachten, bis er wieder normal läuft.
 
 ## Client auf einen neuen Pi oder eine neue Karte umziehen
 
 1. Den alten Client mit `docker compose down` stoppen.
 2. Den [Client installieren](/de/dokumentation/raspberry-pi/install/) auf dem neuen Pi, aber nicht
    starten.
-3. `config/`, `data/` und `.env` aus der Sicherung in den neuen Ordner `locker-client` kopieren.
+3. `config/`, `data/` und `.env` vom gestoppten alten Pi, nicht aus einer älteren Sicherung, in den neuen Ordner `locker-client` kopieren.
    `data/` auf Modus `700` lassen.
 4. Mit `docker compose up -d` starten. Er nutzt den gespeicherten Login und braucht kein neues Token.
 

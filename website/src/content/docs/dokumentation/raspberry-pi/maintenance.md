@@ -30,13 +30,17 @@ the bank. `data/` holds the client's MQTT login, its compartment mapping and the
 handled commands. Keep the backup as private as the Pi, because the login opens this bank.
 
 Never delete files in `data/` as a routine fix. The client refuses to start on a damaged file,
-on purpose: restore it from the backup instead.
+on purpose: restore only that file from the backup.
+
+A backup is older than the live folder. Restoring `.mqtt-dedup-state.json` from it removes the
+record of every command handled since, so a command the broker delivers again can run again. Restore
+that file only when it is the damaged one, and then watch the bank until it is back to normal.
 
 ## Move the client to a new Pi or card
 
 1. Stop the old client with `docker compose down`.
 2. [Install the client](/dokumentation/raspberry-pi/install/) on the new Pi, but do not start it.
-3. Copy `config/`, `data/` and `.env` from the backup into the new `locker-client` folder. Keep
+3. Copy `config/`, `data/` and `.env` from the stopped old Pi, not from an older backup, into the new `locker-client` folder. Keep
    `data/` at mode `700`.
 4. Start it with `docker compose up -d`. It uses the stored login, so it needs no new token.
 

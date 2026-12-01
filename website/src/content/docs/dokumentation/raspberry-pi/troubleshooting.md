@@ -20,9 +20,9 @@ To see whether the container keeps restarting, run `docker compose ps`.
 | --- | --- | --- |
 | `PROVISIONING_TOKEN is required for first-time provisioning` | The client has no login yet, and `.env` has no token | Set `PROVISIONING_TOKEN`, then `docker compose up -d` |
 | `Invalid or expired provisioning token.` | The token was used, was replaced, or is older than 24 hours | Choose **Restart provisioning**, put the new token in `.env`, and start the client again |
-| `Provisioning timed out` | No reply from the backend within 30 seconds | Check `MQTT_BROKER_URL`, the bootstrap user and password, and that the Pi reaches the broker |
+| `Provisioning timed out` | The broker connection worked, but the backend did not answer within 30 seconds | Check `MQTT_BROKER_URL`, the bootstrap user and password, and that the Pi reaches the broker |
 | `Missing MQTT_DEFAULT_USERNAME or MQTT_DEFAULT_PASSWORD environment variables` | The bootstrap login is not in `.env` | Set both, from the backend's `MQTT_PROVISIONING_USERNAME` and `MQTT_PROVISIONING_PASSWORD` |
-| The log shows a certificate error | The broker's certificate does not chain to a CA in the Pi's store, or its name does not match the URL | Use a certificate from a public CA. Verification cannot be turned off |
+| The log shows a certificate error | The broker's certificate is not from a public CA, or its name does not match the URL | Use a certificate from a public CA. Verification cannot be turned off |
 
 ## Lock panel
 
