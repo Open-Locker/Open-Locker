@@ -40,7 +40,7 @@ function isNotFoundError(error: unknown): boolean {
 }
 
 export default function TermsScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
   const { fontScale } = useWindowDimensions();
@@ -150,7 +150,9 @@ export default function TermsScreen() {
                 currentTerms?.version ? t('terms.version', { value: currentTerms.version }) : null,
                 currentTerms?.published_at
                   ? t('terms.publishedAt', {
-                      value: new Date(currentTerms.published_at).toLocaleDateString(),
+                      value: new Date(currentTerms.published_at).toLocaleDateString(i18n.language, {
+                        dateStyle: 'medium',
+                      }),
                     })
                   : null,
               ]
