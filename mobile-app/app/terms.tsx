@@ -1,7 +1,7 @@
 import React from 'react';
 import { Stack, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Linking, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Linking, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActivityIndicator, HelperText, Surface, Text, useTheme } from 'react-native-paper';
 
@@ -140,7 +140,8 @@ export default function TermsScreen() {
         style={[styles.safe, { backgroundColor: theme.colors.background }]}
         edges={['bottom']}
       >
-        <ScrollView contentContainerStyle={styles.container}>
+        {/* No ScrollView: Android WebViews keep swipes from a parent ScrollView, so the terms scroll inside the WebView and the buttons stay visible. */}
+        <View style={styles.container}>
           <Text variant="headlineSmall" style={styles.title}>
             {currentDocumentName}
           </Text>
@@ -168,17 +169,14 @@ export default function TermsScreen() {
                 html={currentTerms.content}
                 textColor={theme.colors.onSurface}
                 linkColor={theme.colors.primary}
-                fontScale={fontScale}
+                // Android WebViews already scale text with the system font size; iOS WebViews do not.
+                fontScale={Platform.OS === 'ios' ? fontScale : 1}
                 onOpenLink={async (href) => {
                   if (isOpenableTermsLink(href)) {
                     await Linking.openURL(href).catch(() => undefined);
                   }
                 }}
-                dom={{
-                  matchContents: true,
-                  scrollEnabled: false,
-                  containerStyle: { width: '100%' },
-                }}
+                dom={{ style: { flex: 1 } }}
               />
             ) : (
               <Text variant="bodyMedium" style={styles.contentText}>
@@ -187,12 +185,8 @@ export default function TermsScreen() {
             )}
           </Surface>
 
-          <HelperText type="error" visible={!!termsErrorMessage}>
-            {termsErrorMessage}
-          </HelperText>
-          <HelperText type="error" visible={!!submitError}>
-            {submitError}
-          </HelperText>
+          {termsErrorMessage ? <HelperText type="error">{termsErrorMessage}</HelperText> : null}
+          {submitError ? <HelperText type="error">{submitError}</HelperText> : null}
 
           <AppButton
             mode="contained"
@@ -209,7 +203,7 @@ export default function TermsScreen() {
           <AppButton mode="text" onPress={() => void onLogout()}>
             {t('account.logout')}
           </AppButton>
-        </ScrollView>
+        </View>
       </SafeAreaView>
     </>
   );
@@ -218,6 +212,7 @@ export default function TermsScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   container: {
+    flex: 1,
     paddingHorizontal: OPEN_LOCKER_DESIGN_TOKENS.spacing.lg,
     paddingTop: OPEN_LOCKER_DESIGN_TOKENS.spacing.lg,
     paddingBottom: OPEN_LOCKER_DESIGN_TOKENS.spacing.xl,
@@ -226,6 +221,7 @@ const styles = StyleSheet.create({
   title: { fontWeight: '700' },
   subtitle: { opacity: 0.8, marginBottom: 8 },
   contentCard: {
+    flex: 1,
     padding: OPEN_LOCKER_DESIGN_TOKENS.spacing.md,
     borderRadius: OPEN_LOCKER_DESIGN_TOKENS.radius.md,
     gap: OPEN_LOCKER_DESIGN_TOKENS.spacing.sm,
