@@ -1,5 +1,6 @@
 'use dom';
 
+import DOMPurify from 'dompurify';
 import type { DOMProps } from 'expo/dom';
 import type { MouseEvent } from 'react';
 
@@ -30,7 +31,12 @@ export default function TermsHtml({ html, textColor, linkColor, fontScale, onOpe
         .terms a { color: ${linkColor}; }
         .terms img, .terms table { max-width: 100%; }
       `}</style>
-      <div className="terms" onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />
+      {/* The API returns the stored HTML as is, so remove scripts and event handlers before the WebView runs them. */}
+      <div
+        className="terms"
+        onClick={onClick}
+        dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(html) }}
+      />
     </>
   );
 }
