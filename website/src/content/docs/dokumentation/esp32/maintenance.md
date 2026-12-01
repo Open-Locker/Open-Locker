@@ -102,7 +102,7 @@ bootloader is never replaced by an update.
 1. Cut the ESP32's power, then disconnect the RS485 pair from the panel.
 2. On the bank in the admin panel, choose **Restart provisioning** and copy the new token. The ESP32's
    identity stops working at that moment.
-3. Start the [Pi client](/dokumentation/operations/) with the new token. The backend sends the mapping
+3. Start the [Pi client](/dokumentation/raspberry-pi/commissioning/) with the new token. The backend sends the mapping
    again.
 
 To use that ESP32 again, reset it and commission it with a new token. Never leave both controllers

@@ -23,7 +23,7 @@ Laptops, Werkzeug oder VR-Headsets.
 | --- | --- |
 | **Backend** | Laravel-API mit Filament-Admin-Panel — Quelle der Wahrheit für Daten, Berechtigungen und Kommandos |
 | **Mobile App** | React-Native-App (Expo) für Endnutzer:innen: Schließfachanlagen ansehen und berechtigte Fächer öffnen |
-| **Locker Client** | TypeScript-Dienst auf einem Raspberry Pi am Schrank: empfängt Kommandos per MQTT und steuert Waveshare-Relais-Boards per Modbus RTU |
+| **Locker Client** | TypeScript-Dienst auf einem Raspberry Pi am Schrank: empfängt Kommandos per MQTT und steuert ein RS485-Schlosspanel |
 | **Hardware** | Baupläne und Stückliste für die Elektronik (Relais-Boards, Schlösser, Verkabelung) |
 
 Wie die Teile zusammenspielen, beschreibt die [Architektur](/dokumentation/architecture/).
@@ -32,6 +32,7 @@ Wie die Teile zusammenspielen, beschreibt die [Architektur](/dokumentation/archi
 
 - [Loslegen](/dokumentation/getting-started/) — lokale Entwicklungsumgebung aufsetzen
 - [Betrieb](/dokumentation/operations/) — Produktions-Deployment und Hosting
+- [Raspberry-Pi-Controller](/de/dokumentation/raspberry-pi/) — einen Raspberry-Pi-Locker-Controller aufbauen, installieren und in Betrieb nehmen
 - [ESP32-Controller](/de/dokumentation/esp32/) — einen ESP32-Locker-Controller aufbauen, flashen und in Betrieb nehmen (Bench-Firmware)
 - [ESP32-Firmware entwickeln](/de/dokumentation/esp32-development/) — die Firmware bauen, testen und ändern
 - [Mitmachen](/dokumentation/contributing/) — zum Projekt beitragen

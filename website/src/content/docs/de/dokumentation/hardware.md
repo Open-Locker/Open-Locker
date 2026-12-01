@@ -152,7 +152,9 @@ Diese Teile gelten für beide Build-Profile, sofern nicht anders angegeben.
 ## Raspberry-Pi-spezifische Komponenten
 
 Diese Teile werden nur für die aktuell genutzte Raspberry-Pi-Variante
-benötigt.
+benötigt. Aktuelle Client-Images steuern das RS485-Schlosspanel, nicht das
+Waveshare-Relaisboard. Die vollständige Liste steht unter
+[Raspberry-Pi-Teile](/de/dokumentation/raspberry-pi/parts/).
 
 | Teil | Typische Menge | Hinweise | Beispiellink |
 | --- | --- | --- | --- |
