@@ -100,7 +100,7 @@ Der Bootloader wird nie durch ein Update ersetzt.
 1. Den ESP32 stromlos machen, dann das RS485-Paar vom Panel trennen.
 2. Beim Schrank im Admin-Panel **Provisionierung neu starten** wählen und das neue Token kopieren. Die Identität des ESP32 funktioniert
    ab diesem Moment nicht mehr.
-3. Den [Pi Client](/de/dokumentation/operations/) mit dem neuen Token starten. Das Backend sendet die Zuordnung erneut.
+3. Den [Pi Client](/de/dokumentation/raspberry-pi/commissioning/) mit dem neuen Token starten. Das Backend sendet die Zuordnung erneut.
 
 Um diesen ESP32 wieder zu nutzen, ihn zurücksetzen und mit einem neuen Token in Betrieb nehmen. Nie beide Controller an einem Panel
 angeschlossen lassen.

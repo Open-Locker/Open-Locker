@@ -23,7 +23,7 @@ headsets.
 | --- | --- |
 | **Backend** | Laravel API with Filament admin panel — the source of truth for data, permissions, and commands |
 | **Mobile app** | React Native app (Expo) for end users: view locker banks and open authorized compartments |
-| **Locker client** | TypeScript service on a Raspberry Pi at the cabinet: receives commands via MQTT and drives Waveshare relay boards via Modbus RTU |
+| **Locker client** | TypeScript service on a Raspberry Pi at the cabinet: receives commands via MQTT and drives an RS485 lock panel |
 | **Hardware** | Blueprints and bill of materials for the electronics (relay boards, locks, wiring) |
 
 How the parts play together is described in the
@@ -33,6 +33,7 @@ How the parts play together is described in the
 
 - [Getting started](/dokumentation/getting-started/) — set up a local development environment
 - [Operations](/dokumentation/operations/) — production deployment and hosting
+- [Raspberry Pi controller](/dokumentation/raspberry-pi/) — build, install and commission a Raspberry Pi locker controller
 - [ESP32 controller](/dokumentation/esp32/) — build, flash, and commission an ESP32 locker controller (bench firmware)
 - [Develop the ESP32 firmware](/dokumentation/esp32-development/) — build, test and change the firmware
 - [Contributing](/dokumentation/contributing/) — contribute to the project

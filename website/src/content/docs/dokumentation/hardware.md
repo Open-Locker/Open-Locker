@@ -155,6 +155,9 @@ These parts are shared by both build profiles unless noted otherwise.
 ## Raspberry Pi Specific Components
 
 These parts are only required for the currently used Raspberry Pi based build.
+Current client images drive the RS485 lock panel, not the Waveshare relay
+board. See [Raspberry Pi parts](/dokumentation/raspberry-pi/parts/) for the
+full list.
 
 | Item | Typical quantity | Notes | Example link |
 | --- | --- | --- | --- |
