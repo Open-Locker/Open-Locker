@@ -1,7 +1,14 @@
 import React from 'react';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Linking, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import {
+  BackHandler,
+  Linking,
+  Platform,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActivityIndicator, HelperText, Surface, Text, useTheme } from 'react-native-paper';
 
@@ -54,6 +61,14 @@ export default function TermsScreen() {
     error: termsError,
   } = useGetTermsCurrentQuery({});
   const [submitError, setSubmitError] = React.useState<string | null>(null);
+
+  // Users can only accept or log out, so Android back must not leave the screen.
+  useFocusEffect(
+    React.useCallback(() => {
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
+      return () => subscription.remove();
+    }, []),
+  );
 
   const navigateToTabs = React.useCallback(() => {
     router.replace('/(tabs)');
