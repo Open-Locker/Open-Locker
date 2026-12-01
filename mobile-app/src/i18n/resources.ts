@@ -121,7 +121,7 @@ export const resources = {
         logout: 'Logout',
       },
       terms: {
-        mustAccept: 'You must accept {{documentName}} before using the app.',
+        version: 'Version {{value}}',
         currentDocument: 'current document',
         loadingCurrent: 'Loading {{documentName}}...',
         loadFailed: 'Failed to load {{documentName}} ({{status}}).',
@@ -289,7 +289,7 @@ export const resources = {
         logout: 'Abmelden',
       },
       terms: {
-        mustAccept: 'Du musst {{documentName}} akzeptieren, bevor du die App nutzt.',
+        version: 'Version {{value}}',
         currentDocument: 'aktuelles Dokument',
         loadingCurrent: 'Lade {{documentName}}...',
         loadFailed: 'Fehler beim Laden von {{documentName}} ({{status}}).',

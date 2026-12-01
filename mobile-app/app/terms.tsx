@@ -103,10 +103,6 @@ export default function TermsScreen() {
     }
   }, [clearSession, logoutCurrentSession]);
 
-  const onClose = React.useCallback(() => {
-    navigateToTabs();
-  }, [navigateToTabs]);
-
   if (isLoadingUser || isLoadingTerms) {
     const loadingDocumentName = currentTerms?.document_name ?? t('terms.currentDocument');
     return (
@@ -135,35 +131,32 @@ export default function TermsScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: currentDocumentName }} />
+      {/* Users can only accept or log out, so the screen has no back action. */}
+      <Stack.Screen
+        options={{ title: currentDocumentName, headerBackVisible: false, gestureEnabled: false }}
+      />
       <SafeAreaView
         style={[styles.safe, { backgroundColor: theme.colors.background }]}
         edges={['bottom']}
       >
         {/* No ScrollView: Android WebViews keep swipes from a parent ScrollView, so the terms scroll inside the WebView and the buttons stay visible. */}
         <View style={styles.container}>
-          <Text variant="headlineSmall" style={styles.title}>
-            {currentDocumentName}
-          </Text>
-          <Text variant="bodyMedium" style={styles.subtitle}>
-            {t('terms.mustAccept', { documentName: currentDocumentName })}
-          </Text>
-
           <Surface
             style={[styles.contentCard, { backgroundColor: theme.colors.surface }]}
             elevation={1}
           >
-            <Text variant="titleSmall">
-              {currentDocumentName}
-              {currentTerms?.version ? ` v${currentTerms.version}` : ''}
+            <Text variant="bodySmall" style={styles.metaText}>
+              {[
+                currentTerms?.version ? t('terms.version', { value: currentTerms.version }) : null,
+                currentTerms?.published_at
+                  ? t('terms.publishedAt', {
+                      value: new Date(currentTerms.published_at).toLocaleDateString(),
+                    })
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </Text>
-            {currentTerms?.published_at ? (
-              <Text variant="bodySmall" style={styles.metaText}>
-                {t('terms.publishedAt', {
-                  value: new Date(currentTerms.published_at).toLocaleString(),
-                })}
-              </Text>
-            ) : null}
             {currentTerms?.content ? (
               <TermsHtml
                 html={currentTerms.content}
@@ -197,9 +190,6 @@ export default function TermsScreen() {
           >
             {t('terms.acceptAndContinue')}
           </AppButton>
-          <AppButton mode="text" onPress={onClose}>
-            {t('common.close')}
-          </AppButton>
           <AppButton mode="text" onPress={() => void onLogout()}>
             {t('account.logout')}
           </AppButton>
@@ -218,8 +208,6 @@ const styles = StyleSheet.create({
     paddingBottom: OPEN_LOCKER_DESIGN_TOKENS.spacing.xl,
     gap: OPEN_LOCKER_DESIGN_TOKENS.spacing.sm,
   },
-  title: { fontWeight: '700' },
-  subtitle: { opacity: 0.8, marginBottom: 8 },
   contentCard: {
     flex: 1,
     padding: OPEN_LOCKER_DESIGN_TOKENS.spacing.md,
