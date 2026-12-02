@@ -4,15 +4,10 @@ appId: com.openlocker.mobileapp.dev
 ---
 - launchApp:
     stopApp: true
+# A saved login always starts on the compartments, never on the terms screen.
 - extendedWaitUntil:
-    visible: 'Sign in|Logout|Compartments'
+    visible: 'Sign in|Compartments'
     timeout: 30000
-- runFlow:
-    when:
-      visible: 'Accept and continue'
-    commands:
-      - runFlow: close-dev-warnings.yaml
-      - tapOn: 'Logout'
 - runFlow:
     when:
       visible: 'Compartments'

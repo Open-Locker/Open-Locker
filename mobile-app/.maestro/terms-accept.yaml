@@ -1,4 +1,6 @@
 # A user who has not accepted the current terms accepts them and reaches the compartments.
+# Before each run: `php artisan db:seed --class=E2eTermsSeeder` in locker-backend,
+# because this flow leaves the user with the terms accepted.
 appId: com.openlocker.mobileapp.dev
 name: Terms - accept
 env:

@@ -14,6 +14,7 @@ use RuntimeException;
 /**
  * Test data for the mobile app's Maestro flows (mobile-app/.maestro).
  * Each run publishes a new terms version, so both users must accept again.
+ * It also renames the terms document to "Terms of Use", which the flows check.
  */
 class E2eTermsSeeder extends Seeder
 {
