@@ -1,0 +1,24 @@
+# A user who has not accepted the current terms accepts them and reaches the compartments.
+appId: com.openlocker.mobileapp.dev
+name: Terms - accept
+env:
+  EMAIL: e2e-terms-accept@example.com
+  PASSWORD: password
+---
+- runFlow: subflows/start-signed-out.yaml
+- runFlow: subflows/sign-in.yaml
+- extendedWaitUntil:
+    visible: 'Accept and continue'
+    timeout: 20000
+- assertVisible: 'Terms of Use'
+- assertVisible: 'Version \d+ · Published: .+'
+# The terms text is in a WebView, which loads after the native screen.
+- extendedWaitUntil:
+    visible: '2\. Your duties'
+    timeout: 10000
+- runFlow: subflows/close-dev-warnings.yaml
+- tapOn: 'Accept and continue'
+- extendedWaitUntil:
+    visible: 'Compartments'
+    timeout: 15000
+- assertNotVisible: 'A required document needs your acceptance.'

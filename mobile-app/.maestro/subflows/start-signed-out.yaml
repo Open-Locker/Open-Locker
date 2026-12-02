@@ -1,0 +1,27 @@
+# Starts the app on the sign-in screen. Debug builds keep the Metro host in the
+# app data, so the flows log out instead of using clearState.
+appId: com.openlocker.mobileapp.dev
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: 'Sign in|Logout|Compartments'
+    timeout: 30000
+- runFlow:
+    when:
+      visible: 'Accept and continue'
+    commands:
+      - runFlow: close-dev-warnings.yaml
+      - tapOn: 'Logout'
+- runFlow:
+    when:
+      visible: 'Compartments'
+    commands:
+      - tapOn: 'Open profile'
+      - runFlow: close-dev-warnings.yaml
+      - scrollUntilVisible:
+          element: 'Logout'
+      - tapOn: 'Logout'
+- extendedWaitUntil:
+    visible: 'Sign in'
+    timeout: 15000
