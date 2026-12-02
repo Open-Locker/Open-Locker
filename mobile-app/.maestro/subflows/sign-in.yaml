@@ -1,0 +1,12 @@
+# Signs in with ${EMAIL} and ${PASSWORD} from the sign-in screen.
+appId: com.openlocker.mobileapp.dev
+---
+- tapOn: 'Email'
+- inputText: ${EMAIL}
+- tapOn: 'Password'
+- inputText: ${PASSWORD}
+# The screen title is also "Sign in", so select the button that contains the text.
+- tapOn:
+    id: 'button'
+    containsChild:
+      text: 'Sign in'
