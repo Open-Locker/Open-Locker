@@ -1,11 +1,19 @@
 import React from 'react';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import {
+  BackHandler,
+  Linking,
+  Platform,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActivityIndicator, HelperText, Surface, Text, useTheme } from 'react-native-paper';
-import RenderHtml from 'react-native-render-html';
 
+import TermsHtml from '@/src/features/terms/TermsHtml';
+import { isOpenableTermsLink } from '@/src/features/terms/termsLink';
 import { baseApi } from '@/src/store/baseApi';
 import { clearPersistedAuth } from '@/src/store/authStorage';
 import { clearCredentials } from '@/src/store/authSlice';
@@ -42,7 +50,7 @@ export default function TermsScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
-  const { width } = useWindowDimensions();
+  const { fontScale } = useWindowDimensions();
   const dispatch = useAppDispatch();
   const [acceptTerms, acceptTermsState] = usePostTermsAcceptMutation();
   const [logoutCurrentSession] = usePostLogoutMutation();
@@ -53,6 +61,14 @@ export default function TermsScreen() {
     error: termsError,
   } = useGetTermsCurrentQuery({});
   const [submitError, setSubmitError] = React.useState<string | null>(null);
+
+  // Users can only accept or log out, so Android back must not leave the screen.
+  useFocusEffect(
+    React.useCallback(() => {
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
+      return () => subscription.remove();
+    }, []),
+  );
 
   const navigateToTabs = React.useCallback(() => {
     router.replace('/(tabs)');
@@ -102,10 +118,6 @@ export default function TermsScreen() {
     }
   }, [clearSession, logoutCurrentSession]);
 
-  const onClose = React.useCallback(() => {
-    navigateToTabs();
-  }, [navigateToTabs]);
-
   if (isLoadingUser || isLoadingTerms) {
     const loadingDocumentName = currentTerms?.document_name ?? t('terms.currentDocument');
     return (
@@ -134,49 +146,45 @@ export default function TermsScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: currentDocumentName }} />
+      {/* Users can only accept or log out, so the screen has no back action. */}
+      <Stack.Screen
+        options={{ title: currentDocumentName, headerBackVisible: false, gestureEnabled: false }}
+      />
       <SafeAreaView
         style={[styles.safe, { backgroundColor: theme.colors.background }]}
         edges={['bottom']}
       >
-        <ScrollView contentContainerStyle={styles.container}>
-          <Text variant="headlineSmall" style={styles.title}>
-            {currentDocumentName}
-          </Text>
-          <Text variant="bodyMedium" style={styles.subtitle}>
-            {t('terms.mustAccept', { documentName: currentDocumentName })}
-          </Text>
-
+        {/* No ScrollView: Android WebViews keep swipes from a parent ScrollView, so the terms scroll inside the WebView and the buttons stay visible. */}
+        <View style={styles.container}>
           <Surface
             style={[styles.contentCard, { backgroundColor: theme.colors.surface }]}
             elevation={1}
           >
-            <Text variant="titleSmall">
-              {currentDocumentName}
-              {currentTerms?.version ? ` v${currentTerms.version}` : ''}
+            <Text variant="bodySmall" style={styles.metaText}>
+              {[
+                currentTerms?.version ? t('terms.version', { value: currentTerms.version }) : null,
+                currentTerms?.published_at
+                  ? t('terms.publishedAt', {
+                      value: new Date(currentTerms.published_at),
+                    })
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </Text>
-            {currentTerms?.published_at ? (
-              <Text variant="bodySmall" style={styles.metaText}>
-                {t('terms.publishedAt', {
-                  value: new Date(currentTerms.published_at).toLocaleString(),
-                })}
-              </Text>
-            ) : null}
             {currentTerms?.content ? (
-              <RenderHtml
-                contentWidth={Math.max(0, width - 56)}
-                source={{ html: currentTerms.content }}
-                baseStyle={{
-                  color: theme.colors.onSurface,
-                  fontSize: 16,
-                  lineHeight: 24,
+              <TermsHtml
+                html={currentTerms.content}
+                textColor={theme.colors.onSurface}
+                linkColor={theme.colors.primary}
+                // Android WebViews already scale text with the system font size; iOS WebViews do not.
+                fontScale={Platform.OS === 'ios' ? fontScale : 1}
+                onOpenLink={async (href) => {
+                  if (isOpenableTermsLink(href)) {
+                    await Linking.openURL(href).catch(() => undefined);
+                  }
                 }}
-                tagsStyles={{
-                  p: { marginTop: 0, marginBottom: 12 },
-                  h1: { fontSize: 24, lineHeight: 32, marginTop: 0, marginBottom: 12 },
-                  h2: { fontSize: 20, lineHeight: 28, marginTop: 0, marginBottom: 12 },
-                  li: { marginBottom: 8 },
-                }}
+                dom={{ style: { flex: 1 } }}
               />
             ) : (
               <Text variant="bodyMedium" style={styles.contentText}>
@@ -185,12 +193,8 @@ export default function TermsScreen() {
             )}
           </Surface>
 
-          <HelperText type="error" visible={!!termsErrorMessage}>
-            {termsErrorMessage}
-          </HelperText>
-          <HelperText type="error" visible={!!submitError}>
-            {submitError}
-          </HelperText>
+          {termsErrorMessage ? <HelperText type="error">{termsErrorMessage}</HelperText> : null}
+          {submitError ? <HelperText type="error">{submitError}</HelperText> : null}
 
           <AppButton
             mode="contained"
@@ -201,13 +205,10 @@ export default function TermsScreen() {
           >
             {t('terms.acceptAndContinue')}
           </AppButton>
-          <AppButton mode="text" onPress={onClose}>
-            {t('common.close')}
-          </AppButton>
           <AppButton mode="text" onPress={() => void onLogout()}>
             {t('account.logout')}
           </AppButton>
-        </ScrollView>
+        </View>
       </SafeAreaView>
     </>
   );
@@ -216,14 +217,14 @@ export default function TermsScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   container: {
+    flex: 1,
     paddingHorizontal: OPEN_LOCKER_DESIGN_TOKENS.spacing.lg,
     paddingTop: OPEN_LOCKER_DESIGN_TOKENS.spacing.lg,
     paddingBottom: OPEN_LOCKER_DESIGN_TOKENS.spacing.xl,
     gap: OPEN_LOCKER_DESIGN_TOKENS.spacing.sm,
   },
-  title: { fontWeight: '700' },
-  subtitle: { opacity: 0.8, marginBottom: 8 },
   contentCard: {
+    flex: 1,
     padding: OPEN_LOCKER_DESIGN_TOKENS.spacing.md,
     borderRadius: OPEN_LOCKER_DESIGN_TOKENS.radius.md,
     gap: OPEN_LOCKER_DESIGN_TOKENS.spacing.sm,
