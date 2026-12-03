@@ -20,14 +20,14 @@ class E2eTermsSeederTest extends TestCase
         foreach (['production', 'staging'] as $environment) {
             $this->app['env'] = $environment;
 
-            try {
-                // Not $this->seed(): db:seed asks for confirmation in production.
-                $this->app->make(E2eTermsSeeder::class)->run();
-                $this->fail("The seeder ran in {$environment}.");
-            } catch (RuntimeException) {
-                $this->assertSame(0, TermsDocumentVersion::query()->count());
-                $this->assertSame(0, User::query()->whereIn('email', E2eTermsSeeder::EMAILS)->count());
-            }
+            // Not $this->seed(): db:seed asks for confirmation in production.
+            $this->assertThrows(
+                fn () => $this->app->make(E2eTermsSeeder::class)->run(),
+                RuntimeException::class,
+                'E2eTermsSeeder runs only in the local and testing environments.',
+            );
+            $this->assertSame(0, TermsDocumentVersion::query()->count());
+            $this->assertSame(0, User::query()->whereIn('email', E2eTermsSeeder::EMAILS)->count());
         }
     }
 }
