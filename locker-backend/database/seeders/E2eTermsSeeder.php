@@ -23,8 +23,8 @@ class E2eTermsSeeder extends Seeder
     public function run(): void
     {
         // A new terms version makes every user accept again and emails all of them.
-        if (app()->isProduction()) {
-            throw new RuntimeException('E2eTermsSeeder must not run in production.');
+        if (! app()->environment('local', 'testing')) {
+            throw new RuntimeException('E2eTermsSeeder runs only in the local and testing environments.');
         }
 
         $organization = app(OrganizationContext::class)->require();
