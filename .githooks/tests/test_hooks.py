@@ -12,6 +12,7 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 COMMIT_MSG = ROOT / ".githooks" / "commit-msg"
 REVIEW_HOOK = ROOT / ".agents" / "hooks" / "review-after-push.py"
+FORMAT_LIB = ROOT / ".githooks" / "lib" / "format-staged.sh"
 
 
 def commit_msg(subject):
@@ -86,6 +87,43 @@ class ReviewAfterPushTest(unittest.TestCase):
             "tool_input": {"command": "cat > notes.txt <<'X'\nrun: cd repo && git push\nX"},
             "tool_response": {"stdout": ""},
         }))
+
+
+class FormatStagedTest(unittest.TestCase):
+    """format_staged formats fully staged files and leaves partly staged ones."""
+
+    def test_formats_staged_files_and_skips_partly_staged_ones(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = pathlib.Path(tmp)
+            git = lambda *a: subprocess.run(["git", *a], cwd=repo, check=True, capture_output=True)
+            git("init", "-q")
+            git("config", "user.email", "t@example.com")
+            git("config", "user.name", "t")
+            (repo / ".githooks" / "lib").mkdir(parents=True)
+            (repo / ".githooks" / "lib" / "format-staged.sh").write_text(FORMAT_LIB.read_text())
+            comp = repo / "comp"
+            comp.mkdir()
+            (comp / "clean.txt").write_text("bad\n")
+            (comp / "partly.txt").write_text("bad\n")
+            git("add", ".")
+            git("commit", "-qm", "init")
+            (comp / "clean.txt").write_text("bad bad\n")
+            (comp / "partly.txt").write_text("bad bad\n")
+            git("add", "comp")
+            (comp / "partly.txt").write_text("bad bad unstaged\n")
+
+            subprocess.run(
+                ["bash", "-c", "source ../.githooks/lib/format-staged.sh && "
+                 "format_staged comp '\\.txt$' sed -i s/bad/good/g"],
+                cwd=comp, check=True, capture_output=True,
+            )
+
+            staged = lambda f: subprocess.run(
+                ["git", "show", f":comp/{f}"], cwd=repo, capture_output=True, text=True
+            ).stdout
+            self.assertEqual(staged("clean.txt"), "good good\n")
+            self.assertEqual(staged("partly.txt"), "bad bad\n")
+            self.assertEqual((comp / "partly.txt").read_text(), "bad bad unstaged\n")
 
 
 if __name__ == "__main__":

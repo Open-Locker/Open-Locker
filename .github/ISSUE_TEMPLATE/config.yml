@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Question or idea
+    url: https://discord.gg/rZ74RYKN3H
+    about: Ask on Discord or join the weekly meeting (Tuesdays, 19:30 CET).
+  - name: Security vulnerability
+    url: https://github.com/Open-Locker/Open-Locker/blob/main/SECURITY.md
+    about: Report it privately as SECURITY.md describes, not in a public issue.

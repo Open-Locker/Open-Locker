@@ -1,0 +1,36 @@
+name: Task
+description: Planned work such as a refactor, an upgrade or tooling.
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: In two or three sentences, what the task is and why it is needed.
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      multiple: true
+      options:
+        - locker-backend (API, admin panel)
+        - mobile-app
+        - locker-client (Raspberry Pi)
+        - locker-firmware (ESP32)
+        - website or docs
+        - hardware
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: What is in, and what is out.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: How we know the task is finished.

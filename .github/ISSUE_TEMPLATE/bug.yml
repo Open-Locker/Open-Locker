@@ -1,0 +1,48 @@
+name: Bug report
+description: Something does not work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Leave out personal data such as names, email addresses and phone numbers.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: In two or three sentences, what goes wrong and who is affected.
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      multiple: true
+      options:
+        - locker-backend (API, admin panel)
+        - mobile-app
+        - locker-client (Raspberry Pi)
+        - locker-firmware (ESP32)
+        - website or docs
+        - hardware
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. …
+        2. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Version, logs and screenshots
+      description: App or image version, device, relevant log lines.
