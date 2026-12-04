@@ -43,6 +43,16 @@ class LockerServiceApplyConfigTest extends TestCase
         $this->assertSame(LockerAdapterType::Rs485LockBoard, $lockerBank->refresh()->adapter_type);
     }
 
+    public function test_migration_rollback_keeps_a_default_the_app_can_read(): void
+    {
+        $migration = require database_path('migrations/2026_12_01_000001_default_locker_banks_to_rs485_lock_board.php');
+        $migration->down();
+
+        $lockerBank = LockerBank::query()->create(['name' => 'Created after rollback'])->refresh();
+
+        $this->assertSame(LockerAdapterType::Rs485LockBoard, $lockerBank->adapter_type);
+    }
+
     public function test_apply_config_succeeds_when_only_other_locker_banks_have_incomplete_compartments(): void
     {
         $completeBank = LockerBankFactory::new()->create();

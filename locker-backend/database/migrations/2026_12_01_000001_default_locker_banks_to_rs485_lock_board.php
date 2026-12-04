@@ -25,10 +25,9 @@ return new class extends Migration
         });
     }
 
-    public function down(): void
-    {
-        Schema::table('locker_banks', function (Blueprint $table) {
-            $table->string('adapter_type')->default('waveshare_modbus')->change();
-        });
-    }
+    /**
+     * One-way: the enum no longer reads waveshare_modbus, and older code also
+     * accepts rs485_lock_board, so the default stays.
+     */
+    public function down(): void {}
 };
