@@ -1,0 +1,21 @@
+#!/bin/bash
+# Formats staged files with oxfmt, then runs typecheck and lint.
+# Runs inside locker-client/.
+
+source "$(dirname "$0")/../../.githooks/lib/format-staged.sh"
+
+if ! git diff --cached --name-only | grep '^locker-client/' \
+  | grep -qvE '^locker-client/(AGENTS\.md|CLAUDE\.md|\.agents/|\.cursor/|\.githooks/)'; then
+  exit 0
+fi
+
+if ! format_staged locker-client '\.(ts|js|json|md)$' pnpm exec oxfmt; then
+  echo "❌ oxfmt failed. Commit aborted."
+  exit 1
+fi
+
+echo "Running locker-client typecheck..."
+pnpm run typecheck || { echo "❌ TypeScript check failed. Commit aborted."; exit 1; }
+
+echo "Running locker-client lint..."
+pnpm run lint || { echo "❌ oxlint check failed. Commit aborted."; exit 1; }

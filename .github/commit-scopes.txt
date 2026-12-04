@@ -1,0 +1,20 @@
+# Allowed Conventional Commit scopes. Read by .githooks/commit-msg and
+# .github/workflows/pr-title.yml. The writing-commits skill explains each one.
+backend
+admin
+auth
+api
+mqtt
+realtime
+mobile-app
+locker-client
+simulator
+firmware
+hardware
+website
+adr
+agents
+ci
+deploy
+release
+deps

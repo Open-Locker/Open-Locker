@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "hooks": {
+    "postToolUse": [
+      { "command": "python3 .agents/hooks/review-after-push.py" }
+    ]
+  }
+}

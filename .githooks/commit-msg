@@ -1,0 +1,35 @@
+#!/bin/bash
+# Rejects a commit subject that git-cliff would leave out of the release
+# notes. Format: type(scope): text   (see the writing-commits skill)
+
+subject=$(grep -v '^#' "$1" | head -n 1)
+root=$(git rev-parse --show-toplevel)
+
+# Commits that git or a merge creates pass unchanged.
+if printf '%s' "$subject" | grep -qE '^(Merge |Revert "|fixup! |squash! |amend! )'; then
+  exit 0
+fi
+
+types='feat|fix|perf|refactor|docs|test|build|ci|chore|style'
+scopes=$(grep -vE '^(#|$)' "$root/.github/commit-scopes.txt" | paste -sd'|' -)
+
+if ! printf '%s' "$subject" | grep -qE "^($types)(\(($scopes)(,($scopes))*\))?!?: [^ ].*"; then
+  cat >&2 <<MSG
+❌ Commit subject does not follow Conventional Commits:
+   $subject
+
+   Use:    type(scope): what changes (#issue)
+   Types:  ${types//|/, }
+   Scopes: ${scopes//|/, }
+   Example: fix(backend): default locker banks to rs485_lock_board (#398)
+
+   git-cliff leaves other subjects out of the release notes.
+   See .agents/skills/writing-commits/SKILL.md.
+MSG
+  exit 1
+fi
+
+if [ ${#subject} -gt 72 ]; then
+  echo "❌ Commit subject is ${#subject} characters long. Keep it at 72 or fewer." >&2
+  exit 1
+fi

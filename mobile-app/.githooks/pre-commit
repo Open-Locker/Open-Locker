@@ -1,27 +1,22 @@
 #!/bin/bash
+# Formats staged files with Prettier, then runs typecheck and lint.
+# Runs inside mobile-app/.
 
-# Run checks only when staged mobile-app files can affect the app.
-# Agent instructions and hooks do not.
-if git diff --cached --name-only | grep '^mobile-app/' \
+source "$(dirname "$0")/../../.githooks/lib/format-staged.sh"
+
+# Agent instructions and hooks do not affect the app.
+if ! git diff --cached --name-only | grep '^mobile-app/' \
   | grep -qvE '^mobile-app/(AGENTS\.md|CLAUDE\.md|\.agents/|\.cursor/|\.githooks/)'; then
-  echo "Running mobile-app typecheck..."
-  pnpm run typecheck
-  if [ $? -ne 0 ]; then
-    echo "❌ TypeScript check failed. Commit aborted."
-    exit 1
-  fi
-
-  echo "Running mobile-app lint..."
-  pnpm run lint
-  if [ $? -ne 0 ]; then
-    echo "❌ ESLint check failed. Commit aborted."
-    exit 1
-  fi
-
-  echo "Running mobile-app format check..."
-  pnpm run format:check
-  if [ $? -ne 0 ]; then
-    echo "❌ Prettier format check failed. Commit aborted."
-    exit 1
-  fi
+  exit 0
 fi
+
+if ! format_staged mobile-app '\.(ts|tsx|js|jsx|json|md)$' pnpm exec prettier --write --log-level warn; then
+  echo "❌ Prettier failed. Commit aborted."
+  exit 1
+fi
+
+echo "Running mobile-app typecheck..."
+pnpm run typecheck || { echo "❌ TypeScript check failed. Commit aborted."; exit 1; }
+
+echo "Running mobile-app lint..."
+pnpm run lint || { echo "❌ ESLint check failed. Commit aborted."; exit 1; }
