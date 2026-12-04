@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use App\Models\TermsDocumentVersion;
 use App\Models\User;
 use App\Services\OrganizationContext;
 use App\Services\OrganizationMembershipService;
@@ -25,6 +26,11 @@ class E2eTermsSeeder extends Seeder
         // A new terms version makes every user accept again and emails all of them.
         if (! app()->environment('local', 'testing')) {
             throw new RuntimeException('E2eTermsSeeder runs only in the local and testing environments.');
+        }
+
+        // publishNewVersion() reuses an unpublished draft: it would replace the text and publish it.
+        if (TermsDocumentVersion::query()->where('is_published', false)->exists()) {
+            throw new RuntimeException('E2eTermsSeeder would overwrite the unpublished terms draft. Publish or delete it first.');
         }
 
         $organization = app(OrganizationContext::class)->require();

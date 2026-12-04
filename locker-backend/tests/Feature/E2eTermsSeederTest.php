@@ -42,6 +42,20 @@ class E2eTermsSeederTest extends TestCase
         }
     }
 
+    public function test_it_refuses_to_overwrite_an_unpublished_terms_draft(): void
+    {
+        $draft = app(TermsService::class)->createDraftVersion('Terms', '<p>Admin draft</p>');
+
+        $this->assertThrows(
+            fn () => $this->app->make(E2eTermsSeeder::class)->run(),
+            RuntimeException::class,
+            'E2eTermsSeeder would overwrite the unpublished terms draft. Publish or delete it first.',
+        );
+        $this->assertSame('<p>Admin draft</p>', $draft->refresh()->content);
+        $this->assertFalse($draft->is_published);
+        $this->assertSame(0, User::query()->whereIn('email', E2eTermsSeeder::EMAILS)->count());
+    }
+
     public function test_it_refuses_to_run_outside_local_and_testing(): void
     {
         foreach (['production', 'staging'] as $environment) {
