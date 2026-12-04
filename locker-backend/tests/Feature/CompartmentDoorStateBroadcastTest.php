@@ -112,17 +112,13 @@ class CompartmentDoorStateBroadcastTest extends TestCase
         $this->invokeDoorStateBroadcastReactor($compartment, 'open', $changedAt);
 
         Event::assertDispatched(CompartmentDoorStateUpdated::class, function (CompartmentDoorStateUpdated $event) use (
+            $admin,
             $compartment,
             $directUser,
             $groupUser,
             $bothUser,
-            $revokedUser,
-            $expiredUser,
-            $outsider,
             $changedAt,
         ): bool {
-            $recipientIds = $event->recipientUserIds;
-
             if ($event->compartmentUuid !== (string) $compartment->id) {
                 return false;
             }
@@ -131,21 +127,18 @@ class CompartmentDoorStateBroadcastTest extends TestCase
                 return false;
             }
 
-            foreach ([$directUser->id, $groupUser->id, $bothUser->id] as $eligibleId) {
-                if (! in_array($eligibleId, $recipientIds, true)) {
-                    return false;
-                }
-            }
+            $expectedRecipientIds = [
+                $admin->id,
+                $directUser->id,
+                $groupUser->id,
+                $bothUser->id,
+            ];
+            sort($expectedRecipientIds);
 
-            if (count(array_keys($recipientIds, $bothUser->id, true)) !== 1) {
-                return false;
-            }
+            $actualRecipientIds = $event->recipientUserIds;
+            sort($actualRecipientIds);
 
-            foreach ([$revokedUser->id, $expiredUser->id, $outsider->id] as $excludedId) {
-                if (in_array($excludedId, $recipientIds, true)) {
-                    return false;
-                }
-            }
+            $this->assertSame($expectedRecipientIds, $actualRecipientIds);
 
             return true;
         });
