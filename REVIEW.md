@@ -78,6 +78,13 @@ Report at most five Nits per review. Keep the five that help the most.
   `git -C "$root" …`. In a linked worktree, git gives hooks an absolute
   `GIT_DIR`, so a plain `git add` in a component folder stages the path at the
   repository root. Hook tests must run in a linked worktree.
+- A `pre-push` hook that reads the refs on stdin selects branches by the
+  remote ref, not the local ref. For `git push origin HEAD`, `HEAD:<branch>`
+  or `<sha>:<branch>`, git passes `HEAD` or the raw SHA as the local ref.
+  Hook tests include a `HEAD` push.
+- A Claude Code hook command in `.claude/settings.json` finds project scripts
+  through `$CLAUDE_PROJECT_DIR`, not the current directory. The hook runs in
+  the session's current directory, which can be another repository.
 - A change to `.githooks/commit-msg`, `.github/commit-scopes.txt` or the PR
   title check is tested against `git log origin/main --format=%s` and against
   the examples in the `writing-commits` skill. The squash merge adds ` (#PR)`
