@@ -1,8 +1,8 @@
 # Review instructions
 
 These rules apply to pull request reviews only. Project rules live in
-`CLAUDE.md`, `AGENTS.md` and the files they import. Treat a violation of those
-rules as a finding, but do not repeat them here.
+`AGENTS.md` and in each component's `.agents/rules/`. Treat a violation of
+those rules as a finding, but do not repeat them here.
 
 ## What Important means here
 
@@ -11,20 +11,26 @@ or break a deployed locker or client:
 
 - `locker-client/` sends an unlock again when the first request may have
   reached the lock board, or lets polling run ahead of a queued unlock.
+  The same applies to `locker-firmware/` (ESP32), which also drives the lock
+  board and reads the MQTT contract.
 - Backend code talks to hardware directly, or publishes MQTT outside the typed
   publishers in `locker-backend/app/Mqtt/` (ADR-0008).
 - Code writes a read model directly where an aggregate and event path exists,
   or changes the shape of a stored event without a path for old events.
-- An MQTT topic or payload change that a deployed `locker-client` cannot read,
-  or code that mixes up message id and transaction id (ADR-0002).
+- An MQTT topic or payload change that a deployed `locker-client` or
+  `locker-firmware` cannot read, or code that mixes up message id and
+  transaction id (ADR-0002).
 - An API response shape changes and the PR does not regenerate the mobile
-  client, or someone edits `mobile-app/src/store/generatedApi.ts` by hand.
+  client.
+- `mobile-app/src/store/generatedApi.ts` changes without a matching backend
+  API change. That is a hand edit.
 - An endpoint or Filament action has no authorization check, or a user can act
   on another user's compartment.
 - Secrets, provisioning tokens, MQTT credentials or personal data appear in
   logs, error messages, MQTT payloads or committed fixtures.
 - A migration that is not backward compatible on PostgreSQL.
-- A change that needs a Full ADR under `adr-decision-required.mdc` and has none.
+- A change that needs a Full ADR (see "When an ADR is needed" in `AGENTS.md`)
+  and links no ADR PR. A Full ADR is its own PR, opened before the code.
 
 Style, naming, refactoring and wording suggestions are Nit at most.
 
@@ -34,15 +40,19 @@ Report at most five Nits per review. Keep the five that help the most.
 
 ## Do not report
 
-- Anything CI already enforces: Pint, PHPStan, ESLint, Prettier, `tsc`,
-  `expo-doctor` and `expo install --check`.
-- Generated or vendored files: the content of `generatedApi.ts`, `*.lock`,
+- Anything CI or the git hooks already enforce: Pint, PHPStan, ESLint,
+  Prettier, `tsc`, `expo-doctor`, `expo install --check`, oxlint and oxfmt in
+  `locker-client/`, and the Conventional Commits format of commit messages and
+  PR titles.
+- The content of generated or vendored files: `generatedApi.ts`, `*.lock`,
   `pnpm-lock.yaml`, `locker-backend/public/build/` and KiCad files under
   `hardware/`.
 - Notes under `docs/research/`.
 - Missing new documentation in a code PR. New docs go in a separate docs PR.
 - Problems in lines the PR does not touch, unless the PR makes them worse.
   Report those as Pre-existing.
+- A missing Full ADR for a change to which roles see which admin views or log
+  entries. That is not a change to a security boundary.
 
 ## Always check
 
@@ -52,9 +62,16 @@ Report at most five Nits per review. Keep the five that help the most.
 - A new or changed endpoint uses a Form Request, a JSON Resource and a Policy,
   and Scramble can infer its types.
 - New PHP files start with `declare(strict_types=1);`.
+- An MQTT topic or payload change updates `docs/asyncapi/mqtt.yaml` and its
+  schemas and examples, the canonical contract (ADR-0015).
+- SQL or a migration that only PostgreSQL runs. Backend tests use SQLite in
+  memory (`locker-backend/phpunit.xml`), so CI does not catch these problems.
 - New user-facing mobile text uses `t(...)` keys, with both `en` and `de`
-  entries in `src/i18n/resources.ts`.
-- When the change makes a website page or an ADR wrong, the PR fixes that text.
+  entries in `mobile-app/src/i18n/resources.ts`.
+- When the change makes a website page wrong, the PR fixes that page.
+- When the change makes an ADR wrong, the PR edits the ADR only while it is
+  editable. Otherwise it supersedes the ADR or updates its status line (see
+  the `writing-adrs` skill).
 - A design trade-off inside one component has a Plan section in the PR
   description.
 
