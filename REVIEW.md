@@ -85,6 +85,13 @@ Report at most five Nits per review. Keep the five that help the most.
 - A Claude Code hook command in `.claude/settings.json` finds project scripts
   through `$CLAUDE_PROJECT_DIR`, not the current directory. The hook runs in
   the session's current directory, which can be another repository.
+- A Node hook script that runs only as the main module compares real paths.
+  Node resolves `import.meta.url` through symlinks but keeps
+  `process.argv[1]` as given, so `process.argv[1] === fileURLToPath(...)` is
+  false when the project path contains a symlink, and the hook does nothing.
+- Agent hook tests do not depend on the remotes of the local checkout. A clone
+  of a fork without an `upstream` remote, or a source archive without `.git`,
+  has other remotes or none, and the tests fail there but pass in CI.
 - A component pre-commit hook formats every `.md` file that the component's
   `format:check` reads, also under `.agents/`. The component CI workflows
   skip `**/*.md` changes and `pre-push` skips `.agents/`, so a badly formatted
