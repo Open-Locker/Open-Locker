@@ -44,6 +44,22 @@ describe('restoreAuth', () => {
       sessionExpired: false,
     });
   });
+
+  it('does not clear an existing sessionExpired flag', () => {
+    const expired = authReducer(initialState, markSessionExpired());
+
+    const state = authReducer(
+      expired,
+      restoreAuth({ token: 'persisted-token', userName: 'Ada Lovelace' }),
+    );
+
+    expect(state).toEqual({
+      token: 'persisted-token',
+      userName: 'Ada Lovelace',
+      isLoading: false,
+      sessionExpired: true,
+    });
+  });
 });
 
 describe('setCredentials', () => {
