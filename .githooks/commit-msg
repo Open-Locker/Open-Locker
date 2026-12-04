@@ -1,0 +1,43 @@
+#!/bin/bash
+# Checks a commit subject: type(scope): text   (see the writing-commits skill)
+#
+# git-cliff puts a commit in the release notes only when the subject starts
+# with a known type. The scope list and the length limit are project rules.
+#
+# Environment:
+#   COMMIT_MSG_MAX_LENGTH  maximum subject length (default 72)
+#   COMMIT_MSG_PR_TITLE=1  check a PR title: no exceptions for merge, revert
+#                          or fixup subjects
+
+subject=$(grep -v '^#' "$1" | head -n 1)
+root=$(cd "$(dirname "$0")/.." && pwd)
+max=${COMMIT_MSG_MAX_LENGTH:-72}
+
+# Commits that git creates pass unchanged.
+if [ -z "$COMMIT_MSG_PR_TITLE" ] \
+  && printf '%s' "$subject" | grep -qE '^(Merge |Revert "|fixup! |squash! |amend! )'; then
+  exit 0
+fi
+
+types='feat|fix|perf|refactor|docs|test|build|ci|chore|style'
+scopes=$(grep -vE '^(#|$)' "$root/.github/commit-scopes.txt" | paste -sd'|' -)
+
+if ! printf '%s' "$subject" | grep -qE "^($types)(\(($scopes)(,($scopes))*\))?!?: [^ ].*"; then
+  cat >&2 <<MSG
+❌ Subject does not follow the project's commit format:
+   $subject
+
+   Use:    type(scope): what changes
+   Types:  ${types//|/, }   (git-cliff drops any other type from the release notes)
+   Scopes: ${scopes//|/, }
+   Example: fix(backend): default locker banks to rs485_lock_board
+
+   See .agents/skills/writing-commits/SKILL.md.
+MSG
+  exit 1
+fi
+
+if [ ${#subject} -gt "$max" ]; then
+  echo "❌ Subject is ${#subject} characters long. Keep it at $max or fewer." >&2
+  exit 1
+fi

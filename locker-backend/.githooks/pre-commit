@@ -1,13 +1,12 @@
 #!/bin/bash
+# Formats staged PHP files with Laravel Pint. Runs inside locker-backend/.
 
-# run only if php file changed
-if  git diff --cached --name-only | grep -q '\.php$'; then
-  echo "Running Laravel Pint..."
-  ./vendor/bin/pint --test --quiet
+source "$(dirname "$0")/../../.githooks/lib/format-staged.sh"
 
-  # If Pint finds errors, exit the script with an error code
-  if [ $? -ne 0 ]; then
-    echo "❌ Laravel Pint found style errors. Commit aborted. Use './vendor/bin/pint' to fix the errors."
-    exit 1
-  fi
+git diff --cached --name-only | grep -q '^locker-backend/.*\.php$' || exit 0
+require_path vendor/bin/pint 'composer install' || exit 1
+
+if ! format_staged locker-backend '\.php$' ./vendor/bin/pint --quiet; then
+  echo "❌ Laravel Pint failed. Commit aborted."
+  exit 1
 fi

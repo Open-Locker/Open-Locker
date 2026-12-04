@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "hooks": {
+    "postToolUse": [
+      {
+        "command": "node .agents/hooks/review-after-push.mjs"
+      }
+    ]
+  }
+}

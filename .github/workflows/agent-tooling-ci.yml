@@ -1,0 +1,29 @@
+name: Agent tooling CI
+
+on:
+  pull_request:
+    paths:
+      - ".githooks/**"
+      - ".agents/hooks/**"
+      - ".agents/skills/writing-commits/**"
+      - ".github/commit-scopes.txt"
+      - ".github/workflows/agent-tooling-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - ".githooks/**"
+      - ".agents/hooks/**"
+      - ".agents/skills/writing-commits/**"
+      - ".github/commit-scopes.txt"
+
+permissions:
+  contents: read
+
+jobs:
+  hooks:
+    name: Hook tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run the hook tests
+        run: python3 -m unittest discover -s .githooks/tests -v

@@ -1,0 +1,14 @@
+# Component labels for pull requests, by changed path. Used by
+# .github/workflows/pr-labeler.yml.
+backend:
+  - changed-files:
+      - any-glob-to-any-file: "locker-backend/**"
+mobile-app:
+  - changed-files:
+      - any-glob-to-any-file: "mobile-app/**"
+iot client:
+  - changed-files:
+      - any-glob-to-any-file: ["locker-client/**", "locker-firmware/**"]
+docs:
+  - changed-files:
+      - any-glob-to-any-file: ["website/**", "docs/**"]
