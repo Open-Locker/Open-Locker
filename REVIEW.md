@@ -85,6 +85,10 @@ Report at most five Nits per review. Keep the five that help the most.
 - A Claude Code hook command in `.claude/settings.json` finds project scripts
   through `$CLAUDE_PROJECT_DIR`, not the current directory. The hook runs in
   the session's current directory, which can be another repository.
+- A component pre-commit hook formats every `.md` file that the component's
+  `format:check` reads, also under `.agents/`. The component CI workflows
+  skip `**/*.md` changes and `pre-push` skips `.agents/`, so a badly formatted
+  Markdown file fails only the next code PR of that component.
 - A change to `.githooks/commit-msg`, `.github/commit-scopes.txt` or the PR
   title check is tested against `git log origin/main --format=%s` and against
   the examples in the `writing-commits` skill. The squash merge adds ` (#PR)`
