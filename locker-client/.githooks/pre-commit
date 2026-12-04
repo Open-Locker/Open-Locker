@@ -4,10 +4,11 @@
 
 source "$(dirname "$0")/../../.githooks/lib/format-staged.sh"
 
-# Only staged source and config files can affect the client.
+# Staged source, config and Markdown files, also the rules in .agents/,
+# which the component's format check reads.
 git diff --cached --name-only \
   | grep -E '^locker-client/.*\.(ts|js|json|md)$' \
-  | grep -qvE '^locker-client/(\.agents|\.cursor|\.githooks)/' || exit 0
+  | grep -qvE '^locker-client/(\.cursor|\.githooks)/' || exit 0
 require_path node_modules 'pnpm install' || exit 1
 
 if ! format_staged locker-client '\.(ts|js|json|md)$' pnpm exec oxfmt; then

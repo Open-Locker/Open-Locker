@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "for r in \"$CLAUDE_PROJECT_DIR\" \"$(git rev-parse --show-toplevel 2>/dev/null)\"; do f=\"$r/.agents/hooks/review-after-push.py\"; [ -n \"$r\" ] && [ -f \"$f\" ] && exec python3 \"$f\"; done; exit 0"
+            "command": "for r in \"$CLAUDE_PROJECT_DIR\" \"$(git rev-parse --show-toplevel 2>/dev/null)\"; do f=\"$r/.agents/hooks/review-after-push.mjs\"; [ -n \"$r\" ] && [ -f \"$f\" ] && exec node \"$f\"; done; exit 0"
           }
         ]
       }
