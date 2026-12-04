@@ -1,4 +1,5 @@
-<!-- Title: type(scope): what changes (#issue). The squash merge uses it as the commit subject. -->
+<!-- Title: type(scope): what changes, at most 64 characters, no issue number.
+     The squash merge uses it as the commit subject and appends (#PR). -->
 
 Closes #
 
@@ -27,3 +28,7 @@ Closes #
 **Door:** <!-- two-way (easy to revert) or one-way (migration, deployed devices, stored data) -->
 
 **Blast radius:** <!-- which component, users or devices a mistake reaches -->
+
+## AI assistance
+
+<!-- Which parts an AI tool wrote or drafted, if any (see CONTRIBUTING.md). -->

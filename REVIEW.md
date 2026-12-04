@@ -74,6 +74,14 @@ Report at most five Nits per review. Keep the five that help the most.
   the `writing-adrs` skill).
 - A design trade-off inside one component has a Plan section in the PR
   description.
+- A git hook that changes into a component folder runs every git command as
+  `git -C "$root" …`. In a linked worktree, git gives hooks an absolute
+  `GIT_DIR`, so a plain `git add` in a component folder stages the path at the
+  repository root. Hook tests must run in a linked worktree.
+- A change to `.githooks/commit-msg`, `.github/commit-scopes.txt` or the PR
+  title check is tested against `git log origin/main --format=%s` and against
+  the examples in the `writing-commits` skill. The squash merge adds ` (#PR)`
+  to the title.
 
 ## Evidence
 

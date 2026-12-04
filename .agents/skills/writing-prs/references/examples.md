@@ -4,7 +4,7 @@ Two finished bodies, shortened. Match their density, not their length.
 
 ## One-way door: a data migration
 
-Title: `fix(backend): default locker banks to rs485_lock_board (#398)`
+Title: `fix(backend): default locker banks to rs485_lock_board`
 
 ````markdown
 Closes #398. Completes ADR-0089 rollout step 5 for the backend.
@@ -54,7 +54,7 @@ new `config_hash`, so operators must send the configuration again.
 
 ## Two-way door: tooling only
 
-Title: `docs(review): add REVIEW.md for pull request reviews`
+Title: `docs(agents): add REVIEW.md for pull request reviews`
 
 ````markdown
 Refs #89

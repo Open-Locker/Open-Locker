@@ -57,7 +57,7 @@ push; the `pre-push` hook runs them too.
 | `locker-backend/` | `composer quality` | `composer test:filter Name` |
 | `mobile-app/` | `pnpm check && pnpm test:ci` | `pnpm test:ci path` |
 | `locker-client/` | `pnpm check && pnpm test` | `pnpm test` |
-| `locker-firmware/` | `python scripts/verify.py --skip-target` | see `docs/testing.md` |
+| `locker-firmware/` | `python3 scripts/verify.py --skip-target` (without the ESP-IDF checks; the full run needs an ESP-IDF shell) | see `docs/testing.md` |
 
 The backend runs on PostgreSQL in Docker (`php artisan migrate --seed`); its
 tests use SQLite in memory. Run `just install-hooks` once per clone to enable

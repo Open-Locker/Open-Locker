@@ -17,11 +17,12 @@ builds the release notes from it.
    commits (`git log origin/main..HEAD`) and the diff
    (`git diff origin/main...HEAD`). Done when you can say in one sentence what
    changes for a user or operator.
-2. **Write the title** with the `writing-commits` skill. Use the type and
-   scope of the main change, and the issue number. The `pr-title` workflow
-   rejects any other shape.
-3. **Write the body** in a local file, for example `pr-<branch>-description.md`,
-   with the sections of `.github/pull_request_template.md`, in that order:
+2. **Write the title** with the `writing-commits` skill: the type and scope
+   of the main change, at most 64 characters, no issue number. The squash
+   merge appends ` (#PR)`. The `pr-title` workflow rejects any other shape.
+3. **Write the body** in a draft file outside the repository, for example
+   `/tmp/pr-<branch>.md`, so it cannot be committed by accident. Use the
+   sections of `.github/pull_request_template.md`, in that order:
    - **Closes #n** on the first line, or `Refs #n` when the PR does not
      finish the issue.
    - **Summary**: what changes and why, in a few sentences, plus the smallest
@@ -35,6 +36,8 @@ builds the release notes from it.
    - **Merge danger**: the door (two-way when a revert undoes it; one-way for
      migrations, stored data, MQTT contracts and deployed devices) and the
      blast radius.
+   - **AI assistance**: which parts an AI tool wrote, as `CONTRIBUTING.md`
+     asks.
    See `references/examples.md` for two finished bodies.
 4. **Show the draft to the user** with the title. Change it until they
    approve. Push and open the PR only after that approval.

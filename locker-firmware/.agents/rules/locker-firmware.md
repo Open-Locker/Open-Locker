@@ -30,8 +30,10 @@ These rules protect real doors. A break is a release blocker.
 
 ## Checks
 
-- `python scripts/verify.py` runs the static, host and IDF-host gates;
-  `--skip-target` leaves out the target build.
+- `python3 scripts/verify.py` runs the static, host and IDF-host gates and
+  needs an ESP-IDF shell. `--skip-target` leaves out every ESP-IDF check
+  (target build and IDF host tests) and runs the rest; the pre-push hook uses
+  it.
 - `docs/testing.md` is the test catalogue. A test for a catalogued behavior
   carries its ID in its name, and `verify.py` fails on a missing or unknown
   ID. Keep the 95 % line coverage of the pure components.

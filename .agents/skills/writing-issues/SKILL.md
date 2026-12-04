@@ -42,7 +42,7 @@ Every issue body starts with a short **Summary** for someone who only wants an o
 
 ### 3) Never put personal data in a ticket
 
-Personenbezogene Daten do not belong in issue titles, bodies, comments, or attached text.
+Personal data does not belong in issue titles, bodies, comments, or attached text.
 
 Do not include:
 - Email addresses

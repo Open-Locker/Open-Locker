@@ -76,7 +76,7 @@ the components you touched:
 | Backend (`locker-backend/`) | `composer quality` |
 | Mobile app (`mobile-app/`) | `pnpm check` and `pnpm test:ci` |
 | Locker client (`locker-client/`) | `pnpm check` and `pnpm test` |
-| Firmware (`locker-firmware/`) | `python scripts/verify.py` |
+| Firmware (`locker-firmware/`) | `python3 scripts/verify.py` (in an ESP-IDF shell; `--skip-target` leaves out the ESP-IDF checks) |
 
 Run `just install-hooks` once per clone. The git hooks then format staged
 files on commit, check the commit message, and run these checks before each
@@ -138,7 +138,8 @@ replace your own understanding.
 2. Use [Conventional Commits](https://www.conventionalcommits.org/) for commit
    messages and the PR title: `type(scope): text`, with a scope from
    [`.github/commit-scopes.txt`](.github/commit-scopes.txt). The squash merge
-   turns the PR title into the commit, and release notes are built from it.
+   turns the PR title into the commit and appends the PR number, so keep the
+   title at 64 characters or fewer. Release notes are built from it.
 3. Fill in the PR template: what changed and why, before-and-after evidence,
    the decision record, and the merge danger.
 4. Ensure CI passes for the components you modified.
