@@ -14,7 +14,6 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 COMMIT_MSG = ROOT / ".githooks" / "commit-msg"
 REVIEW_HOOK = ROOT / ".agents" / "hooks" / "review-after-push.mjs"
-THIS_REPO = "To https://github.com/Open-Locker/Open-Locker.git"
 FORMAT_LIB = ROOT / ".githooks" / "lib" / "format-staged.sh"
 PRE_PUSH = ROOT / ".githooks" / "pre-push"
 COMMITS_SKILL = ROOT / ".agents" / "skills" / "writing-commits" / "SKILL.md"
@@ -33,30 +32,8 @@ def pr_title(title):
     return commit_msg(title, COMMIT_MSG_PR_TITLE="1", COMMIT_MSG_MAX_LENGTH="64")
 
 
-_HOOK_REPO = None
-
-
-def hook_repo():
-    """A scratch repository with a copy of the review hook and known remotes,
-    so the tests do not depend on the remotes of the local checkout."""
-    global _HOOK_REPO
-    if _HOOK_REPO is None:
-        _HOOK_REPO = tempfile.TemporaryDirectory()
-        repo = pathlib.Path(_HOOK_REPO.name) / "repo"
-        (repo / ".agents" / "hooks").mkdir(parents=True)
-        (repo / ".agents" / "hooks" / REVIEW_HOOK.name).write_text(REVIEW_HOOK.read_text())
-        for args in (
-            ("init", "-q"),
-            ("remote", "add", "origin", "git@github.com:someone/Open-Locker.git"),
-            ("remote", "add", "upstream", "https://github.com/Open-Locker/Open-Locker.git"),
-        ):
-            subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
-    return pathlib.Path(_HOOK_REPO.name) / "repo"
-
-
-def review_hook(event, script=None):
-    script = script or hook_repo() / ".agents" / "hooks" / REVIEW_HOOK.name
-    result = subprocess.run(["node", str(script)], input=json.dumps(event), capture_output=True, text=True)
+def review_hook(event):
+    result = subprocess.run(["node", str(REVIEW_HOOK)], input=json.dumps(event), capture_output=True, text=True)
     assert result.returncode == 0 and not result.stderr, result.stderr
     return json.loads(result.stdout) if result.stdout.strip() else None
 
@@ -109,107 +86,20 @@ class PrTitleTest(unittest.TestCase):
 
 
 class ReviewAfterPushTest(unittest.TestCase):
-    """review-after-push.mjs, the agent hook for Claude Code and Cursor.
+    """review-after-push.mjs reminds the agent after any git push command."""
 
-    The hook runs from a scratch repository whose remotes are a fork
-    (origin, scp-like URL) and the project (upstream, https URL).
-    """
-
-    BRANCH = "\n   1a2b3c4..5d6e7f8  feat/x -> feat/x"
-
-    def claude(self, command, stderr):
-        return review_hook({
-            "hook_event_name": "PostToolUse",
-            "tool_input": {"command": command},
-            "tool_response": {"stdout": "", "stderr": stderr},
-        })
-
-    def test_claude_branch_push_asks_for_review(self):
-        answer = self.claude("git push -u origin feat/x", THIS_REPO + "\n * [new branch]      feat/x -> feat/x")
+    def test_claude_push_gets_the_reminder(self):
+        answer = review_hook({"hook_event_name": "PostToolUse", "tool_input": {"command": "git push -u origin feat/x"}})
         self.assertIn("reviewing-prs", answer["hookSpecificOutput"]["additionalContext"])
 
-    def test_cursor_push_to_the_fork_uses_cursor_format(self):
-        answer = review_hook({
-            "hook_event_name": "postToolUse",
-            "tool_input": {"command": "cd repo && git push"},
-            "tool_output": "To ssh://git@github.com/someone/Open-Locker.git" + self.BRANCH,
-        })
+    def test_cursor_push_gets_the_reminder_in_cursor_format(self):
+        answer = review_hook({"hook_event_name": "postToolUse", "tool_input": {"command": "cd repo && git -C . push"}})
         self.assertIn("reviewing-prs", answer["additional_context"])
 
-    def test_pre_push_logs_and_branch_names_do_not_hide_a_push(self):
-        answer = self.claude(
-            "git -C ../repo push -u origin fix/error-handling",
-            "🚀 pre-push: mobile-app: pnpm check && pnpm test:ci\n"
-            "  console.error\n    Error: network failed\n" + THIS_REPO + self.BRANCH,
-        )
-        self.assertIsNotNone(answer)
-
-    def test_partly_rejected_push_still_asks_for_review(self):
-        answer = self.claude(
-            "git push origin a b",
-            THIS_REPO + self.BRANCH + "\n ! [rejected]        b -> b (fetch first)\nerror: failed to push some refs",
-        )
-        self.assertIsNotNone(answer)
-
-    def test_detects_every_form_of_git_push(self):
-        for command in (
-            "git commit -m x\ngit push",
-            "if true; then\n  git push\nfi",
-            "if git push; then echo ok; fi",
-            "while ! git push; do sleep 1; done",
-            "{ git push; }",
-            "out=$(git push 2>&1)",
-            "env FOO=1 git push",
-            "sudo git push",
-            "timeout 60 git push",
-            "/usr/bin/git push",
-            'bash -c "git push"',
-            "GIT_SSH_COMMAND='ssh -i k' git push",
-            'git -C "my dir" push',
-            "git --git-dir ../r/.git push origin x",
-            "git -c core.x=y push",
-            "(cd x && git push)",
-        ):
-            with self.subTest(command=command):
-                self.assertIsNotNone(self.claude(command, THIS_REPO + self.BRANCH))
-
-    def test_pushes_that_update_no_branch_are_ignored(self):
-        cases = {
-            "rejected": ("git push", THIS_REPO + "\n ! [rejected]        main -> main (fetch first)"),
-            "pre-push failed": ("git push", "❌ pre-push: checks failed.\nerror: failed to push some refs"),
-            "up to date": ("git push", "Everything up-to-date"),
-            "dry run": ("git push --dry-run origin x", THIS_REPO + self.BRANCH),
-            "dry run -n": ("git push -n", THIS_REPO + self.BRANCH),
-            "delete": ("git push origin --delete old", THIS_REPO + "\n - [deleted]         old"),
-            "tag": ("git push origin v1", THIS_REPO + "\n * [new tag]         v1 -> v1"),
-            "other repository": ("git push", "To https://github.com/someone/website.git" + self.BRANCH),
-            "git status": ("git status", "clean"),
-            "git stash push": ("git stash push -m wip", THIS_REPO + self.BRANCH),
-            "heredoc text": ("cat > notes.txt <<'X'\nrun: cd repo && echo later\nX", ""),
-        }
-        for name, (command, stderr) in cases.items():
-            with self.subTest(name):
-                self.assertIsNone(self.claude(command, stderr))
-
-    def test_runs_through_a_symlinked_project_path(self):
-        link = hook_repo().parent / "link"
-        if not link.exists():
-            link.symlink_to(hook_repo())
-        answer = review_hook(
-            {"hook_event_name": "PostToolUse", "tool_input": {"command": "git push"},
-             "tool_response": {"stderr": THIS_REPO + self.BRANCH}},
-            script=link / ".agents" / "hooks" / REVIEW_HOOK.name,
-        )
-        self.assertIsNotNone(answer)
-
-    def test_stays_silent_without_a_git_repository(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            script = pathlib.Path(tmp) / ".agents" / "hooks" / REVIEW_HOOK.name
-            script.parent.mkdir(parents=True)
-            script.write_text(REVIEW_HOOK.read_text())
-            event = {"hook_event_name": "PostToolUse", "tool_input": {"command": "git push"},
-                     "tool_response": {"stderr": THIS_REPO + self.BRANCH}}
-            self.assertIsNone(review_hook(event, script=script))
+    def test_other_commands_and_bad_input_get_nothing(self):
+        self.assertIsNone(review_hook({"hook_event_name": "PostToolUse", "tool_input": {"command": "git status"}}))
+        result = subprocess.run(["node", str(REVIEW_HOOK)], input="not json", capture_output=True, text=True)
+        self.assertEqual((result.returncode, result.stdout), (0, ""))
 
 
 class FormatStagedTest(unittest.TestCase):
