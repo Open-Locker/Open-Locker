@@ -114,13 +114,13 @@ class MqttListenCommandTest extends TestCase
         $this->artisan('mqtt:listen')->assertExitCode(0);
 
         $this->assertTrue(Cache::has($this->heartbeatCacheKey));
-        $firstHeartbeat = Cache::get($this->heartbeatCacheKey);
+        $this->artisan('mqtt:health')->assertExitCode(0);
+
+        Cache::forget($this->heartbeatCacheKey);
 
         $client->fireLoopEventHandlers();
 
-        $this->assertSame($firstHeartbeat, Cache::get($this->heartbeatCacheKey));
-
-        $this->artisan('mqtt:health')->assertExitCode(0);
+        $this->assertFalse(Cache::has($this->heartbeatCacheKey));
     }
 
     public function test_it_returns_failure_when_the_listener_connection_cannot_be_opened(): void

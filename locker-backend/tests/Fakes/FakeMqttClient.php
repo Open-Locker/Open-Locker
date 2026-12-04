@@ -65,7 +65,7 @@ class FakeMqttClient implements MqttClient
     {
         for ($i = 0; $i < $times; $i++) {
             foreach ($this->loopEventHandlers as $handler) {
-                $handler();
+                $handler($this, 0.0);
             }
         }
     }
@@ -133,7 +133,14 @@ class FakeMqttClient implements MqttClient
     {
         if ($callback === null) {
             $this->loopEventHandlers = [];
+
+            return $this;
         }
+
+        $this->loopEventHandlers = array_values(array_filter(
+            $this->loopEventHandlers,
+            static fn (\Closure $handler): bool => $handler !== $callback,
+        ));
 
         return $this;
     }
