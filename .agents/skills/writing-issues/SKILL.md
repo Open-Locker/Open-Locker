@@ -1,28 +1,25 @@
 ---
-name: github-issue-workflow
-description: Manage GitHub issues for Open-Locker: propose tickets in chat, avoid duplicates, create/update issues, add sub-issues, keep labels consistent, omit personal data, write for readers without session context, open with a short summary, and place every issue on the OpenLocker project board in Todo or earlier.
+name: writing-issues
+description: Drafts, creates, updates, triages and splits Open-Locker GitHub issues. Use for any new ticket, bug report, feature request, task, sub-issue or issue update.
+metadata:
+  version: "0.2.0"
 ---
 
-## Goal
+# Writing issues
 
-Provide a consistent workflow for creating and maintaining GitHub issues in this repository with minimal duplicates and high readability.
-
-## When to use
-
-- When the user wants to create, update, or triage GitHub issues/tickets.
-- When planning work across multiple components (backend, mobile, IoT, docs).
-- When splitting a large topic into sub-issues.
+Create and maintain GitHub issues with few duplicates and bodies that a reader
+outside this session understands. The body follows the issue form in
+`.github/ISSUE_TEMPLATE/` that fits: `bug.yml`, `feature.yml` or `task.yml`.
 
 ## Workflow (use this order)
 
 ### 1) Start with a readable draft in chat
 
-- Always propose the ticket in the chat first, using:
+- Always propose the ticket in the chat first. Pick the matching issue form and
+  fill its fields in order. Every form starts with:
   - Title
   - Summary (short, plain language, first section of the body)
-  - Context / problem
-  - Scope (high-level)
-  - Optional notes / open questions
+  - Component
 - Keep it short and scannable. Avoid over-specifying acceptance criteria until the behavior is agreed.
 - Write the draft so it stands alone. The reader was not in this session.
 - Strip personal data from the draft before showing it. Do not wait until after the issue exists.
@@ -73,11 +70,14 @@ Typical updates:
 
 ### 6) Use consistent labels
 
-Repository labels used in this project:
-- `backend`
-- `mobile-app`
-- `iot client`
-- `docs`
+Component labels:
+- `backend` for `locker-backend/`
+- `mobile-app` for `mobile-app/`
+- `iot client` for `locker-client/` and `locker-firmware/`
+- `docs` for `website/` and `docs/`
+
+Type labels come from the issue form: `bug` for bug reports, `enhancement` for
+features. Tasks get no type label.
 
 Rules:
 - Apply at least one component label.
@@ -90,8 +90,9 @@ Every issue created or newly taken up through this workflow goes on the **OpenLo
 
 Place it in **Todo**, or in the column before Todo (**Awesome Stuff**) when it is not ready to be picked up yet. Do not leave it off the board. Do not put a new issue in In Progress, Review, or Done unless the user explicitly asks for that status.
 
+The board's "Auto-add to project" workflow may already have added the issue.
 After the issue exists:
-- Add the issue URL to the project.
+- Check that the issue is on the board. If not, add the issue URL to the project.
 - Set Status to Todo, or to Awesome Stuff when it belongs before Todo.
 - Look up the current Status field and option ids when editing. Do not rely on remembered ids.
 
@@ -120,14 +121,21 @@ For decisions with trade-offs (protocol contracts, OTA strategy, dedup rules):
 - Don’t move scopes between issues unless it removes duplication.
 - Keep language in issues in English (repo-wide convention).
 
-## GitHub MCP tool usage notes (practical)
+## GitHub tool usage notes (practical)
 
-Common sequence:
-- `search_issues` (dupe check)
-- `issue_read` (understand existing scope)
-- `issue_write` (create/update)
-- `add_issue_comment` (design discussion, status notes)
-- `sub_issue_write` (attach sub-issues)
-- Add the issue to the OpenLocker Project board and set Status to Todo (or Awesome Stuff)
+Claude Code uses the **`gh` CLI** for GitHub operations. Cursor may use a GitHub
+MCP server. Both follow the same sequence:
 
-If a specific GitHub action isn’t available via MCP (e.g. creating labels), use the GitHub UI and document the result in the chat.
+- Dupe check: `gh issue list --search "<keywords>"` (MCP: `search_issues`)
+- Understand existing scope: `gh issue view <number>` (MCP: `issue_read`)
+- Create: `gh issue create --title "<title>" --body-file <draft.md> --label <component>` (MCP: `issue_write`). The body uses the headings of the matching issue form.
+- Update: `gh issue edit <number> --body "<body>" --add-label <component>` (MCP: `issue_write`)
+- Design discussion / status notes: `gh issue comment <number> --body "<note>"` (MCP: `add_issue_comment`)
+- Sub-issues: create children first, then link them with `gh api` (MCP:
+  `sub_issue_write`). State “Sub-issue of #X” in each child body as a fallback.
+- Add the issue to the OpenLocker Project board and set Status to Todo (or
+  Awesome Stuff): `gh project item-add 2 --owner Open-Locker --url <issue-url>`,
+  then `gh project item-edit` with the current Status field and option ids.
+
+If a specific action isn’t available (e.g. creating labels), use the GitHub UI and
+document the result in the chat.

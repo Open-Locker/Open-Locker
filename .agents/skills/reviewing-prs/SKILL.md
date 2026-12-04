@@ -1,25 +1,42 @@
 ---
-name: guided-pr-review
-description: Reviews pull requests with upfront, severity-ranked findings and guides a human reviewer through context, code, and manual test cases. Use for PR reviews, merge assessments, or reviewer test preparation.
+name: reviewing-prs
+description: Reviews Open-Locker pull requests and branches against REVIEW.md with severity-ranked findings, and guides a human reviewer through context, code and manual tests. Use for PR reviews, merge assessments, reviewer test preparation, or the self-review after a push.
 metadata:
-  version: "0.1.1"
+  version: "0.2.0"
 ---
 
-# Guided PR Review
+# Reviewing PRs
 
 Perform an evidence-based code review, show the findings before the walkthrough,
 and help a human reviewer form and record their own assessment.
 
+## Two modes
+
+- **Self-review**: the author's own branch, usually started by the hook after
+  `git push`. Run steps 1, 3 and 4 against `git diff origin/main...HEAD` and
+  the linked issue. Then fix each finding you can fix in the branch, and list
+  the rest for the author. Publish nothing. Done when every finding is fixed or
+  listed.
+- **Guided review**: someone else's PR, with a human reviewer. Run all steps.
+
+## REVIEW.md
+
+Read `REVIEW.md` before step 3. It decides what to flag, what to skip, and what
+to always check. Map its severities onto the scale in step 4: Important is
+**Blocker** or **High**, Nit is **Low**, and its nit cap applies to Low. Report
+problems in untouched lines as **Pre-existing**.
+
 ## Operating rules
 
-- Treat the review as read-only unless the user explicitly requests changes.
+- Treat a guided review as read-only unless the user explicitly requests
+  changes.
 - Never publish comments, reviews, approvals, or change requests without explicit
   user approval. In interactive chat, ask before publishing.
 - When a Cursor Automation trigger or the user explicitly requests a published
   GitHub review, treat that request as approval and publish after the analysis.
   Keep the approval gate for interactive sessions.
-- Load repository guidance before reviewing. Inspect relevant `AGENTS.md`,
-  `CLAUDE.md`, local rules, architecture documentation, and ADRs when present.
+- Load repository guidance before reviewing: `REVIEW.md`, `AGENTS.md`, the
+  `.agents/rules/` of each changed component, and the ADRs the change touches.
 - Verify claims from the PR description against the code and available checks.
 - Separate defects, risks, questions, and subjective preferences.
 - Prefer existing repository patterns. Call out every newly introduced pattern
