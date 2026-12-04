@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// After a successful `git push` to this repository, ask the agent to review
-// the pushed branch.
+// After a branch push to this repository, ask the agent to review the
+// pushed branch.
 //
 // Claude Code (PostToolUse) and Cursor (postToolUse) both call this script
 // with the hook event as JSON on stdin. It answers in the format of the tool
-// that called it, and prints nothing for any other command, a failed push,
-// or a push to another repository.
+// that called it, and prints nothing for any other command, a push that
+// updated no branch, a dry run, or a push to another repository.
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -18,26 +18,30 @@ const MESSAGE =
   'linked issue, in a subagent if you can. Skip this when the push came ' +
   'from a self-review that is already running.';
 
-// `git push` at the start of a command: at a line start (also indented),
-// after ; & | ( ` or $(, or after a shell keyword or wrapper such as then,
-// do, env, command or time. Environment assignments (VAR=x) and git's
-// global options (-C <dir>, -c <k=v>, --git-dir <path>) may come between.
+// `git push` where a command can start: at a line start (also indented),
+// after ; & | ( { ` $( or an opening quote (bash -c "git push"), and after
+// shell keywords and wrappers. Environment assignments, a path to git, and
+// git's global options (-C <dir>, -c <k=v>, --git-dir <path>) may come
+// between.
+const WORD = String.raw`(?:'[^']*'|"[^"]*"|\S+)`;
 const GIT_PUSH = new RegExp(
-  String.raw`(?:^|[;&|(\x60]|\$\()\s*` +
-    String.raw`(?:(?:then|do|else|env|command|time|exec|!)\s+)*` +
-    String.raw`(?:\w+=\S*\s+)*` +
-    String.raw`git\s+(?:(?:-[Cc]|--git-dir|--work-tree|--namespace)\s+\S+\s+|-\S+\s+)*push\b`,
+  String.raw`(?:^|[;&|({\x60"']|\$\()\s*` +
+    String.raw`(?:(?:if|elif|while|until|then|do|else|env|command|time|exec|sudo|nohup|xargs|!)\s+|timeout\s+\S+\s+)*` +
+    String.raw`(?:\w+=${WORD}\s+)*` +
+    String.raw`(?:\S*/)?git\s+(?:(?:-[Cc]|--git-dir|--work-tree|--namespace)\s+${WORD}\s+|-\S+\s+)*push\b` +
+    String.raw`(?<args>[^\n;&|]*)`,
   'm',
 );
-// Only git's own summary lines say whether the push failed; the output of
-// the pre-push hook (test logs, console.error) does not.
-const FAILED = /^ ?! \[(?:remote )?rejected\]|^error: failed to push/m;
+const DRY_RUN = /(?:^|\s)(?:--dry-run|-n)(?:\s|$)/;
+// A ref line for a branch that the push created or moved. Deletions,
+// rejected refs and "Everything up-to-date" have none.
+const BRANCH_UPDATED = /^ (?:\* \[new branch\]|[+ ] ?[0-9a-f]{7,}\.\.\.?[0-9a-f]{7,}) /m;
 const PUSHED_TO = /^To (\S+)/gm;
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 /** Reduce a remote URL to host/path, so https and ssh forms compare equal. */
-export function normalizeRemote(url) {
+function normalizeRemote(url) {
   return url
     .trim()
     .replace(/^[a-z+]+:\/\//i, '')
@@ -50,8 +54,16 @@ export function normalizeRemote(url) {
 
 function projectRemotes() {
   try {
-    const out = execFileSync('git', ['-C', REPO_ROOT, 'remote', '-v'], { encoding: 'utf8' });
-    return new Set(out.split('\n').filter(Boolean).map((line) => normalizeRemote(line.split(/\s+/)[1])));
+    const out = execFileSync('git', ['-C', REPO_ROOT, 'remote', '-v'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    return new Set(
+      out
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => normalizeRemote(line.split(/\s+/)[1])),
+    );
   } catch {
     return new Set();
   }
@@ -69,12 +81,14 @@ function toolOutput(event) {
   return '';
 }
 
-export function answer(event, remotes = projectRemotes()) {
+function answer(event) {
   const command = event.tool_input?.command ?? event.command ?? '';
-  if (!GIT_PUSH.test(command)) return null;
+  const push = GIT_PUSH.exec(command);
+  if (!push || DRY_RUN.test(push.groups.args)) return null;
 
   const output = toolOutput(event);
-  if (FAILED.test(output)) return null;
+  if (!BRANCH_UPDATED.test(output)) return null;
+  const remotes = projectRemotes();
   const targets = [...output.matchAll(PUSHED_TO)].map((m) => normalizeRemote(m[1]));
   if (!targets.some((target) => remotes.has(target))) return null;
 
@@ -85,13 +99,11 @@ export function answer(event, remotes = projectRemotes()) {
   return { additional_context: MESSAGE }; // Cursor
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  let event;
-  try {
-    event = JSON.parse(readFileSync(0, 'utf8'));
-  } catch {
-    process.exit(0);
-  }
-  const result = answer(event);
-  if (result) process.stdout.write(`${JSON.stringify(result)}\n`);
+let event;
+try {
+  event = JSON.parse(readFileSync(0, 'utf8'));
+} catch {
+  process.exit(0);
 }
+const result = answer(event);
+if (result) process.stdout.write(`${JSON.stringify(result)}\n`);
