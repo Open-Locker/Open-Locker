@@ -17,10 +17,13 @@ MESSAGE = (
     "from a self-review that is already running."
 )
 
-GIT_PUSH = re.compile(r"(^|[;&|]\s*)git\s+(-\S+\s+)*push\b")
-FAILED = re.compile(r"\b(error|fatal|rejected)\b|failed to push", re.IGNORECASE)
-# git push reports the remote ("To <url>") or that nothing changed.
-PUSHED = re.compile(r"^To \S+|Everything up-to-date", re.MULTILINE)
+# `git push`, also with global options such as `git -C <dir> push`.
+GIT_PUSH = re.compile(r"(^|[;&|]\s*)git\s+((-[Cc]\s+\S+|--\S+|-\S+)\s+)*push\b")
+# git push reports the remote ("To <url>") or that nothing changed. Only the
+# ref result lines and git's own summary say whether the push failed; the
+# output of the pre-push hook (test logs, console.error) does not.
+PUSHED = re.compile(r"^To \S+|^Everything up-to-date", re.MULTILINE)
+FAILED = re.compile(r"^ ?! \[(remote )?rejected\]|^error: failed to push", re.MULTILINE)
 
 
 def tool_output(event):

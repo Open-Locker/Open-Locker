@@ -1,13 +1,37 @@
 #!/bin/bash
 # Runs the full checks and tests of each component that the pushed commits
-# change, compared with origin/main. A failure stops the push.
-# Skip once with: git push --no-verify
+# change. Skip once with: git push --no-verify
+#
+# git passes one line per pushed ref on stdin:
+#   <local ref> <local sha> <remote ref> <remote sha>
+# The base is the newest main the clone knows: upstream/main for a fork,
+# otherwise origin/main.
 
-root=$(git rev-parse --show-toplevel)
-base=$(git merge-base HEAD origin/main 2>/dev/null) || exit 0
+root=$(cd "$(dirname "$0")/.." && pwd)
+zero=0000000000000000000000000000000000000000
+
+main_ref=""
+for ref in refs/remotes/upstream/main refs/remotes/origin/main; do
+  if git -C "$root" rev-parse -q --verify "$ref" >/dev/null; then
+    main_ref=$ref
+    break
+  fi
+done
+if [ -z "$main_ref" ]; then
+  echo "⚠️  pre-push: no upstream/main or origin/main. Run 'git fetch' to enable the checks." >&2
+  exit 0
+fi
+
+changed=""
+while read -r local_ref local_sha _remote_ref _remote_sha; do
+  [ "$local_sha" = "$zero" ] && continue          # branch deletion
+  case "$local_ref" in refs/heads/*) ;; *) continue ;; esac  # tags and others
+  base=$(git -C "$root" merge-base "$local_sha" "$main_ref") || continue
+  changed+=$(git -C "$root" diff --name-only "$base" "$local_sha")$'\n'
+done
 
 # Agent instructions and hooks do not affect the components.
-changed=$(git diff --name-only "$base" HEAD \
+changed=$(printf '%s' "$changed" | sort -u \
   | grep -vE '(^|/)(AGENTS\.md|CLAUDE\.md)$|(^|/)\.(agents|cursor|claude|githooks)/')
 
 run() {
@@ -15,6 +39,7 @@ run() {
   shift
   printf '%s\n' "$changed" | grep -q "^$component/" || return 0
   echo "🚀 pre-push: $component: $*"
+  [ -n "$PRE_PUSH_DRY_RUN" ] && return 0   # used by .githooks/tests
   (cd "$root/$component" && eval "$*") || {
     echo "❌ pre-push: $component checks failed. Push stopped." >&2
     exit 1

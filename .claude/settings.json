@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$(git rev-parse --show-toplevel)/.agents/hooks/review-after-push.py\""
+            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0; exec python3 \"$root/.agents/hooks/review-after-push.py\""
           }
         ]
       }

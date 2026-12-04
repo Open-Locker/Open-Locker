@@ -5,6 +5,7 @@ on:
     paths:
       - ".githooks/**"
       - ".agents/hooks/**"
+      - ".agents/skills/writing-commits/**"
       - ".github/commit-scopes.txt"
       - ".github/workflows/agent-tooling-ci.yml"
   push:
@@ -12,6 +13,7 @@ on:
     paths:
       - ".githooks/**"
       - ".agents/hooks/**"
+      - ".agents/skills/writing-commits/**"
       - ".github/commit-scopes.txt"
 
 permissions:

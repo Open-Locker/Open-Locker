@@ -2,7 +2,8 @@ name: PR title
 
 # The squash merge turns the PR title into the commit subject on main, and
 # git-cliff builds the release notes from it. This runs the same check as the
-# local commit-msg hook.
+# local commit-msg hook. The squash merge appends " (#NNN)", so the title
+# limit is 64 characters, not 72.
 
 on:
   pull_request:
@@ -20,6 +21,8 @@ jobs:
       - name: Check the PR title
         env:
           TITLE: ${{ github.event.pull_request.title }}
+          COMMIT_MSG_PR_TITLE: "1"
+          COMMIT_MSG_MAX_LENGTH: "64"
         run: |
           printf '%s\n' "$TITLE" > "$RUNNER_TEMP/title.txt"
           .githooks/commit-msg "$RUNNER_TEMP/title.txt"

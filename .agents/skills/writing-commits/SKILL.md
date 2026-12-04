@@ -8,14 +8,15 @@ metadata:
 # Writing commits
 
 Release notes come from commit subjects. git-cliff
-(`.github/git-cliff/*.toml`) reads only Conventional Commits and silently drops
-every other subject. The `commit-msg` hook rejects such subjects, and the
-`pr-title` workflow rejects such PR titles.
+(`.github/git-cliff/*.toml`) groups commits by type and silently drops every
+subject without a known type. The fixed scope list and the length limit are
+project rules on top. The `commit-msg` hook checks all three, and the
+`pr-title` workflow checks PR titles the same way.
 
 ## Subject line
 
 ```
-type(scope): what changes, in the imperative (#issue)
+type(scope): what changes, in the imperative
 ```
 
 - **type**, which also sets the release-notes group:
@@ -57,9 +58,12 @@ type(scope): what changes, in the imperative (#issue)
   Write `mobile-app`, not `mobile` or `app`, and `locker-client`, not `client`
   or `locker`.
 
-- **text**: lower case, imperative, no full stop, at most 72 characters for the
-  whole line. Say what changes for the user or operator, not which files moved.
-- **(#issue)**: the issue number when there is one.
+- **text**: lower case, imperative, no full stop. Say what changes for the
+  user or operator, not which files moved.
+- **Length**: at most 72 characters for a commit subject, and at most 64 for
+  a PR title, because the squash merge appends ` (#PR)`.
+- **Issue number**: put `Refs #n` or `Closes #n` in the body, not in the
+  subject. A PR title then gets only the PR number from the squash merge.
 - **Breaking change**: add `!` after the scope (`feat(mqtt)!: …`) and explain
   the break in a `BREAKING CHANGE:` footer.
 
@@ -77,11 +81,11 @@ subject. A refactor and the feature that needs it are two commits.
 ## Examples
 
 ```
-fix(backend): default locker banks to rs485_lock_board (#398)
-feat(firmware): report the unlock reply as opened or door_jammed (#395)
-feat(realtime)!: connect to the Reverb server the backend advertises (#355)
-perf(admin): eager-load the relations Filament tables resolve per row (#412)
+fix(backend): default locker banks to rs485_lock_board
+feat(firmware): report the unlock reply as opened or door_jammed
+feat(realtime)!: connect to the Reverb server the backend advertises
+perf(admin): eager-load relations that Filament tables resolve per row
 ```
 
 Done when the subject passes `.githooks/commit-msg`, and the body explains
-anything the diff does not.
+anything the diff does not and names the issue.

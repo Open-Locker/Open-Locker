@@ -3,6 +3,9 @@
 
 source "$(dirname "$0")/../../.githooks/lib/format-staged.sh"
 
+git diff --cached --name-only | grep -q '^locker-backend/.*\.php$' || exit 0
+require_path vendor/bin/pint 'composer install' || exit 1
+
 if ! format_staged locker-backend '\.php$' ./vendor/bin/pint --quiet; then
   echo "❌ Laravel Pint failed. Commit aborted."
   exit 1

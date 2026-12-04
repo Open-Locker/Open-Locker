@@ -1,12 +1,21 @@
 #!/bin/bash
-# Rejects a commit subject that git-cliff would leave out of the release
-# notes. Format: type(scope): text   (see the writing-commits skill)
+# Checks a commit subject: type(scope): text   (see the writing-commits skill)
+#
+# git-cliff puts a commit in the release notes only when the subject starts
+# with a known type. The scope list and the length limit are project rules.
+#
+# Environment:
+#   COMMIT_MSG_MAX_LENGTH  maximum subject length (default 72)
+#   COMMIT_MSG_PR_TITLE=1  check a PR title: no exceptions for merge, revert
+#                          or fixup subjects
 
 subject=$(grep -v '^#' "$1" | head -n 1)
-root=$(git rev-parse --show-toplevel)
+root=$(cd "$(dirname "$0")/.." && pwd)
+max=${COMMIT_MSG_MAX_LENGTH:-72}
 
-# Commits that git or a merge creates pass unchanged.
-if printf '%s' "$subject" | grep -qE '^(Merge |Revert "|fixup! |squash! |amend! )'; then
+# Commits that git creates pass unchanged.
+if [ -z "$COMMIT_MSG_PR_TITLE" ] \
+  && printf '%s' "$subject" | grep -qE '^(Merge |Revert "|fixup! |squash! |amend! )'; then
   exit 0
 fi
 
@@ -15,21 +24,20 @@ scopes=$(grep -vE '^(#|$)' "$root/.github/commit-scopes.txt" | paste -sd'|' -)
 
 if ! printf '%s' "$subject" | grep -qE "^($types)(\(($scopes)(,($scopes))*\))?!?: [^ ].*"; then
   cat >&2 <<MSG
-❌ Commit subject does not follow Conventional Commits:
+❌ Subject does not follow the project's commit format:
    $subject
 
-   Use:    type(scope): what changes (#issue)
-   Types:  ${types//|/, }
+   Use:    type(scope): what changes
+   Types:  ${types//|/, }   (git-cliff drops any other type from the release notes)
    Scopes: ${scopes//|/, }
-   Example: fix(backend): default locker banks to rs485_lock_board (#398)
+   Example: fix(backend): default locker banks to rs485_lock_board
 
-   git-cliff leaves other subjects out of the release notes.
    See .agents/skills/writing-commits/SKILL.md.
 MSG
   exit 1
 fi
 
-if [ ${#subject} -gt 72 ]; then
-  echo "❌ Commit subject is ${#subject} characters long. Keep it at 72 or fewer." >&2
+if [ ${#subject} -gt "$max" ]; then
+  echo "❌ Subject is ${#subject} characters long. Keep it at $max or fewer." >&2
   exit 1
 fi
