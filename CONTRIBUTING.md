@@ -31,7 +31,7 @@ change.
 
 Do not introduce malware, backdoors,
 credential harvesting, or other code intended to harm users, operators, or
-the project. Security-sensitive areas (auth, MQTT, Modbus, provisioning)
+the project. Security-sensitive areas (auth, MQTT, RS485 hardware, provisioning)
 deserve extra care and honest disclosure in the PR. (Community conduct,
 including endangerment and misuse of shared spaces, is covered in the
 [Code of Conduct](CODE_OF_CONDUCT.md).)
@@ -49,19 +49,20 @@ Read [VISION.md](VISION.md) (also published on the
 [project website](https://open-locker.org/)), especially *How we evaluate
 contributions*, to make sure your planned changes are consistent with our goals.
 
-Architecture-significant changes (API contracts, MQTT topics, Modbus behavior,
-infrastructure, security, or cross-component boundaries) need an architecture
-decision record under [`docs/adr/`](docs/adr/). Accepted ADRs are superseded,
-not rewritten.
+Architecture-significant changes (API contracts, MQTT topics, RS485 hardware
+communication, infrastructure, security, or cross-component boundaries) need an
+architecture decision record under [`docs/adr/`](docs/adr/). "When an ADR is
+needed" in [`AGENTS.md`](AGENTS.md) explains the tiers.
 
 ## Issues are welcome
 
-Good issues save everyone time. You can always open a bug, idea, or question on
-[GitHub Issues](https://github.com/Open-Locker/Open-Locker/issues).
+Good issues save everyone time. Open a bug report, feature request or task on
+[GitHub Issues](https://github.com/Open-Locker/Open-Locker/issues). Each has a
+short form. Leave out personal data.
 
-For issue shape and hygiene, we maintain a contributor skill you can follow
-when drafting tickets: [`.cursor/skills/github-issue-workflow/SKILL.md`](.cursor/skills/github-issue-workflow/SKILL.md)
-(short summaries, no session-only context, no personal data in public issues).
+Agents draft issues with the
+[`writing-issues`](.agents/skills/writing-issues/SKILL.md) skill, which follows
+the same forms.
 
 ## Development setup and quality checks
 
@@ -75,6 +76,11 @@ the components you touched:
 | Backend (`locker-backend/`) | `composer quality` |
 | Mobile app (`mobile-app/`) | `pnpm check` and `pnpm test:ci` |
 | Locker client (`locker-client/`) | `pnpm check` and `pnpm test` |
+| Firmware (`locker-firmware/`) | `python scripts/verify.py` |
+
+Run `just install-hooks` once per clone. The git hooks then format staged
+files on commit, check the commit message, and run these checks before each
+push for the components you changed.
 
 Installation and environment setup: [docs/Installation.md](docs/Installation.md)
 and component READMEs.
@@ -100,35 +106,41 @@ readability: short sections, clear motivation, and enough context that someone
 who was not in your coding session can follow along.
 
 Long or tool-oriented guidance belongs in material marked for agents and
-maintainers, such as `AGENTS.md`, `.cursor/rules/`, architecture docs, and
-ADRs, not in sprawling PR comments. When you add agent-facing documentation,
-label it clearly (for example in the title or intro: “For AI agents / maintainers”).
+maintainers, such as `AGENTS.md`, `.agents/`, architecture docs, and
+ADRs, not in sprawling PR comments.
 
 ## Agent skills and workflows
 
-We curate skills and agent guidance so contributions stay consistent. They are updated independently of this file.
+Claude Code and Cursor read the same agent files. Edit only `AGENTS.md` and
+the files in `.agents/`; the files in `.claude/` and `.cursor/` point there.
 
 | Resource | Purpose |
 | --- | --- |
-| [`.cursor/skills/guided-pr-review/SKILL.md`](.cursor/skills/guided-pr-review/SKILL.md) | Structured review before you ask maintainers for time |
-| [`.cursor/skills/github-issue-workflow/SKILL.md`](.cursor/skills/github-issue-workflow/SKILL.md) | Readable GitHub issues |
-| [`locker-backend/AGENTS.md`](locker-backend/AGENTS.md) | Backend agent conventions |
-| [`website/AGENTS.md`](website/AGENTS.md) | Website agent conventions |
-| [`.cursor/rules/`](.cursor/rules/) | Shared Cursor rules (ADRs, monorepo boundaries) |
+| [`AGENTS.md`](AGENTS.md) | Architecture, commands, repository rules, when an ADR is needed |
+| `<component>/.agents/rules/` | Rules for one component |
+| [`REVIEW.md`](REVIEW.md) | What reviews flag, skip and always check |
+| [`writing-commits`](.agents/skills/writing-commits/SKILL.md) | Commit messages and scopes |
+| [`writing-prs`](.agents/skills/writing-prs/SKILL.md) | PR titles and descriptions |
+| [`writing-issues`](.agents/skills/writing-issues/SKILL.md) | Readable GitHub issues |
+| [`reviewing-prs`](.agents/skills/reviewing-prs/SKILL.md) | Self-review and guided review |
+| [`writing-docs`](.agents/skills/writing-docs/SKILL.md) | Website pages and READMEs |
+| [`writing-adrs`](.agents/skills/writing-adrs/SKILL.md) | ADR format and lifecycle |
 
-If you used coding agents to implement a change, run a separate review
-pass (for example with the guided-pr-review skill or another independent
-agent/reviewer) before you open the PR. That pass does not replace your
-own understanding.
+If you used coding agents to implement a change, run a separate review pass
+before you open the PR, for example with the `reviewing-prs` skill. After a
+push, Claude and Cursor start that self-review by themselves. It does not
+replace your own understanding.
 
 ## Pull request process
 
 1. Fork and branch from the current default branch (or follow maintainer guidance
    on the issue).
 2. Use [Conventional Commits](https://www.conventionalcommits.org/) for commit
-   messages when possible (`feat:`, `fix:`, `docs:`, etc.).
-3. Describe what changed, why, and how you tested it. Note any
-   follow-ups or uncertainties.
+   messages and the PR title: `type(scope): text`, with a scope from
+   [`.github/commit-scopes.txt`](.github/commit-scopes.txt). The squash merge
+   turns the PR title into the commit, and release notes are built from it.
+3. Fill in the PR template: what changed and why, before-and-after evidence,
+   the decision record, and the merge danger.
 4. Ensure CI passes for the components you modified.
 5. Respond to review feedback. Keep discussions in the PR unless moderators
    direct otherwise.
