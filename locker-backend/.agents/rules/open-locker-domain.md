@@ -35,7 +35,7 @@ compartments and coordinates asynchronous compartment opening.
 - Controllers validate, authorize, invoke services, and return resources.
 - Services and aggregates own domain workflows.
 - The backend publishes typed MQTT commands and handles MQTT responses.
-- Only `locker-client` communicates with Modbus RTU hardware.
+- Only `locker-client` and `locker-firmware` talk to the RS485 lock boards (ADR-0089).
 
 ## Authorization and tests
 

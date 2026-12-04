@@ -18,7 +18,7 @@ focused on Open-Locker specifics.
 ## Integration Boundaries
 
 - Mock MQTT publishers and other external boundaries where appropriate.
-- Backend tests must not require `locker-client` or live Modbus hardware.
+- Backend tests must not require `locker-client`, `locker-firmware` or a live RS485 lock board.
 
 ## Practical Scope
 

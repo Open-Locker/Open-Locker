@@ -1,5 +1,5 @@
 ---
-description: 
+description: Hardware boundary between the backend, MQTT and the RS485 lock boards
 globs: 
 alwaysApply: false
 ---

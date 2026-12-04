@@ -1,7 +1,9 @@
 #!/bin/bash
 
-# Run checks only when mobile-app files are staged
-if git diff --cached --name-only | grep -q '^mobile-app/'; then
+# Run checks only when staged mobile-app files can affect the app.
+# Agent instructions and hooks do not.
+if git diff --cached --name-only | grep '^mobile-app/' \
+  | grep -qvE '^mobile-app/(AGENTS\.md|CLAUDE\.md|\.agents/|\.cursor/|\.githooks/)'; then
   echo "Running mobile-app typecheck..."
   pnpm run typecheck
   if [ $? -ne 0 ]; then
