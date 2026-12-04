@@ -14,6 +14,7 @@ use Carbon\CarbonImmutable;
 use Database\Factories\LockerBankFactory;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event as EventFacade;
 use Spatie\EventSourcing\StoredEvents\Models\EloquentStoredEvent;
@@ -165,7 +166,13 @@ class DetectOfflineLockersCommandTest extends TestCase
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-04T12:00:00+00:00'));
 
-        $lockerBank = LockerBankFactory::new()->create([
+        $stillOnline = LockerBankFactory::new()->create([
+            'connection_status' => 'online',
+            'heartbeat_timeout_seconds' => 0,
+            'last_heartbeat_at' => now()->subSeconds(1),
+        ]);
+
+        $timedOut = LockerBankFactory::new()->create([
             'connection_status' => 'online',
             'heartbeat_timeout_seconds' => 0,
             'last_heartbeat_at' => now()->subSeconds(2),
@@ -175,7 +182,8 @@ class DetectOfflineLockersCommandTest extends TestCase
             ->expectsOutputToContain('Detected 1 offline locker(s).')
             ->assertSuccessful();
 
-        $this->assertSame('offline', $lockerBank->refresh()->connection_status);
+        $this->assertSame('online', $stillOnline->refresh()->connection_status);
+        $this->assertSame('offline', $timedOut->refresh()->connection_status);
         $this->assertSame(1, EloquentStoredEvent::query()
             ->where('event_class', LockerConnectionLost::class)
             ->count());
@@ -228,6 +236,8 @@ class DetectOfflineLockersCommandTest extends TestCase
 
     public function test_detect_offline_command_is_scheduled_every_minute_without_overlap(): void
     {
+        $this->app->make(Kernel::class)->bootstrap();
+
         $events = collect(app(Schedule::class)->events())
             ->filter(static function (Event $event): bool {
                 $command = $event->command ?? '';
