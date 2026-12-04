@@ -23,9 +23,11 @@ if [ -z "$main_ref" ]; then
 fi
 
 changed=""
-while read -r local_ref local_sha _remote_ref _remote_sha; do
+# Select by the remote ref: for `git push origin HEAD` or `<sha>:<branch>`,
+# git passes HEAD or the raw SHA as the local ref.
+while read -r _local_ref local_sha remote_ref _remote_sha; do
   [ "$local_sha" = "$zero" ] && continue          # branch deletion
-  case "$local_ref" in refs/heads/*) ;; *) continue ;; esac  # tags and others
+  case "$remote_ref" in refs/heads/*) ;; *) continue ;; esac  # tags and others
   base=$(git -C "$root" merge-base "$local_sha" "$main_ref") || continue
   changed+=$(git -C "$root" diff --name-only "$base" "$local_sha")$'\n'
 done

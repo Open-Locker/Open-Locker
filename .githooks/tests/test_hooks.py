@@ -72,6 +72,7 @@ class CommitMsgTest(unittest.TestCase):
         for subject in examples:
             with self.subTest(subject=subject):
                 self.assertEqual(commit_msg(subject).returncode, 0)
+                self.assertEqual(pr_title(subject).returncode, 0)
 
 
 class PrTitleTest(unittest.TestCase):
@@ -113,6 +114,27 @@ class ReviewAfterPushTest(unittest.TestCase):
             )},
         })
         self.assertIn("reviewing-prs", answer["hookSpecificOutput"]["additionalContext"])
+
+    def test_detects_every_form_of_git_push(self):
+        for command in (
+            "git commit -m x\ngit push",
+            "GIT_SSH_COMMAND=ssh git push",
+            "git --git-dir ../r/.git push origin x",
+            "git -c core.x=y push",
+            "cd x && git push",
+        ):
+            with self.subTest(command=command):
+                answer = review_hook({
+                    "hook_event_name": "PostToolUse",
+                    "tool_input": {"command": command},
+                    "tool_response": {"stderr": "To github.com:o/r.git\n   a..b  x -> x"},
+                })
+                self.assertIsNotNone(answer)
+        self.assertIsNone(review_hook({
+            "hook_event_name": "PostToolUse",
+            "tool_input": {"command": "git stash push -m wip"},
+            "tool_response": {"stderr": "To github.com:o/r.git"},
+        }))
 
     def test_failed_push_and_other_commands_are_ignored(self):
         self.assertIsNone(review_hook({
@@ -259,6 +281,22 @@ class PrePushTest(unittest.TestCase):
             self.pre_push(f"refs/heads/backend-work {backend_sha} refs/heads/backend-work {zero}\n"),
             ["locker-backend"],
         )
+
+    def test_head_and_sha_pushes_are_checked(self):
+        self.git("switch", "-qc", "backend-work")
+        sha = self.commit("locker-backend/a.php", "x")
+        zero = "0" * 40
+        for local in ("HEAD", sha):
+            with self.subTest(local=local):
+                self.assertEqual(
+                    self.pre_push(f"{local} {sha} refs/heads/backend-work {zero}\n"),
+                    ["locker-backend"],
+                )
+
+    def test_a_branch_pushed_as_a_tag_is_not_checked(self):
+        self.git("switch", "-qc", "backend-work")
+        sha = self.commit("locker-backend/a.php", "x")
+        self.assertEqual(self.pre_push(f"refs/heads/backend-work {sha} refs/tags/t2 {'0' * 40}\n"), [])
 
     def test_tags_deletions_and_agent_files_check_nothing(self):
         self.git("switch", "-qc", "agents-work")

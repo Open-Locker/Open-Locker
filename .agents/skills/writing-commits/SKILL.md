@@ -83,8 +83,8 @@ subject. A refactor and the feature that needs it are two commits.
 ```
 fix(backend): default locker banks to rs485_lock_board
 feat(firmware): report the unlock reply as opened or door_jammed
-feat(realtime)!: connect to the Reverb server the backend advertises
-perf(admin): eager-load relations that Filament tables resolve per row
+feat(realtime)!: connect to the Reverb server the API advertises
+perf(admin): eager-load relations that admin tables resolve
 ```
 
 Done when the subject passes `.githooks/commit-msg`, and the body explains

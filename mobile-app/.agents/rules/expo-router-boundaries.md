@@ -14,7 +14,7 @@ alwaysApply: false
 ## Route wrapper pattern
 
 ```tsx
-import { HomeScreen } from "@/src/features/home";
+import { HomeScreen } from '@/src/features/home';
 
 export default function IndexRoute() {
   return <HomeScreen />;

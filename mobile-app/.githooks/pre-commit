@@ -6,7 +6,7 @@ source "$(dirname "$0")/../../.githooks/lib/format-staged.sh"
 
 # Only staged source and config files can affect the app.
 git diff --cached --name-only \
-  | grep -E '^mobile-app/.*\.(ts|tsx|js|jsx|json)$' \
+  | grep -E '^mobile-app/.*\.(ts|tsx|js|jsx|json|md)$' \
   | grep -qvE '^mobile-app/(\.agents|\.cursor|\.githooks)/' || exit 0
 require_path node_modules 'pnpm install' || exit 1
 

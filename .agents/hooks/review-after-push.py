@@ -17,8 +17,14 @@ MESSAGE = (
     "from a self-review that is already running."
 )
 
-# `git push`, also with global options such as `git -C <dir> push`.
-GIT_PUSH = re.compile(r"(^|[;&|]\s*)git\s+((-[Cc]\s+\S+|--\S+|-\S+)\s+)*push\b")
+# `git push` at the start of any line or after ; & |, with optional
+# environment assignments (`VAR=x git push`) and global options
+# (`git -C <dir> push`, `git --git-dir <path> push`).
+GIT_PUSH = re.compile(
+    r"(^|[;&|]\s*)(\w+=\S*\s+)*git\s+"
+    r"((-[Cc]|--git-dir|--work-tree|--namespace)\s+\S+\s+|-\S+\s+)*push\b",
+    re.MULTILINE,
+)
 # git push reports the remote ("To <url>") or that nothing changed. Only the
 # ref result lines and git's own summary say whether the push failed; the
 # output of the pre-push hook (test logs, console.error) does not.
