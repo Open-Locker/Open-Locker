@@ -13,6 +13,7 @@ use App\StorableEvents\LockerConfigApplyRequested;
 use Database\Factories\CompartmentFactory;
 use Database\Factories\LockerBankFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Spatie\EventSourcing\StoredEvents\Models\EloquentStoredEvent;
 use Tests\TestCase;
 
@@ -20,15 +21,36 @@ class LockerServiceApplyConfigTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_existing_compatible_hardware_profile_defaults_are_applied(): void
+    public function test_new_locker_banks_default_to_the_rs485_lock_board(): void
     {
         $lockerBank = LockerBank::query()->create([
             'name' => 'Default profile bank',
             'location_description' => null,
         ])->refresh();
 
-        $this->assertSame(LockerAdapterType::WaveshareModbus, $lockerBank->adapter_type);
+        $this->assertSame(LockerAdapterType::Rs485LockBoard, $lockerBank->adapter_type);
         $this->assertSame(LockerFeedbackType::DoorClosing, $lockerBank->feedback_type);
+    }
+
+    public function test_migration_moves_legacy_waveshare_banks_to_the_rs485_lock_board(): void
+    {
+        $lockerBank = LockerBankFactory::new()->create();
+        DB::table('locker_banks')->where('id', $lockerBank->id)->update(['adapter_type' => 'waveshare_modbus']);
+
+        $migration = require database_path('migrations/2026_12_01_000001_default_locker_banks_to_rs485_lock_board.php');
+        $migration->up();
+
+        $this->assertSame(LockerAdapterType::Rs485LockBoard, $lockerBank->refresh()->adapter_type);
+    }
+
+    public function test_migration_rollback_keeps_a_default_the_app_can_read(): void
+    {
+        $migration = require database_path('migrations/2026_12_01_000001_default_locker_banks_to_rs485_lock_board.php');
+        $migration->down();
+
+        $lockerBank = LockerBank::query()->create(['name' => 'Created after rollback'])->refresh();
+
+        $this->assertSame(LockerAdapterType::Rs485LockBoard, $lockerBank->adapter_type);
     }
 
     public function test_apply_config_succeeds_when_only_other_locker_banks_have_incomplete_compartments(): void
@@ -60,7 +82,7 @@ class LockerServiceApplyConfigTest extends TestCase
             ->first();
 
         $this->assertNotNull($stored);
-        $this->assertSame('waveshare_modbus', $stored->event_properties['adapterType'] ?? null);
+        $this->assertSame('rs485_lock_board', $stored->event_properties['adapterType'] ?? null);
         $this->assertSame('door_closing', $stored->event_properties['feedbackType'] ?? null);
         $this->assertArrayNotHasKey('channelCount', $stored->event_properties);
         $this->assertNotNull($completeBank->refresh()->last_config_sent_at);
