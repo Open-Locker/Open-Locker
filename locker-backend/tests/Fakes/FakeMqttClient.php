@@ -12,6 +12,14 @@ class FakeMqttClient implements MqttClient
     /** @var array<int, array{topic: string, payload: string, qos: int, retain: bool}> */
     public array $published = [];
 
+    /** @var array<int, array{topic: string, callback: ?callable, qos: int}> */
+    public array $subscriptions = [];
+
+    /** @var array<int, \Closure> */
+    private array $loopEventHandlers = [];
+
+    public ?bool $lastLoopAllowSleep = null;
+
     public function connect(?ConnectionSettings $settings = null, bool $useCleanSession = false): void {}
 
     public function disconnect(): void {}
@@ -31,13 +39,61 @@ class FakeMqttClient implements MqttClient
         ];
     }
 
-    public function subscribe(string $topicFilter, ?callable $callback = null, int $qualityOfService = 0): void {}
+    public function subscribe(string $topicFilter, ?callable $callback = null, int $qualityOfService = 0): void
+    {
+        $this->subscriptions[] = [
+            'topic' => $topicFilter,
+            'callback' => $callback,
+            'qos' => $qualityOfService,
+        ];
+    }
 
     public function unsubscribe(string $topicFilter): void {}
 
     public function interrupt(): void {}
 
-    public function loop(bool $allowSleep = true, bool $exitWhenQueuesEmpty = false, ?int $queueWaitLimit = null): void {}
+    public function loop(bool $allowSleep = true, bool $exitWhenQueuesEmpty = false, ?int $queueWaitLimit = null): void
+    {
+        $this->lastLoopAllowSleep = $allowSleep;
+        $this->fireLoopEventHandlers();
+    }
+
+    /**
+     * Invoke registered loop event handlers, as the real client would on each iteration.
+     */
+    public function fireLoopEventHandlers(int $times = 1): void
+    {
+        for ($i = 0; $i < $times; $i++) {
+            foreach ($this->loopEventHandlers as $handler) {
+                $handler($this, 0.0);
+            }
+        }
+    }
+
+    /**
+     * Deliver an inbound message to every subscription whose filter matches the topic.
+     */
+    public function dispatchInboundMessage(string $topic, string $message): void
+    {
+        foreach ($this->subscriptions as $subscription) {
+            $callback = $subscription['callback'];
+            if ($callback === null) {
+                continue;
+            }
+
+            if ($this->topicMatches($subscription['topic'], $topic)) {
+                $callback($topic, $message);
+            }
+        }
+    }
+
+    private function topicMatches(string $filter, string $topic): bool
+    {
+        $regex = preg_quote($filter, '/');
+        $regex = str_replace(['\+', '\#'], ['[^/]+', '.+'], $regex);
+
+        return (bool) preg_match('#^'.$regex.'$#', $topic);
+    }
 
     public function loopOnce(float $loopStartedAt, bool $allowSleep = false, int $sleepMicroseconds = 100000): void {}
 
@@ -68,11 +124,24 @@ class FakeMqttClient implements MqttClient
 
     public function registerLoopEventHandler(\Closure $callback): MqttClient
     {
+        $this->loopEventHandlers[] = $callback;
+
         return $this;
     }
 
     public function unregisterLoopEventHandler(?\Closure $callback = null): MqttClient
     {
+        if ($callback === null) {
+            $this->loopEventHandlers = [];
+
+            return $this;
+        }
+
+        $this->loopEventHandlers = array_values(array_filter(
+            $this->loopEventHandlers,
+            static fn (\Closure $handler): bool => $handler !== $callback,
+        ));
+
         return $this;
     }
 
