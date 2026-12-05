@@ -19,11 +19,20 @@ use PhpMqtt\Client\Facades\MQTT;
 
 class MqttListen extends Command
 {
+    /**
+     * php-mqtt/client polls its non-blocking socket and sleeps between idle
+     * iterations. Its default loop() sleeps 100 ms, which adds up to 100 ms
+     * latency to every inbound command response and device event.
+     */
+    private const LOOP_SLEEP_MICROSECONDS = 10_000;
+
     /** @var string */
     protected $signature = 'mqtt:listen';
 
     /** @var string */
     protected $description = 'Starts a long-running process to listen for MQTT messages.';
+
+    private bool $shouldStop = false;
 
     public function __construct(
         private readonly RegistrationHandler $registrationHandler,
@@ -49,9 +58,18 @@ class MqttListen extends Command
             }
 
             $this->registerHeartbeat($mqtt);
+            $this->shouldStop = false;
+            $this->installSignalHandlers();
 
-            // Keep the client loop alive and allow internal sleep to avoid busy-waiting
-            $mqtt->loop(true);
+            $loopStartedAt = microtime(true);
+
+            while (! $this->shouldStop) {
+                $mqtt->loopOnce($loopStartedAt, true, self::LOOP_SLEEP_MICROSECONDS);
+            }
+
+            if ($mqtt->isConnected()) {
+                $mqtt->disconnect();
+            }
 
             return Command::SUCCESS;
         } catch (\Exception $e) {
@@ -59,6 +77,22 @@ class MqttListen extends Command
 
             return Command::FAILURE;
         }
+    }
+
+    private function installSignalHandlers(): void
+    {
+        if (! function_exists('pcntl_async_signals') || ! function_exists('pcntl_signal')) {
+            return;
+        }
+
+        pcntl_async_signals(true);
+
+        $stop = function (): void {
+            $this->shouldStop = true;
+        };
+
+        pcntl_signal(SIGTERM, $stop);
+        pcntl_signal(SIGINT, $stop);
     }
 
     /**
