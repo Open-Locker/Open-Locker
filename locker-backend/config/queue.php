@@ -2,6 +2,20 @@
 
 declare(strict_types=1);
 
+$rawRedisBlockFor = env('REDIS_QUEUE_BLOCK_FOR', 5);
+// Block via Redis BLPOP instead of sleeping between polls. Require an integer
+// or integer string in 1–6 s (default 5 s) so booleans cannot evaluate to `1`,
+// `0` cannot stall SIGTERM indefinitely, and every worker — including
+// `queue-worker` with its default `--sleep=3` — exits inside Docker's 10 s
+// stop grace period (`6 + 3 = 9 s`).
+$redisBlockFor = (is_int($rawRedisBlockFor) || is_string($rawRedisBlockFor))
+    ? (filter_var(
+        $rawRedisBlockFor,
+        FILTER_VALIDATE_INT,
+        ['options' => ['min_range' => 1, 'max_range' => 6]],
+    ) ?: 5)
+    : 5;
+
 return [
 
     /*
@@ -70,15 +84,7 @@ return [
             'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
             'queue' => env('REDIS_QUEUE', 'default'),
             'retry_after' => (int) env('REDIS_QUEUE_RETRY_AFTER', 90),
-            // Block via Redis BLPOP instead of sleeping between polls. Clamp to
-            // 1–8 s (default 5 s) so `0` cannot stall SIGTERM indefinitely,
-            // large values stay inside Docker's 10 s stop budget, and `null`
-            // cannot disable blocking.
-            'block_for' => filter_var(
-                env('REDIS_QUEUE_BLOCK_FOR', 5),
-                FILTER_VALIDATE_INT,
-                ['options' => ['min_range' => 1, 'max_range' => 8]],
-            ) ?: 5,
+            'block_for' => $redisBlockFor,
             'after_commit' => false,
         ],
 
