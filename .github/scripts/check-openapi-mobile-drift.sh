@@ -11,7 +11,6 @@ GENERATED="${MOBILE}/src/store/generatedApi.ts"
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "${TMP_DIR}"; rm -f "${MOBILE}/src/store/.generatedApi.ci-check.ts"' EXIT
 
-SQLITE_DB="${TMP_DIR}/openapi.sqlite"
 OPENAPI_JSON="${TMP_DIR}/openapi.json"
 TEMP_GENERATED="${MOBILE}/src/store/.generatedApi.ci-check.ts"
 
@@ -21,13 +20,69 @@ export APP_URL="${APP_URL:-http://open-locker.test}"
 export APP_LOCALE=de
 export APP_FALLBACK_LOCALE=en
 export BROADCAST_CONNECTION=log
-export DB_CONNECTION=sqlite
-export DB_DATABASE="${SQLITE_DB}"
+export DB_CONNECTION="${DB_CONNECTION:-pgsql}"
+export DB_HOST="${DB_HOST:-127.0.0.1}"
+export DB_PORT="${DB_PORT:-5432}"
+export DB_DATABASE="${DB_DATABASE:-openapi_drift_testing}"
+export DB_USERNAME="${DB_USERNAME:-postgres}"
+export DB_PASSWORD="${DB_PASSWORD:-password}"
 export APP_CONFIG_CACHE="${TMP_DIR}/config.php"
 export APP_EVENTS_CACHE="${TMP_DIR}/events.php"
 export APP_PACKAGES_CACHE="${TMP_DIR}/packages.php"
 export APP_ROUTES_CACHE="${TMP_DIR}/routes.php"
 export APP_SERVICES_CACHE="${TMP_DIR}/services.php"
+
+if [[ "${DB_CONNECTION}" != pgsql ]]; then
+  echo "This drift check requires PostgreSQL (DB_CONNECTION=pgsql); got '${DB_CONNECTION}'." >&2
+  exit 1
+fi
+
+if [[ ! "${DB_DATABASE}" =~ ^[a-zA-Z0-9_]+$ ]]; then
+  echo "DB_DATABASE must match ^[a-zA-Z0-9_]+$; got '${DB_DATABASE}'." >&2
+  exit 1
+fi
+
+db_name_safe_for_migrate() {
+  if [[ "${APP_ENV}" == testing ]]; then
+    return 0
+  fi
+  if [[ "${DB_DATABASE}" == *test* ]] || [[ "${DB_DATABASE}" == *drift* ]]; then
+    return 0
+  fi
+  return 1
+}
+
+if ! db_name_safe_for_migrate; then
+  echo "Refusing migrate:fresh: DB_DATABASE '${DB_DATABASE}' must contain 'test' or 'drift', or APP_ENV must be 'testing'." >&2
+  exit 1
+fi
+
+ensure_postgres_database() {
+  export PGPASSWORD="${DB_PASSWORD}"
+  local psql_args=(
+  -h "${DB_HOST}"
+  -p "${DB_PORT}"
+  -U "${DB_USERNAME}"
+  -d postgres
+  -v ON_ERROR_STOP=1
+  )
+
+  if ! command -v psql >/dev/null 2>&1; then
+    echo "psql not found; assuming database '${DB_DATABASE}' already exists." >&2
+    return 0
+  fi
+
+  if ! psql "${psql_args[@]}" -c "SELECT 1" >/dev/null 2>&1; then
+    echo "PostgreSQL is not reachable at ${DB_HOST}:${DB_PORT}." >&2
+    exit 1
+  fi
+
+  local exists
+  exists="$(psql "${psql_args[@]}" -tAc "SELECT 1 FROM pg_database WHERE datname = '${DB_DATABASE}'" 2>/dev/null | tr -d '[:space:]')"
+  if [[ "${exists}" != 1 ]]; then
+    psql "${psql_args[@]}" -c "CREATE DATABASE \"${DB_DATABASE}\""
+  fi
+}
 
 cd "${BACKEND}"
 
@@ -36,11 +91,9 @@ if [[ ! -f vendor/autoload.php ]]; then
   exit 1
 fi
 
-touch "${SQLITE_DB}"
+ensure_postgres_database
 
-# Scramble infers some column types from SQLite here; Eloquent casts cover current
-# models — uncast boolean/float columns may need explicit casts for stable OpenAPI.
-php artisan migrate --force --no-interaction
+php artisan migrate:fresh --force --no-interaction
 php artisan scramble:export --path="${OPENAPI_JSON}"
 
 cd "${MOBILE}"
