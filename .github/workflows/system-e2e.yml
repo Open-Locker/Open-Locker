@@ -77,7 +77,7 @@ jobs:
           cache-dependency-path: locker-client/pnpm-lock.yaml
 
       - name: Install Mosquitto and the Go toolchain
-        run: sudo apt-get update && sudo apt-get install -y mosquitto mosquitto-clients libmosquitto-dev golang-go
+        run: sudo apt-get update && sudo apt-get install -y mosquitto mosquitto-clients libmosquitto-dev golang-go postgresql-client
 
       - name: Relax the packaged Mosquitto AppArmor profile
         run: |

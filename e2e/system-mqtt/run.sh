@@ -219,15 +219,34 @@ for port in "$HTTP_PORT" "$MQTT_PORT"; do
     fi
 done
 
+validate_db_database_identifier() {
+    if [[ ! "$DB_DATABASE" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+        log "Invalid DB_DATABASE \"${DB_DATABASE}\" (must match ^[A-Za-z_][A-Za-z0-9_]*\$)."
+        exit 1
+    fi
+}
+
 assert_safe_to_migrate_fresh() {
     if [[ "${APP_ENV}" == "testing" ]]; then
         return 0
     fi
-    if [[ "$DB_DATABASE" =~ [eE]2[eE]|[tT][eE][sS][tT] ]]; then
+    local nocasematch_was=0
+    if shopt -q nocasematch; then
+        nocasematch_was=1
+    else
+        shopt -s nocasematch
+    fi
+    if [[ "$DB_DATABASE" =~ (^|_)(e2e|test|testing)(_|$) ]]; then
+        if [[ "$nocasematch_was" -eq 0 ]]; then
+            shopt -u nocasematch
+        fi
         return 0
     fi
-    log "Refusing migrate:fresh on database \"${DB_DATABASE}\" (APP_ENV=${APP_ENV})."
-    log "Use APP_ENV=testing or a database name containing \"test\" or \"e2e\"."
+    if [[ "$nocasematch_was" -eq 0 ]]; then
+        shopt -u nocasematch
+    fi
+    log "Refusing migrate:fresh on database \"${DB_DATABASE}\"."
+    log "Use a dedicated E2E database name (for example e2e_testing or open_locker_e2e)."
     exit 1
 }
 
@@ -248,18 +267,22 @@ ensure_pgsql_database() {
         log "psql not found. Install PostgreSQL client tools."
         exit 1
     fi
-    PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USERNAME" -d postgres -v ON_ERROR_STOP=1 -tc \
-        "SELECT 1 FROM pg_database WHERE datname = '${DB_DATABASE}'" | grep -q 1 \
-        || PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USERNAME" -d postgres -v ON_ERROR_STOP=1 \
-        -c "CREATE DATABASE \"${DB_DATABASE}\""
+    local db_exists
+    db_exists="$(PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USERNAME" -d postgres -v ON_ERROR_STOP=1 -tAc \
+        "SELECT 1 FROM pg_database WHERE datname = '${DB_DATABASE}'")"
+    if [[ "$db_exists" != "1" ]]; then
+        PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USERNAME" -d postgres -v ON_ERROR_STOP=1 \
+            -c "CREATE DATABASE \"${DB_DATABASE}\""
+    fi
 }
 
 rm -f "$RUN_DIR/fixture.json" "$RUN_DIR/scenario.yml" "$RUN_DIR/credentials.json"
 rm -rf "$RUN_DIR/cache"
 mkdir -p "$RUN_DIR/cache"
 
-ensure_pgsql_database
+validate_db_database_identifier
 assert_safe_to_migrate_fresh
+ensure_pgsql_database
 
 log "Migrating and seeding (PostgreSQL ${DB_HOST}:${DB_PORT}/${DB_DATABASE})..."
 (
