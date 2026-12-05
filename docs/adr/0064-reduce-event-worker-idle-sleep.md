@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Partially deprecated (2026-12-05). Accepted 2026-09-23; the `--sleep=1` polling interval is replaced by Redis blocking pop (`block_for = 5` in `config/queue.php`) with `--sleep=0.1` on `event-worker`. The single-worker, queued-MQTT, retry, and timeout constraints still apply.
 
 ## Date
 

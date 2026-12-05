@@ -52,6 +52,15 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+      redis:
+        image: redis:alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
 
     steps:
       - name: Checkout repository
@@ -62,7 +71,7 @@ jobs:
         with:
           php-version: '8.4'
           tools: composer
-          extensions: pdo_pgsql
+          extensions: pdo_pgsql, redis
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
@@ -103,4 +112,6 @@ jobs:
           DB_DATABASE: e2e_testing
           DB_USERNAME: postgres
           DB_PASSWORD: postgres
+          REDIS_HOST: 127.0.0.1
+          REDIS_PORT: 6379
         run: bash e2e/system-mqtt/run.sh

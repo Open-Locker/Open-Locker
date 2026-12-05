@@ -70,7 +70,10 @@ return [
             'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
             'queue' => env('REDIS_QUEUE', 'default'),
             'retry_after' => (int) env('REDIS_QUEUE_RETRY_AFTER', 90),
-            'block_for' => null,
+            // Block via Redis BLPOP instead of sleeping between polls. Kept
+            // fixed at 5 s so both event-worker (--sleep=0.1) and queue-worker
+            // (default --sleep=3) always exit inside Docker's 10 s SIGTERM budget.
+            'block_for' => 5,
             'after_commit' => false,
         ],
 

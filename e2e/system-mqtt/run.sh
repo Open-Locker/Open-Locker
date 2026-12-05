@@ -1,25 +1,39 @@
 #!/usr/bin/env bash
-# System E2E slice: REST -> event sourcing -> MQTT -> Mosquitto (mosquitto-go-auth
-# against /api/mosq/*) -> locker-client createSimulatorApp + InMemoryLockerBus ->
-# MQTT -> mqtt:listen -> read model.
+# System E2E slice: REST -> event sourcing (PostgreSQL) -> Redis queue (BLPOP) ->
+# MQTT -> Mosquitto (mosquitto-go-auth against /api/mosq/*) -> locker-client
+# createSimulatorApp + InMemoryLockerBus -> MQTT -> mqtt:listen -> Reverb +
+# PostgreSQL read model.
 #
 # One command from a checkout: bash e2e/system-mqtt/run.sh
 #
-# The broker is the same plugin image production runs (iegomez/mosquitto-go-auth
-# 2.1.0), built here because this harness does not require a Docker daemon.
-# Anonymous clients are refused. The queue driver is the database, with one
-# `queue:work --queue=events` process, so queued reactors publish only after
-# the stored event commits (ADR-0033 / ADR-0054). Redis is not required.
+# Mirrors production (locker-backend/docker-compose.prod.yml) without requiring
+# a Docker daemon locally: PostgreSQL, Redis (phpredis, block_for=5), Reverb,
+# Mosquitto with mosquitto-go-auth 2.1.0, mqtt:listen, event-worker
+# (--queue=events --sleep=0.1 --tries=3 --timeout=90), and queue-worker
+# (--queue=default --tries=3 --timeout=90). CI passes postgres:17 and
+# redis:alpine service containers via DB_HOST and REDIS_HOST; local runs connect
+# to a running PostgreSQL/Redis when configured or spin up isolated ephemeral
+# instances in .run.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 RUN_DIR="$ROOT/e2e/system-mqtt/.run"
 SRC_DIR="$RUN_DIR/src"
 HTTP_PORT="${E2E_HTTP_PORT:-18080}"
+REVERB_PORT="${E2E_REVERB_PORT:-18081}"
 MQTT_PORT="${E2E_MQTT_PORT:-18883}"
 # Immutable commit for release tag 2.1.0 (do not clone by mutable tag name).
 GO_AUTH_COMMIT_SHA="9fbd6077e38dc58760620fdddaf8e061c6bf0e16"
 GO_AUTH_RELEASE_LABEL="2.1.0"
+
+DB_HOST_EXPLICIT=0
+if [[ -n "${DB_HOST:-}" ]]; then
+    DB_HOST_EXPLICIT=1
+fi
+REDIS_HOST_EXPLICIT=0
+if [[ -n "${REDIS_HOST:-}" ]]; then
+    REDIS_HOST_EXPLICIT=1
+fi
 
 mkdir -p "$RUN_DIR" "$SRC_DIR"
 
@@ -67,14 +81,85 @@ fetch_mosquitto_go_auth() {
     )
 }
 
-need_packages() {
-    command -v mosquitto >/dev/null && command -v go >/dev/null && command -v curl >/dev/null && [[ -f /usr/include/mosquitto.h ]]
+find_pg_bin() {
+    if command -v initdb >/dev/null 2>&1 && command -v postgres >/dev/null 2>&1; then
+        dirname "$(command -v postgres)"
+        return 0
+    fi
+    local dir
+    for dir in $(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -Vr); do
+        if [[ -x "$dir/initdb" && -x "$dir/postgres" ]]; then
+            printf '%s\n' "$dir"
+            return 0
+        fi
+    done
+    return 1
 }
 
-if ! need_packages; then
-    log "Installing mosquitto, headers, curl, and Go..."
+php_has_ext() {
+    php -r 'exit(extension_loaded($argv[1]) ? 0 : 1);' "$1"
+}
+
+USE_LOCAL_PG=0
+if [[ "$DB_HOST_EXPLICIT" -eq 0 ]]; then
+    if ! (command -v pg_isready >/dev/null 2>&1 && pg_isready -h 127.0.0.1 -p "${DB_PORT:-5432}" -q); then
+        USE_LOCAL_PG=1
+    fi
+fi
+
+USE_LOCAL_REDIS=0
+if [[ "$REDIS_HOST_EXPLICIT" -eq 0 ]]; then
+    USE_LOCAL_REDIS=1
+fi
+
+PHP_MM="$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')"
+APT_PKGS=()
+if ! command -v mosquitto >/dev/null || [[ ! -f /usr/include/mosquitto.h ]]; then
+    APT_PKGS+=(mosquitto mosquitto-clients libmosquitto-dev)
+fi
+if ! command -v go >/dev/null; then
+    APT_PKGS+=(golang-go)
+fi
+if ! command -v curl >/dev/null; then
+    APT_PKGS+=(curl)
+fi
+if [[ "$USE_LOCAL_PG" -eq 1 ]] && ! find_pg_bin >/dev/null 2>&1; then
+    APT_PKGS+=(postgresql)
+elif ! command -v pg_isready >/dev/null || ! command -v psql >/dev/null; then
+    APT_PKGS+=(postgresql-client)
+fi
+if [[ "$USE_LOCAL_REDIS" -eq 1 ]] && ! command -v redis-server >/dev/null; then
+    APT_PKGS+=(redis-server)
+fi
+if ! php_has_ext pdo_pgsql; then
+    APT_PKGS+=("php${PHP_MM}-pgsql")
+fi
+if ! php_has_ext redis; then
+    APT_PKGS+=("php${PHP_MM}-redis")
+fi
+
+if [[ "${#APT_PKGS[@]}" -gt 0 ]]; then
+    log "Installing missing packages: ${APT_PKGS[*]}..."
     sudo apt-get update
-    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y mosquitto mosquitto-clients libmosquitto-dev golang-go curl
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "${APT_PKGS[@]}"
+fi
+
+if ! php_has_ext pdo_pgsql || ! php_has_ext redis; then
+    log "PHP extensions pdo_pgsql and redis are required."
+    exit 1
+fi
+
+PG_BIN=""
+if [[ "$USE_LOCAL_PG" -eq 1 ]]; then
+    PG_BIN="$(find_pg_bin || true)"
+    if [[ -z "$PG_BIN" ]]; then
+        log "Could not locate PostgreSQL initdb/postgres binaries. Install postgresql or set DB_HOST."
+        exit 1
+    fi
+    if [[ "$(id -u)" -eq 0 ]]; then
+        log "Cannot run local PostgreSQL initdb as root. Run as a non-root user or set DB_HOST."
+        exit 1
+    fi
 fi
 
 if ! command -v composer >/dev/null; then
@@ -168,15 +253,40 @@ export APP_FALLBACK_LOCALE=de
 export LOG_CHANNEL=stderr
 export LOG_LEVEL=info
 export DB_CONNECTION="${DB_CONNECTION:-pgsql}"
-export DB_HOST="${DB_HOST:-127.0.0.1}"
-export DB_PORT="${DB_PORT:-5432}"
-export DB_DATABASE="${DB_DATABASE:-e2e_testing}"
-export DB_USERNAME="${DB_USERNAME:-postgres}"
-export DB_PASSWORD="${DB_PASSWORD:-postgres}"
-export CACHE_STORE=file
-export SESSION_DRIVER=file
-export QUEUE_CONNECTION=database
-export BROADCAST_CONNECTION=log
+if [[ "$USE_LOCAL_PG" -eq 1 ]]; then
+    export DB_HOST="127.0.0.1"
+    export DB_PORT="${E2E_DB_PORT:-15432}"
+    export DB_DATABASE="${DB_DATABASE:-e2e_testing}"
+    export DB_USERNAME="postgres"
+    export DB_PASSWORD="e2e-pg-password"
+else
+    export DB_HOST="${DB_HOST:-127.0.0.1}"
+    export DB_PORT="${DB_PORT:-5432}"
+    export DB_DATABASE="${DB_DATABASE:-e2e_testing}"
+    export DB_USERNAME="${DB_USERNAME:-postgres}"
+    export DB_PASSWORD="${DB_PASSWORD:-postgres}"
+fi
+export REDIS_CLIENT=phpredis
+if [[ "$USE_LOCAL_REDIS" -eq 1 ]]; then
+    export REDIS_HOST="127.0.0.1"
+    export REDIS_PORT="${E2E_REDIS_PORT:-16379}"
+else
+    export REDIS_HOST="${REDIS_HOST:-127.0.0.1}"
+    export REDIS_PORT="${REDIS_PORT:-6379}"
+fi
+export REDIS_PASSWORD="${REDIS_PASSWORD:-null}"
+export CACHE_STORE=redis
+export SESSION_DRIVER=database
+export QUEUE_CONNECTION=redis
+export BROADCAST_CONNECTION=reverb
+export REVERB_APP_ID=e2e-open-locker
+export REVERB_APP_KEY=e2e-reverb-key
+export REVERB_APP_SECRET=e2e-reverb-secret
+export REVERB_HOST=127.0.0.1
+export REVERB_PORT="$REVERB_PORT"
+export REVERB_SCHEME=http
+export REVERB_SERVER_HOST=127.0.0.1
+export REVERB_SERVER_PORT="$REVERB_PORT"
 export MAIL_MAILER=log
 export BCRYPT_ROUNDS=4
 export MQTT_BROKER_HOST=127.0.0.1
@@ -198,7 +308,7 @@ export OTEL_SDK_DISABLED=true
 
 # Keep Laravel's bootstrap caches inside the harness. A developer
 # bootstrap/cache/config.php would otherwise pin artisan, including the HTTP
-# workers, to whatever database was cached on this machine.
+# workers, to whatever database or queue was cached on this machine.
 mkdir -p "$RUN_DIR/cache"
 export APP_CONFIG_CACHE="$RUN_DIR/cache/config.php"
 export APP_ROUTES_CACHE="$RUN_DIR/cache/routes.php"
@@ -206,24 +316,21 @@ export APP_EVENTS_CACHE="$RUN_DIR/cache/events.php"
 export APP_SERVICES_CACHE="$RUN_DIR/cache/services.php"
 export APP_PACKAGES_CACHE="$RUN_DIR/cache/packages.php"
 
-PIDS=()
+APP_PIDS=()
+INFRA_PIDS=()
 CLEANED_UP=0
-cleanup() {
-    local status="$1"
-    if [[ "$CLEANED_UP" -eq 1 ]]; then
-        exit "$status"
-    fi
-    CLEANED_UP=1
-    trap - EXIT INT TERM
-    set +e
-    local pid
-    for pid in "${PIDS[@]+"${PIDS[@]}"}"; do
+
+stop_pid_group() {
+    local max_attempts="$1"
+    shift
+    local pids=("$@")
+    local pid attempt alive
+    for pid in "${pids[@]+"${pids[@]}"}"; do
         kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
     done
-    local attempt alive
-    for attempt in 1 2 3 4 5 6 7 8 9 10; do
+    for attempt in $(seq 1 "$max_attempts"); do
         alive=0
-        for pid in "${PIDS[@]+"${PIDS[@]}"}"; do
+        for pid in "${pids[@]+"${pids[@]}"}"; do
             if kill -0 "$pid" 2>/dev/null; then
                 alive=1
                 break
@@ -234,16 +341,35 @@ cleanup() {
         fi
         sleep 0.2
     done
-    for pid in "${PIDS[@]+"${PIDS[@]}"}"; do
+    for pid in "${pids[@]+"${pids[@]}"}"; do
         if kill -0 "$pid" 2>/dev/null; then
             kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true
         fi
     done
+}
+
+cleanup() {
+    local status="$1"
+    if [[ "$CLEANED_UP" -eq 1 ]]; then
+        exit "$status"
+    fi
+    CLEANED_UP=1
+    trap - EXIT INT TERM
+    set +e
+    # Stop app/worker processes first with a ~9.6s SIGTERM window (matching
+    # Docker's 10s stop grace period for Redis BLPOP workers), then stop local
+    # Redis/PostgreSQL infrastructure.
+    if [[ "${#APP_PIDS[@]}" -gt 0 ]]; then
+        stop_pid_group 48 "${APP_PIDS[@]}"
+    fi
+    if [[ "${#INFRA_PIDS[@]}" -gt 0 ]]; then
+        stop_pid_group 25 "${INFRA_PIDS[@]}"
+    fi
     wait 2>/dev/null || true
     if [[ "$status" -ne 0 ]]; then
         log "---- e2e failed; last log lines ----"
         local name
-        for name in serve.log mqtt-listen.log queue.log mosquitto.log; do
+        for name in serve.log reverb.log mqtt-listen.log queue-events.log queue-default.log mosquitto.log redis.log postgres.log; do
             if [[ -f "$RUN_DIR/$name" ]]; then
                 log "== $name =="
                 tail -n 80 "$RUN_DIR/$name" || true
@@ -256,7 +382,14 @@ trap 'cleanup $?' EXIT
 trap 'cleanup 130' INT
 trap 'cleanup 143' TERM
 
-for port in "$HTTP_PORT" "$MQTT_PORT"; do
+CHECK_PORTS=("$HTTP_PORT" "$REVERB_PORT" "$MQTT_PORT")
+if [[ "$USE_LOCAL_PG" -eq 1 ]]; then
+    CHECK_PORTS+=("$DB_PORT")
+fi
+if [[ "$USE_LOCAL_REDIS" -eq 1 ]]; then
+    CHECK_PORTS+=("$REDIS_PORT")
+fi
+for port in "${CHECK_PORTS[@]}"; do
     if (echo >/dev/tcp/127.0.0.1/"$port") >/dev/null 2>&1; then
         log "Port ${port} is already in use."
         exit 1
@@ -320,19 +453,125 @@ ensure_pgsql_database() {
     fi
 }
 
-rm -f "$RUN_DIR/fixture.json" "$RUN_DIR/scenario.yml" "$RUN_DIR/credentials.json"
+rm -f "$RUN_DIR/fixture.json" "$RUN_DIR/scenario.yml" "$RUN_DIR/credentials.json" \
+    "$RUN_DIR/serve.log" "$RUN_DIR/reverb.log" "$RUN_DIR/mqtt-listen.log" \
+    "$RUN_DIR/queue-events.log" "$RUN_DIR/queue-default.log" "$RUN_DIR/mosquitto.log" \
+    "$RUN_DIR/redis.log" "$RUN_DIR/postgres.log"
 rm -rf "$RUN_DIR/cache"
 mkdir -p "$RUN_DIR/cache"
 
+start_app_service() {
+    # setsid makes the child its own session, so the EXIT trap can signal the
+    # whole group (php workers included) without taking the shell with it.
+    setsid "$@" &
+    APP_PIDS+=($!)
+}
+
+start_infra_service() {
+    setsid "$@" &
+    INFRA_PIDS+=($!)
+}
+
 validate_db_database_identifier
 assert_safe_to_migrate_fresh
+
+if [[ "$USE_LOCAL_PG" -eq 1 ]]; then
+    log "Starting isolated PostgreSQL on 127.0.0.1:${DB_PORT}..."
+    rm -rf "$RUN_DIR/pgdata" "$RUN_DIR/pgsock"
+    mkdir -p "$RUN_DIR/pgsock"
+    "$PG_BIN/initdb" -D "$RUN_DIR/pgdata" -U "$DB_USERNAME" --auth=trust --encoding=UTF8 --no-locale \
+        > "$RUN_DIR/postgres.log" 2>&1
+    start_infra_service "$PG_BIN/postgres" -D "$RUN_DIR/pgdata" -h 127.0.0.1 -p "$DB_PORT" -k "$RUN_DIR/pgsock" -c fsync=off \
+        >> "$RUN_DIR/postgres.log" 2>&1
+    ready=0
+    for _ in $(seq 1 50); do
+        if pg_isready -h 127.0.0.1 -p "$DB_PORT" -q; then
+            ready=1
+            break
+        fi
+        sleep 0.2
+    done
+    if [[ $ready -ne 1 ]]; then
+        log "Isolated PostgreSQL did not become ready."
+        exit 1
+    fi
+fi
+
 ensure_pgsql_database
+
+if [[ "$USE_LOCAL_REDIS" -eq 1 ]]; then
+    log "Starting isolated Redis on 127.0.0.1:${REDIS_PORT}..."
+    start_infra_service redis-server --bind 127.0.0.1 --port "$REDIS_PORT" --save "" --appendonly no --dir "$RUN_DIR" \
+        > "$RUN_DIR/redis.log" 2>&1
+else
+    log "Using external Redis at ${REDIS_HOST}:${REDIS_PORT}..."
+fi
+
+ready=0
+for _ in $(seq 1 50); do
+    if php -r '
+        $r = new Redis();
+        if (! $r->connect($argv[1], (int) $argv[2], 1.0)) { exit(1); }
+        if ($argv[3] !== "" && $argv[3] !== "null") { $r->auth($argv[3]); }
+        $r->ping();
+    ' "$REDIS_HOST" "$REDIS_PORT" "$REDIS_PASSWORD" 2>/dev/null; then
+        ready=1
+        break
+    fi
+    sleep 0.2
+done
+if [[ $ready -ne 1 ]]; then
+    log "Redis did not become ready at ${REDIS_HOST}:${REDIS_PORT}."
+    exit 1
+fi
+
+# Clear only this E2E harness's namespaced keys across Redis DB 0 (queue/default)
+# and DB 1 (cache) so external Redis instances cannot lose unrelated keys.
+php -r '
+    foreach ([0, 1] as $db) {
+        $r = new Redis();
+        $r->connect($argv[1], (int) $argv[2], 2.0);
+        if ($argv[3] !== "" && $argv[3] !== "null") { $r->auth($argv[3]); }
+        $r->select($db);
+        $it = null;
+        while (($keys = $r->scan($it, "open_locker_e2e_*", 200)) !== false) {
+            if ($keys !== []) {
+                $r->del($keys);
+            }
+        }
+    }
+' "$REDIS_HOST" "$REDIS_PORT" "$REDIS_PASSWORD"
 
 log "Migrating and seeding (PostgreSQL ${DB_HOST}:${DB_PORT}/${DB_DATABASE})..."
 (
     cd "$ROOT/locker-backend"
     php -d variables_order=EGPCS artisan migrate:fresh --force --no-interaction
     php -d variables_order=EGPCS "$ROOT/e2e/system-mqtt/seed.php" "$E2E_FIXTURE"
+)
+
+log "Verifying production-aligned Laravel runtime configuration..."
+(
+    cd "$ROOT/locker-backend"
+    php -d variables_order=EGPCS -r '
+        require "vendor/autoload.php";
+        $app = require "bootstrap/app.php";
+        $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+        $expected = [
+            "database.default" => "pgsql",
+            "queue.default" => "redis",
+            "queue.connections.redis.block_for" => 5,
+            "cache.default" => "redis",
+            "session.driver" => "database",
+            "broadcasting.default" => "reverb",
+        ];
+        foreach ($expected as $key => $want) {
+            $actual = config($key);
+            if ($actual !== $want) {
+                fwrite(STDERR, "Config mismatch for {$key}: expected " . var_export($want, true) . ", got " . var_export($actual, true) . "\n");
+                exit(1);
+            }
+        }
+    '
 )
 
 cat > "$RUN_DIR/mosquitto.conf" <<EOF
@@ -362,17 +601,28 @@ log_type information
 persistence false
 EOF
 
-log "Starting API, Mosquitto, mqtt:listen, and the events worker..."
-start_service() {
-    # setsid makes the child its own session, so the EXIT trap can signal the
-    # whole group (php workers included) without taking the shell with it.
-    setsid "$@" &
-    PIDS+=($!)
-}
+log "Starting Reverb, API, Mosquitto, mqtt:listen, event-worker, and queue-worker..."
+pushd "$ROOT/locker-backend" >/dev/null
+start_app_service php -d variables_order=EGPCS artisan reverb:start --host=127.0.0.1 --port="$REVERB_PORT" \
+    > "$RUN_DIR/reverb.log" 2>&1
+popd >/dev/null
+
+ready=0
+for _ in $(seq 1 50); do
+    if (echo >/dev/tcp/127.0.0.1/"$REVERB_PORT") >/dev/null 2>&1; then
+        ready=1
+        break
+    fi
+    sleep 0.2
+done
+if [[ $ready -ne 1 ]]; then
+    log "Reverb did not become ready."
+    exit 1
+fi
 
 pushd "$ROOT/locker-backend" >/dev/null
 MQTT_PUBLISHER_CLIENT_ID=e2e-http-publisher \
-    start_service php -d variables_order=EGPCS artisan serve --host=127.0.0.1 --port="$HTTP_PORT" --no-reload \
+    start_app_service php -d variables_order=EGPCS artisan serve --host=127.0.0.1 --port="$HTTP_PORT" --no-reload \
     > "$RUN_DIR/serve.log" 2>&1
 popd >/dev/null
 
@@ -406,12 +656,12 @@ login_status="$(curl -s -o "$RUN_DIR/login-probe.body" -w '%{http_code}' \
     -d "{\"email\":\"e2e-user@example.com\",\"password\":\"${E2E_USER_PASSWORD}\"}" \
     "${E2E_API_BASE}/api/login")"
 if [[ "$known_status" != "200" || "$unknown_status" != "403" || "$forged_status" != "401" || "$login_status" != "200" ]]; then
-    log "HTTP workers are not using the harness database and MOSQ_HTTP_PASS (backend ${known_status}, unknown ${unknown_status}, forged secret ${forged_status}, login ${login_status})."
+    log "HTTP workers are not using the harness PostgreSQL database and MOSQ_HTTP_PASS (backend ${known_status}, unknown ${unknown_status}, forged secret ${forged_status}, login ${login_status})."
     exit 1
 fi
 log "HTTP workers are using the harness PostgreSQL database and MOSQ_HTTP_PASS."
 
-start_service "$MOSQUITTO_EXEC" -c "$RUN_DIR/mosquitto.conf" > "$RUN_DIR/mosquitto.log" 2>&1
+start_app_service "$MOSQUITTO_EXEC" -c "$RUN_DIR/mosquitto.conf" > "$RUN_DIR/mosquitto.log" 2>&1
 
 ready=0
 for _ in $(seq 1 50); do
@@ -428,30 +678,45 @@ fi
 
 pushd "$ROOT/locker-backend" >/dev/null
 MQTT_PUBLISHER_CLIENT_ID=e2e-listener-publisher \
-    start_service php -d variables_order=EGPCS artisan mqtt:listen \
+    start_app_service php -d variables_order=EGPCS artisan mqtt:listen \
     > "$RUN_DIR/mqtt-listen.log" 2>&1
-MQTT_PUBLISHER_CLIENT_ID=e2e-worker-publisher \
-    start_service php -d variables_order=EGPCS artisan queue:work --queue=events --sleep=1 --tries=3 --timeout=30 \
-    > "$RUN_DIR/queue.log" 2>&1
+MQTT_PUBLISHER_CLIENT_ID=e2e-event-worker-publisher \
+    start_app_service php -d variables_order=EGPCS artisan queue:work --queue=events --sleep=0.1 --tries=3 --timeout=90 \
+    > "$RUN_DIR/queue-events.log" 2>&1
+event_worker_pid="${APP_PIDS[-1]}"
+MQTT_PUBLISHER_CLIENT_ID=e2e-default-worker-publisher \
+    start_app_service php -d variables_order=EGPCS artisan queue:work --queue=default --tries=3 --timeout=90 \
+    > "$RUN_DIR/queue-default.log" 2>&1
+default_worker_pid="${APP_PIDS[-1]}"
 popd >/dev/null
 
 # `+` is special to grep, and current Laravel queue:work does not print
-# "Processing jobs", so readiness is the listener's last subscription plus a
-# live worker process.
-worker_pid="${PIDS[-1]}"
+# "Processing jobs", so readiness is the listener's last subscription, both
+# worker processes staying alive, and Redis reporting active BLPOP clients.
 ready=0
 for _ in $(seq 1 50); do
     if grep -F -q "Subscribing to: locker/+/event" "$RUN_DIR/mqtt-listen.log" 2>/dev/null \
-        && kill -0 "$worker_pid" 2>/dev/null; then
+        && kill -0 "$event_worker_pid" 2>/dev/null \
+        && kill -0 "$default_worker_pid" 2>/dev/null \
+        && php -r '
+            $r = new Redis();
+            $r->connect($argv[1], (int) $argv[2], 1.0);
+            if ($argv[3] !== "" && $argv[3] !== "null") { $r->auth($argv[3]); }
+            $clients = $r->rawCommand("CLIENT", "LIST");
+            if (! is_string($clients)) { exit(1); }
+            preg_match_all("/\bcmd=blpop\b/", $clients, $matches);
+            exit(count($matches[0]) >= 2 ? 0 : 1);
+        ' "$REDIS_HOST" "$REDIS_PORT" "$REDIS_PASSWORD" 2>/dev/null; then
         ready=1
         break
     fi
     sleep 0.2
 done
 if [[ $ready -ne 1 ]]; then
-    log "mqtt:listen or the events worker did not become ready."
+    log "mqtt:listen or Redis BLPOP workers did not become ready."
     exit 1
 fi
+log "Redis BLPOP active on both event-worker and queue-worker."
 
 log "Running the locker-client simulator slice..."
 (
