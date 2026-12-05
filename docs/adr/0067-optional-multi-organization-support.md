@@ -4,6 +4,8 @@
 
 Accepted
 
+- 2026-12-05: PHPUnit and backend CI now run on PostgreSQL 17.
+
 ## Date
 
 2026-10-14

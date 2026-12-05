@@ -11,10 +11,10 @@
     "require": {
         "php": "^8.2",
         "dedoc/scramble": "^0.13.47",
-        "filament/filament": "^5.10.0",
+        "filament/filament": "^5.12.4",
         "keepsuit/laravel-opentelemetry": "^2.2.6",
         "laravel-lang/common": "^6.8.0",
-        "laravel/framework": "^12.69.3",
+        "laravel/framework": "^12.75.0",
         "laravel/reverb": "^1.12.0",
         "laravel/sanctum": "^4.3.3",
         "laravel/tinker": "^2.9",
@@ -74,7 +74,6 @@
         ],
         "post-create-project-cmd": [
             "@php artisan key:generate --ansi",
-            "@php -r \"file_exists('database/database.sqlite') || touch('database/database.sqlite');\"",
             "@php artisan migrate --graceful --ansi"
         ],
         "dev": [

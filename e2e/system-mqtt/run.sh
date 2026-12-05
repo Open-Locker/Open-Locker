@@ -10,9 +10,10 @@
 # a Docker daemon locally: PostgreSQL, Redis (phpredis, block_for=5), Reverb,
 # Mosquitto with mosquitto-go-auth 2.1.0, mqtt:listen, event-worker
 # (--queue=events --sleep=0.1 --tries=3 --timeout=90), and queue-worker
-# (--queue=default --tries=3 --timeout=90). CI passes external postgres:17 and
-# redis:alpine service containers via E2E_DB_HOST and E2E_REDIS_HOST; local runs
-# automatically spin up isolated ephemeral Postgres and Redis processes in .run.
+# (--queue=default --tries=3 --timeout=90). CI passes postgres:17 and
+# redis:alpine service containers via DB_HOST and REDIS_HOST; local runs connect
+# to a running PostgreSQL/Redis when configured or spin up isolated ephemeral
+# instances in .run.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -21,36 +22,63 @@ SRC_DIR="$RUN_DIR/src"
 HTTP_PORT="${E2E_HTTP_PORT:-18080}"
 REVERB_PORT="${E2E_REVERB_PORT:-18081}"
 MQTT_PORT="${E2E_MQTT_PORT:-18883}"
-USE_EXTERNAL_PG=0
-USE_EXTERNAL_REDIS=0
-if [[ -n "${E2E_DB_HOST:-}" ]]; then
-    USE_EXTERNAL_PG=1
-    PG_HOST="$E2E_DB_HOST"
-    PG_PORT="${E2E_DB_PORT:-5432}"
-    PG_DATABASE="${E2E_DB_DATABASE:-testing}"
-    PG_USERNAME="${E2E_DB_USERNAME:-postgres}"
-    PG_PASSWORD="${E2E_DB_PASSWORD:-postgres}"
-else
-    PG_HOST="127.0.0.1"
-    PG_PORT="${E2E_DB_PORT:-15432}"
-    PG_DATABASE="e2e"
-    PG_USERNAME="postgres"
-    PG_PASSWORD="e2e-pg-password"
+# Immutable commit for release tag 2.1.0 (do not clone by mutable tag name).
+GO_AUTH_COMMIT_SHA="9fbd6077e38dc58760620fdddaf8e061c6bf0e16"
+GO_AUTH_RELEASE_LABEL="2.1.0"
+
+DB_HOST_EXPLICIT=0
+if [[ -n "${DB_HOST:-}" ]]; then
+    DB_HOST_EXPLICIT=1
 fi
-if [[ -n "${E2E_REDIS_HOST:-}" ]]; then
-    USE_EXTERNAL_REDIS=1
-    REDIS_CONN_HOST="$E2E_REDIS_HOST"
-    REDIS_CONN_PORT="${E2E_REDIS_PORT:-6379}"
-else
-    REDIS_CONN_HOST="127.0.0.1"
-    REDIS_CONN_PORT="${E2E_REDIS_PORT:-16379}"
+REDIS_HOST_EXPLICIT=0
+if [[ -n "${REDIS_HOST:-}" ]]; then
+    REDIS_HOST_EXPLICIT=1
 fi
-GO_AUTH_REF="2.1.0"
 
 mkdir -p "$RUN_DIR" "$SRC_DIR"
 
 log() {
     printf '%s\n' "$*"
+}
+
+expected_mosquitto_source_sha256() {
+    case "$1" in
+        2.0.18) printf '%s\n' '25499231664bc5338f9f05eb1815f4d5878f0c6c97e03afb3463a7b139a7e775' ;;
+        2.0.22) printf '%s\n' 'a2850bd168cd9f1baa954c30994167f9f8c54ee4966ef34738620a48f63657d5' ;;
+        *)
+            log "No pinned SHA256 for Mosquitto source v${1}; extend expected_mosquitto_source_sha256 in run.sh."
+            return 1
+            ;;
+    esac
+}
+
+verify_file_sha256() {
+    local expected="$1"
+    local file="$2"
+    local label="$3"
+    local actual
+    actual="$(sha256sum "$file" | awk '{ print $1 }')"
+    if [[ "$actual" != "$expected" ]]; then
+        log "${label} SHA256 mismatch: expected ${expected}, got ${actual}"
+        exit 1
+    fi
+}
+
+fetch_mosquitto_go_auth() {
+    local dest="$1"
+    local commit="$2"
+    rm -rf "$dest"
+    git init "$dest"
+    (
+        cd "$dest"
+        git remote add origin https://github.com/iegomez/mosquitto-go-auth.git
+        git fetch --depth 1 origin "$commit"
+        git checkout FETCH_HEAD
+        if [[ "$(git rev-parse HEAD)" != "$commit" ]]; then
+            log "mosquitto-go-auth checkout mismatch: expected ${commit}, got $(git rev-parse HEAD)"
+            exit 1
+        fi
+    )
 }
 
 find_pg_bin() {
@@ -72,6 +100,18 @@ php_has_ext() {
     php -r 'exit(extension_loaded($argv[1]) ? 0 : 1);' "$1"
 }
 
+USE_LOCAL_PG=0
+if [[ "$DB_HOST_EXPLICIT" -eq 0 ]]; then
+    if ! (command -v pg_isready >/dev/null 2>&1 && pg_isready -h 127.0.0.1 -p "${DB_PORT:-5432}" -q); then
+        USE_LOCAL_PG=1
+    fi
+fi
+
+USE_LOCAL_REDIS=0
+if [[ "$REDIS_HOST_EXPLICIT" -eq 0 ]]; then
+    USE_LOCAL_REDIS=1
+fi
+
 PHP_MM="$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')"
 APT_PKGS=()
 if ! command -v mosquitto >/dev/null || [[ ! -f /usr/include/mosquitto.h ]]; then
@@ -83,11 +123,13 @@ fi
 if ! command -v curl >/dev/null; then
     APT_PKGS+=(curl)
 fi
-if [[ "$USE_EXTERNAL_REDIS" -eq 0 ]] && ! command -v redis-server >/dev/null; then
-    APT_PKGS+=(redis-server)
-fi
-if [[ "$USE_EXTERNAL_PG" -eq 0 ]] && ! find_pg_bin >/dev/null 2>&1; then
+if [[ "$USE_LOCAL_PG" -eq 1 ]] && ! find_pg_bin >/dev/null 2>&1; then
     APT_PKGS+=(postgresql)
+elif ! command -v pg_isready >/dev/null || ! command -v psql >/dev/null; then
+    APT_PKGS+=(postgresql-client)
+fi
+if [[ "$USE_LOCAL_REDIS" -eq 1 ]] && ! command -v redis-server >/dev/null; then
+    APT_PKGS+=(redis-server)
 fi
 if ! php_has_ext pdo_pgsql; then
     APT_PKGS+=("php${PHP_MM}-pgsql")
@@ -108,14 +150,14 @@ if ! php_has_ext pdo_pgsql || ! php_has_ext redis; then
 fi
 
 PG_BIN=""
-if [[ "$USE_EXTERNAL_PG" -eq 0 ]]; then
+if [[ "$USE_LOCAL_PG" -eq 1 ]]; then
     PG_BIN="$(find_pg_bin || true)"
     if [[ -z "$PG_BIN" ]]; then
-        log "Could not locate PostgreSQL initdb/postgres binaries. Install postgresql or set E2E_DB_HOST."
+        log "Could not locate PostgreSQL initdb/postgres binaries. Install postgresql or set DB_HOST."
         exit 1
     fi
     if [[ "$(id -u)" -eq 0 ]]; then
-        log "Cannot run local PostgreSQL initdb as root. Run as a non-root user or set E2E_DB_HOST."
+        log "Cannot run local PostgreSQL initdb as root. Run as a non-root user or set DB_HOST."
         exit 1
     fi
 fi
@@ -174,12 +216,14 @@ fi
 
 GO_AUTH_SO="$RUN_DIR/go-auth.so"
 STAMP="$RUN_DIR/go-auth.stamp"
-WANT="go-auth-${GO_AUTH_REF} mosquitto-${MOSQ_VERSION}"
+WANT="go-auth-${GO_AUTH_COMMIT_SHA} mosquitto-${MOSQ_VERSION}"
 if [[ ! -f "$GO_AUTH_SO" || "$(cat "$STAMP" 2>/dev/null || true)" != "$WANT" ]]; then
-    log "Building mosquitto-go-auth ${GO_AUTH_REF} against Mosquitto ${MOSQ_VERSION}..."
+    log "Building mosquitto-go-auth ${GO_AUTH_RELEASE_LABEL} (${GO_AUTH_COMMIT_SHA}) against Mosquitto ${MOSQ_VERSION}..."
     rm -rf "$SRC_DIR/mosquitto-go-auth" "$SRC_DIR/mosquitto-src"
-    git clone --depth 1 --branch "$GO_AUTH_REF" https://github.com/iegomez/mosquitto-go-auth.git "$SRC_DIR/mosquitto-go-auth"
+    fetch_mosquitto_go_auth "$SRC_DIR/mosquitto-go-auth" "$GO_AUTH_COMMIT_SHA"
+    MOSQUITTO_TAR_SHA256="$(expected_mosquitto_source_sha256 "$MOSQ_VERSION")"
     curl -fsSL -o "$SRC_DIR/mosquitto.tar.gz" "https://github.com/eclipse-mosquitto/mosquitto/archive/refs/tags/v${MOSQ_VERSION}.tar.gz"
+    verify_file_sha256 "$MOSQUITTO_TAR_SHA256" "$SRC_DIR/mosquitto.tar.gz" "Mosquitto v${MOSQ_VERSION} source tarball"
     tar -xzf "$SRC_DIR/mosquitto.tar.gz" -C "$SRC_DIR"
     mv "$SRC_DIR/mosquitto-${MOSQ_VERSION}" "$SRC_DIR/mosquitto-src"
     CFLAGS="-I${SRC_DIR}/mosquitto-src/include -I/usr/include -fPIC"
@@ -208,16 +252,29 @@ export APP_LOCALE=de
 export APP_FALLBACK_LOCALE=de
 export LOG_CHANNEL=stderr
 export LOG_LEVEL=info
-export DB_CONNECTION=pgsql
-export DB_HOST="$PG_HOST"
-export DB_PORT="$PG_PORT"
-export DB_DATABASE="$PG_DATABASE"
-export DB_USERNAME="$PG_USERNAME"
-export DB_PASSWORD="$PG_PASSWORD"
+export DB_CONNECTION="${DB_CONNECTION:-pgsql}"
+if [[ "$USE_LOCAL_PG" -eq 1 ]]; then
+    export DB_HOST="127.0.0.1"
+    export DB_PORT="${E2E_DB_PORT:-15432}"
+    export DB_DATABASE="${DB_DATABASE:-e2e_testing}"
+    export DB_USERNAME="postgres"
+    export DB_PASSWORD="e2e-pg-password"
+else
+    export DB_HOST="${DB_HOST:-127.0.0.1}"
+    export DB_PORT="${DB_PORT:-5432}"
+    export DB_DATABASE="${DB_DATABASE:-e2e_testing}"
+    export DB_USERNAME="${DB_USERNAME:-postgres}"
+    export DB_PASSWORD="${DB_PASSWORD:-postgres}"
+fi
 export REDIS_CLIENT=phpredis
-export REDIS_HOST="$REDIS_CONN_HOST"
-export REDIS_PORT="$REDIS_CONN_PORT"
-export REDIS_PASSWORD=null
+if [[ "$USE_LOCAL_REDIS" -eq 1 ]]; then
+    export REDIS_HOST="127.0.0.1"
+    export REDIS_PORT="${E2E_REDIS_PORT:-16379}"
+else
+    export REDIS_HOST="${REDIS_HOST:-127.0.0.1}"
+    export REDIS_PORT="${REDIS_PORT:-6379}"
+fi
+export REDIS_PASSWORD="${REDIS_PASSWORD:-null}"
 export CACHE_STORE=redis
 export SESSION_DRIVER=database
 export QUEUE_CONNECTION=redis
@@ -326,11 +383,11 @@ trap 'cleanup 130' INT
 trap 'cleanup 143' TERM
 
 CHECK_PORTS=("$HTTP_PORT" "$REVERB_PORT" "$MQTT_PORT")
-if [[ "$USE_EXTERNAL_PG" -eq 0 ]]; then
-    CHECK_PORTS+=("$PG_PORT")
+if [[ "$USE_LOCAL_PG" -eq 1 ]]; then
+    CHECK_PORTS+=("$DB_PORT")
 fi
-if [[ "$USE_EXTERNAL_REDIS" -eq 0 ]]; then
-    CHECK_PORTS+=("$REDIS_CONN_PORT")
+if [[ "$USE_LOCAL_REDIS" -eq 1 ]]; then
+    CHECK_PORTS+=("$REDIS_PORT")
 fi
 for port in "${CHECK_PORTS[@]}"; do
     if (echo >/dev/tcp/127.0.0.1/"$port") >/dev/null 2>&1; then
@@ -338,6 +395,63 @@ for port in "${CHECK_PORTS[@]}"; do
         exit 1
     fi
 done
+
+validate_db_database_identifier() {
+    if [[ ! "$DB_DATABASE" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+        log "Invalid DB_DATABASE \"${DB_DATABASE}\" (must match ^[A-Za-z_][A-Za-z0-9_]*\$)."
+        exit 1
+    fi
+}
+
+assert_safe_to_migrate_fresh() {
+    if [[ "${APP_ENV}" == "testing" ]]; then
+        return 0
+    fi
+    local nocasematch_was=0
+    if shopt -q nocasematch; then
+        nocasematch_was=1
+    else
+        shopt -s nocasematch
+    fi
+    if [[ "$DB_DATABASE" =~ (^|_)(e2e|test|testing)(_|$) ]]; then
+        if [[ "$nocasematch_was" -eq 0 ]]; then
+            shopt -u nocasematch
+        fi
+        return 0
+    fi
+    if [[ "$nocasematch_was" -eq 0 ]]; then
+        shopt -u nocasematch
+    fi
+    log "Refusing migrate:fresh on database \"${DB_DATABASE}\"."
+    log "Use a dedicated E2E database name (for example e2e_testing or open_locker_e2e)."
+    exit 1
+}
+
+ensure_pgsql_database() {
+    if [[ "$DB_CONNECTION" != "pgsql" ]]; then
+        log "System E2E runs against PostgreSQL (DB_CONNECTION=pgsql). SQLite is not supported."
+        exit 1
+    fi
+    if ! command -v pg_isready >/dev/null; then
+        log "pg_isready not found. Install PostgreSQL client tools or start PostgreSQL 17."
+        exit 1
+    fi
+    if ! pg_isready -h "$DB_HOST" -p "$DB_PORT" -q; then
+        log "PostgreSQL is not accepting connections at ${DB_HOST}:${DB_PORT}."
+        exit 1
+    fi
+    if ! command -v psql >/dev/null; then
+        log "psql not found. Install PostgreSQL client tools."
+        exit 1
+    fi
+    local db_exists
+    db_exists="$(PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USERNAME" -d postgres -v ON_ERROR_STOP=1 -tAc \
+        "SELECT 1 FROM pg_database WHERE datname = '${DB_DATABASE}'")"
+    if [[ "$db_exists" != "1" ]]; then
+        PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USERNAME" -d postgres -v ON_ERROR_STOP=1 \
+            -c "CREATE DATABASE \"${DB_DATABASE}\""
+    fi
+}
 
 rm -f "$RUN_DIR/fixture.json" "$RUN_DIR/scenario.yml" "$RUN_DIR/credentials.json" \
     "$RUN_DIR/serve.log" "$RUN_DIR/reverb.log" "$RUN_DIR/mqtt-listen.log" \
@@ -358,48 +472,39 @@ start_infra_service() {
     INFRA_PIDS+=($!)
 }
 
-if [[ "$USE_EXTERNAL_PG" -eq 0 ]]; then
-    log "Starting isolated PostgreSQL on 127.0.0.1:${PG_PORT}..."
+validate_db_database_identifier
+assert_safe_to_migrate_fresh
+
+if [[ "$USE_LOCAL_PG" -eq 1 ]]; then
+    log "Starting isolated PostgreSQL on 127.0.0.1:${DB_PORT}..."
     rm -rf "$RUN_DIR/pgdata" "$RUN_DIR/pgsock"
     mkdir -p "$RUN_DIR/pgsock"
-    "$PG_BIN/initdb" -D "$RUN_DIR/pgdata" -U "$PG_USERNAME" --auth=trust --encoding=UTF8 --no-locale \
+    "$PG_BIN/initdb" -D "$RUN_DIR/pgdata" -U "$DB_USERNAME" --auth=trust --encoding=UTF8 --no-locale \
         > "$RUN_DIR/postgres.log" 2>&1
-    start_infra_service "$PG_BIN/postgres" -D "$RUN_DIR/pgdata" -h 127.0.0.1 -p "$PG_PORT" -k "$RUN_DIR/pgsock" -c fsync=off \
+    start_infra_service "$PG_BIN/postgres" -D "$RUN_DIR/pgdata" -h 127.0.0.1 -p "$DB_PORT" -k "$RUN_DIR/pgsock" -c fsync=off \
         >> "$RUN_DIR/postgres.log" 2>&1
-else
-    log "Using external PostgreSQL at ${PG_HOST}:${PG_PORT}/${PG_DATABASE}..."
-fi
-
-ready=0
-for _ in $(seq 1 50); do
-    if php -r '
-        $dsn = sprintf("pgsql:host=%s;port=%s;dbname=%s", $argv[1], $argv[2], $argv[3]);
-        new PDO($dsn, $argv[4], $argv[5], [PDO::ATTR_TIMEOUT => 2]);
-    ' "$PG_HOST" "$PG_PORT" "$([[ "$USE_EXTERNAL_PG" -eq 0 ]] && echo postgres || echo "$PG_DATABASE")" "$PG_USERNAME" "$PG_PASSWORD" 2>/dev/null; then
-        ready=1
-        break
+    ready=0
+    for _ in $(seq 1 50); do
+        if pg_isready -h 127.0.0.1 -p "$DB_PORT" -q; then
+            ready=1
+            break
+        fi
+        sleep 0.2
+    done
+    if [[ $ready -ne 1 ]]; then
+        log "Isolated PostgreSQL did not become ready."
+        exit 1
     fi
-    sleep 0.2
-done
-if [[ $ready -ne 1 ]]; then
-    log "PostgreSQL did not become ready."
-    exit 1
 fi
 
-if [[ "$USE_EXTERNAL_PG" -eq 0 ]]; then
-    php -r '
-        $pdo = new PDO(sprintf("pgsql:host=%s;port=%s;dbname=postgres", $argv[1], $argv[2]), $argv[3], $argv[4]);
-        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $pdo->exec("CREATE DATABASE \"" . str_replace("\"", "\"\"", $argv[5]) . "\"");
-    ' "$PG_HOST" "$PG_PORT" "$PG_USERNAME" "$PG_PASSWORD" "$PG_DATABASE"
-fi
+ensure_pgsql_database
 
-if [[ "$USE_EXTERNAL_REDIS" -eq 0 ]]; then
-    log "Starting isolated Redis on 127.0.0.1:${REDIS_CONN_PORT}..."
-    start_infra_service redis-server --bind 127.0.0.1 --port "$REDIS_CONN_PORT" --save "" --appendonly no --dir "$RUN_DIR" \
+if [[ "$USE_LOCAL_REDIS" -eq 1 ]]; then
+    log "Starting isolated Redis on 127.0.0.1:${REDIS_PORT}..."
+    start_infra_service redis-server --bind 127.0.0.1 --port "$REDIS_PORT" --save "" --appendonly no --dir "$RUN_DIR" \
         > "$RUN_DIR/redis.log" 2>&1
 else
-    log "Using external Redis at ${REDIS_CONN_HOST}:${REDIS_CONN_PORT}..."
+    log "Using external Redis at ${REDIS_HOST}:${REDIS_PORT}..."
 fi
 
 ready=0
@@ -407,25 +512,37 @@ for _ in $(seq 1 50); do
     if php -r '
         $r = new Redis();
         if (! $r->connect($argv[1], (int) $argv[2], 1.0)) { exit(1); }
+        if ($argv[3] !== "" && $argv[3] !== "null") { $r->auth($argv[3]); }
         $r->ping();
-    ' "$REDIS_CONN_HOST" "$REDIS_CONN_PORT" 2>/dev/null; then
+    ' "$REDIS_HOST" "$REDIS_PORT" "$REDIS_PASSWORD" 2>/dev/null; then
         ready=1
         break
     fi
     sleep 0.2
 done
 if [[ $ready -ne 1 ]]; then
-    log "Redis did not become ready."
+    log "Redis did not become ready at ${REDIS_HOST}:${REDIS_PORT}."
     exit 1
 fi
 
+# Clear only this E2E harness's namespaced keys across Redis DB 0 (queue/default)
+# and DB 1 (cache) so external Redis instances cannot lose unrelated keys.
 php -r '
-    $r = new Redis();
-    $r->connect($argv[1], (int) $argv[2], 2.0);
-    $r->flushAll();
-' "$REDIS_CONN_HOST" "$REDIS_CONN_PORT"
+    foreach ([0, 1] as $db) {
+        $r = new Redis();
+        $r->connect($argv[1], (int) $argv[2], 2.0);
+        if ($argv[3] !== "" && $argv[3] !== "null") { $r->auth($argv[3]); }
+        $r->select($db);
+        $it = null;
+        while (($keys = $r->scan($it, "open_locker_e2e_*", 200)) !== false) {
+            if ($keys !== []) {
+                $r->del($keys);
+            }
+        }
+    }
+' "$REDIS_HOST" "$REDIS_PORT" "$REDIS_PASSWORD"
 
-log "Migrating and seeding PostgreSQL..."
+log "Migrating and seeding (PostgreSQL ${DB_HOST}:${DB_PORT}/${DB_DATABASE})..."
 (
     cd "$ROOT/locker-backend"
     php -d variables_order=EGPCS artisan migrate:fresh --force --no-interaction
@@ -584,11 +701,12 @@ for _ in $(seq 1 50); do
         && php -r '
             $r = new Redis();
             $r->connect($argv[1], (int) $argv[2], 1.0);
+            if ($argv[3] !== "" && $argv[3] !== "null") { $r->auth($argv[3]); }
             $clients = $r->rawCommand("CLIENT", "LIST");
             if (! is_string($clients)) { exit(1); }
             preg_match_all("/\bcmd=blpop\b/", $clients, $matches);
             exit(count($matches[0]) >= 2 ? 0 : 1);
-        ' "$REDIS_CONN_HOST" "$REDIS_CONN_PORT" 2>/dev/null; then
+        ' "$REDIS_HOST" "$REDIS_PORT" "$REDIS_PASSWORD" 2>/dev/null; then
         ready=1
         break
     fi
