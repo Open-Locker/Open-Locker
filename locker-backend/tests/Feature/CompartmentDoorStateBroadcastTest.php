@@ -182,15 +182,30 @@ class CompartmentDoorStateBroadcastTest extends TestCase
 
         $this->assertSame(CompartmentDoorState::Closed, $compartment->door_state);
 
-        Event::assertDispatched(
-            CompartmentDoorStateUpdated::class,
-            function (CompartmentDoorStateUpdated $event) use ($compartment, $user, $expectedChangedAt): bool {
-                return $event->compartmentUuid === (string) $compartment->id
-                    && $event->doorState === 'closed'
-                    && $event->doorStateChangedAtIso === $expectedChangedAt
-                    && in_array($user->id, $event->recipientUserIds, true);
-            },
-        );
+        Event::assertDispatched(CompartmentDoorStateUpdated::class, function (CompartmentDoorStateUpdated $event) use (
+            $admin,
+            $compartment,
+            $user,
+            $expectedChangedAt,
+        ): bool {
+            if ($event->compartmentUuid !== (string) $compartment->id) {
+                return false;
+            }
+
+            if ($event->doorState !== 'closed' || $event->doorStateChangedAtIso !== $expectedChangedAt) {
+                return false;
+            }
+
+            $expectedRecipientIds = [$admin->id, $user->id];
+            sort($expectedRecipientIds);
+
+            $actualRecipientIds = $event->recipientUserIds;
+            sort($actualRecipientIds);
+
+            $this->assertSame($expectedRecipientIds, $actualRecipientIds);
+
+            return true;
+        });
     }
 
     public function test_unchanged_snapshot_does_not_dispatch_door_state_broadcast(): void
