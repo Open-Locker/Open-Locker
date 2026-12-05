@@ -6,19 +6,27 @@ try {
   // no .env file — rely on the ambient environment
 }
 
+const schemaPath = process.env.OPENAPI_SCHEMA_PATH;
 const base = process.env.EXPO_PUBLIC_API_BASE_URL;
 
-if (!base) {
+let schemaFile;
+if (schemaPath) {
+  schemaFile = schemaPath;
+} else if (base) {
+  schemaFile = new URL('/docs/api.json', base).href;
+} else {
   throw new Error(
-    'EXPO_PUBLIC_API_BASE_URL is not set. Set it in .env before running pnpm generate:api.',
+    'Set EXPO_PUBLIC_API_BASE_URL in .env for live codegen, or OPENAPI_SCHEMA_PATH to a local OpenAPI JSON file.',
   );
 }
 
+const outputFile = process.env.OPENAPI_OUTPUT_FILE ?? './src/store/generatedApi.ts';
+
 module.exports = {
-  schemaFile: new URL('/docs/api.json', base).href,
+  schemaFile,
   apiFile: './src/store/baseApi.ts',
   apiImport: 'baseApi',
-  outputFile: './src/store/generatedApi.ts',
+  outputFile,
   exportName: 'openLockerApi',
   hooks: true,
   tag: true,
