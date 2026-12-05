@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Deprecated (2026-12-05). Accepted 2026-09-23; replaced by Redis blocking pop (`block_for = 5` in `config/queue.php`) with `--sleep=0` on `event-worker`, which removes the 1-second idle polling delay without tight-looping Redis.
 
 ## Date
 
