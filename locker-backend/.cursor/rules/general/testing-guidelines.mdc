@@ -58,37 +58,11 @@ volume. Create the database once:
 
 `RefreshDatabase` migrates once per process and rolls each test back.
 `Tests\TestCase` also calls `migrate` so tests without that trait still have a
-schema (`EventSourcingAtomicityTest` is one). Do not point PHPUnit at `locker`,
-`e2e_testing`, or `openapi_drift_testing`.
+schema (`EventSourcingAtomicityTest` is one). Point PHPUnit at `testing`, not
+the development database `locker`.
 
 `composer test:parallel` shares the `ol-test-*` cache paths in `phpunit.xml`,
 so the suite is `composer test`, not a parallel run.
-
-System MQTT E2E uses PostgreSQL 17. It creates the database when it is missing
-and refuses `migrate:fresh` unless the name looks like an e2e or test database.
-Defaults are `127.0.0.1:5432`, database `e2e_testing`, user `postgres`,
-password `postgres`:
-
-```bash
-bash e2e/system-mqtt/run.sh
-```
-
-The OpenAPI drift check migrates PostgreSQL 17 and exports Scramble. It refuses
-`migrate:fresh` unless the database name contains `test` or `drift`. Defaults
-are `127.0.0.1:5432`, database `openapi_drift_testing`, user `postgres`,
-password `postgres`:
-
-```bash
-bash .github/scripts/check-openapi-mobile-drift.sh
-```
-
-Against Sail's published port, pass the `.env` user instead of `postgres` / `postgres`:
-
-```bash
-DB_HOST=127.0.0.1 DB_PORT=5432 DB_DATABASE=openapi_drift_testing \
-  DB_USERNAME=sail DB_PASSWORD=password \
-  bash .github/scripts/check-openapi-mobile-drift.sh
-```
 
 ## Practical Scope
 

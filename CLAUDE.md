@@ -52,6 +52,7 @@ so CI's `DB_HOST=127.0.0.1` and any host override win.
 cd locker-backend
 ./vendor/bin/sail up -d
 ./vendor/bin/sail artisan migrate --seed
+composer dev                             # server + queue + logs + vite concurrently (primary dev loop)
 ./vendor/bin/sail composer test          # All PHPUnit tests
 ./vendor/bin/sail artisan test           # Same suite via Artisan
 ./vendor/bin/sail composer test:filter CompartmentControllerTest
@@ -75,15 +76,6 @@ so use `composer test`. Host PHPUnit against the published port:
 DB_HOST=127.0.0.1 DB_PORT=5432 DB_DATABASE=testing \
   DB_USERNAME=sail DB_PASSWORD=password \
   ./vendor/bin/phpunit
-```
-
-System MQTT E2E and the OpenAPI drift check also use PostgreSQL 17. From the
-repo root (they create `e2e_testing` / `openapi_drift_testing` when missing;
-do not point them at `testing` or `locker`):
-
-```bash
-bash e2e/system-mqtt/run.sh
-bash .github/scripts/check-openapi-mobile-drift.sh
 ```
 
 ### Mobile App (`mobile-app/`)

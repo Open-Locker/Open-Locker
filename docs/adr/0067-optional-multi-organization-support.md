@@ -4,10 +4,7 @@
 
 Accepted
 
-- 2026-12-05: PHPUnit runs on PostgreSQL 17, the same engine as development, CI,
-  and production. The SQLite notes below described the constraint at acceptance
-  and no longer describe the test database. Decision 3's constraint test runs
-  on PostgreSQL.
+- 2026-12-05: PHPUnit and backend CI now run on PostgreSQL 17.
 
 ## Date
 
@@ -31,7 +28,7 @@ Constraints from the current code:
 - Locker banks and compartments are plain rows that projectors only update.
 - `Gate::before` treats `admin` as a global super-role (ADR-0022), and about
   40 permission checks pass no resource.
-- Tests, development, CI, and production run on PostgreSQL.
+- Tests run on SQLite; development and production run PostgreSQL.
 - Self-hosted single-operator installations must keep working without any
   extra steps.
 
@@ -47,8 +44,8 @@ Constraints from the current code:
 3. **Composite foreign keys** enforce same-organization relations:
    compartment to locker bank, group grants to group and compartment, and
    direct grants and group memberships to the organization membership
-   `(user_id, organization_id)`. A test proves the constraint fires on
-   PostgreSQL, the engine PHPUnit and CI use.
+   `(user_id, organization_id)`. A test proves the constraint fires on SQLite;
+   a PostgreSQL CI job is the fallback if SQLite cannot express it.
 4. **Membership is required.** Users get compartments only from organizations
    they belong to. Removing a member revokes their grants and group
    memberships in that organization through events.
@@ -205,8 +202,8 @@ are unchanged; inbound handlers derive the organization from the locker bank.
 - A role query or Filament resource that skips organization scoping leaks
   data. Mitigation: the `OrganizationRoles` architecture test and the
   resource coverage test.
-- Composite foreign keys have to be enforced by PostgreSQL, which is what
-  PHPUnit and CI run. Mitigation: constraint tests on that engine.
+- SQLite may not enforce composite foreign keys added by table changes.
+  Mitigation: constraint tests, with a PostgreSQL CI job as fallback.
 - Old mobile app versions keep working because no app code reads `is_admin`.
 
 ## Rollout / Migration

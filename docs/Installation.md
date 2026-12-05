@@ -140,15 +140,6 @@ volume skips init scripts. Create the database once:
 ./vendor/bin/sail exec db psql -U sail -d locker -c "CREATE DATABASE testing;"
 ```
 
-From the repository root, these harnesses also use PostgreSQL 17. They create
-`e2e_testing` and `openapi_drift_testing` when those databases are missing, and
-they refuse to refresh a database whose name does not look like a test database:
-
-```bash
-bash e2e/system-mqtt/run.sh
-bash .github/scripts/check-openapi-mobile-drift.sh
-```
-
 Production supports two edge adapters over the same base stack:
 
 - standalone Docker Compose starts the repository-maintained Traefik service;

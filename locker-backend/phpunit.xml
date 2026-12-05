@@ -36,7 +36,9 @@
         <env name="CACHE_STORE" value="array"/>
         <env name="BROADCAST_CONNECTION" value="log" force="true"/>
         <!-- Sail Postgres (`db` in docker-compose.yml). No force attribute:
-             CI and any host DB_* override win. Credentials match .env.example. -->
+             CI and any host DB_* override win. Credentials match .env.example.
+             An empty DB_URL keeps a developer .env URL from replacing these. -->
+        <env name="DB_URL" value=""/>
         <env name="DB_CONNECTION" value="pgsql"/>
         <env name="DB_HOST" value="db"/>
         <env name="DB_PORT" value="5432"/>

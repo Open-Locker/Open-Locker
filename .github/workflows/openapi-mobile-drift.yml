@@ -35,20 +35,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: openapi_drift_testing
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d openapi_drift_testing"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
 
     steps:
       - name: Checkout repository
@@ -59,7 +45,7 @@ jobs:
         with:
           php-version: '8.4'
           tools: composer
-          extensions: pdo_pgsql
+          extensions: sqlite3
 
       - name: Install Composer dependencies
         working-directory: locker-backend
@@ -82,11 +68,4 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Check OpenAPI codegen drift
-        env:
-          DB_CONNECTION: pgsql
-          DB_HOST: 127.0.0.1
-          DB_PORT: 5432
-          DB_DATABASE: openapi_drift_testing
-          DB_USERNAME: postgres
-          DB_PASSWORD: postgres
         run: bash .github/scripts/check-openapi-mobile-drift.sh

@@ -100,25 +100,6 @@ do not re-run when the volume already exists. Create it once:
 `composer test:parallel` shares the `ol-test-*` cache paths in `phpunit.xml`.
 Use `./vendor/bin/sail composer test` for the full suite.
 
-From the repository root, the system MQTT harness and the OpenAPI drift check
-also talk to PostgreSQL 17. They default to databases `e2e_testing` and
-`openapi_drift_testing` and create them when missing. Do not point either
-script at `testing` or `locker`.
-
-```bash
-bash e2e/system-mqtt/run.sh
-bash .github/scripts/check-openapi-mobile-drift.sh
-```
-
-Sail publishes Postgres on `127.0.0.1:5432`. To run the drift check as the
-Sail user instead of the script's `postgres` / `postgres` default:
-
-```bash
-DB_HOST=127.0.0.1 DB_PORT=5432 DB_DATABASE=openapi_drift_testing \
-  DB_USERNAME=sail DB_PASSWORD=password \
-  bash .github/scripts/check-openapi-mobile-drift.sh
-```
-
 `composer export:api` is useful for inspecting an exported specification. The
 mobile app normally generates against the running backend's live
 `/docs/api.json` endpoint.
