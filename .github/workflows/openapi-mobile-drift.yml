@@ -1,0 +1,70 @@
+name: OpenAPI Mobile Client Drift
+
+on:
+  pull_request:
+    paths:
+      - 'locker-backend/**'
+      - '!locker-backend/**/*.md'
+      - '!locker-backend/.cursor/**'
+      - 'mobile-app/**'
+      - '!mobile-app/**/*.md'
+      - '!mobile-app/.cursor/**'
+      - '.github/workflows/openapi-mobile-drift.yml'
+      - '.github/scripts/check-openapi-mobile-drift.sh'
+  push:
+    branches:
+      - main
+    paths:
+      - 'locker-backend/**'
+      - '!locker-backend/**/*.md'
+      - '!locker-backend/.cursor/**'
+      - 'mobile-app/**'
+      - '!mobile-app/**/*.md'
+      - '!mobile-app/.cursor/**'
+      - '.github/workflows/openapi-mobile-drift.yml'
+      - '.github/scripts/check-openapi-mobile-drift.sh'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  openapi-mobile-drift:
+    name: Scramble OpenAPI vs generatedApi.ts
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer
+          extensions: sqlite3
+
+      - name: Install Composer dependencies
+        working-directory: locker-backend
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: mobile-app/pnpm-lock.yaml
+
+      - name: Install mobile dependencies
+        working-directory: mobile-app
+        run: pnpm install --frozen-lockfile
+
+      - name: Check OpenAPI codegen drift
+        run: bash .github/scripts/check-openapi-mobile-drift.sh
