@@ -70,13 +70,14 @@ return [
             'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
             'queue' => env('REDIS_QUEUE', 'default'),
             'retry_after' => (int) env('REDIS_QUEUE_RETRY_AFTER', 90),
-            // Block via Redis BLPOP instead of sleeping between polls. Floor at
-            // 1 s (default 5 s) so `0` cannot stall SIGTERM indefinitely and
-            // `null` cannot turn `--sleep=0` workers into a spin-loop.
+            // Block via Redis BLPOP instead of sleeping between polls. Clamp to
+            // 1–8 s (default 5 s) so `0` cannot stall SIGTERM indefinitely,
+            // large values stay inside Docker's 10 s stop budget, and `null`
+            // cannot disable blocking.
             'block_for' => filter_var(
                 env('REDIS_QUEUE_BLOCK_FOR', 5),
                 FILTER_VALIDATE_INT,
-                ['options' => ['min_range' => 1]],
+                ['options' => ['min_range' => 1, 'max_range' => 8]],
             ) ?: 5,
             'after_commit' => false,
         ],

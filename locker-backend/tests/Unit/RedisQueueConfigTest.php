@@ -43,7 +43,7 @@ class RedisQueueConfigTest extends TestCase
     }
 
     #[DataProvider('blockForValuesProvider')]
-    public function test_redis_queue_block_for_enforces_positive_integer(?string $envValue, int $expected): void
+    public function test_redis_queue_block_for_enforces_bounded_positive_integer(?string $envValue, int $expected): void
     {
         if ($envValue === null) {
             putenv('REDIS_QUEUE_BLOCK_FOR');
@@ -66,18 +66,20 @@ class RedisQueueConfigTest extends TestCase
     {
         return [
             'unset uses default' => [null, 5],
-            'positive override' => ['10', 10],
+            'maximum bounded override' => ['8', 8],
             'minimum positive override' => ['1', 1],
+            'above Docker stop budget margin falls back' => ['9', 5],
+            'at Docker stop budget falls back' => ['10', 5],
             'zero falls back to prevent SIGTERM stall' => ['0', 5],
             'negative falls back' => ['-3', 5],
-            'empty falls back to prevent spin-loop' => ['', 5],
+            'empty falls back' => ['', 5],
             'null literal falls back' => ['null', 5],
             'non-numeric falls back' => ['abc', 5],
         ];
     }
 
     #[DataProvider('composeFilesProvider')]
-    public function test_event_worker_uses_zero_sleep_with_blocking_redis_pop(string $composeFile): void
+    public function test_event_worker_uses_bounded_subsecond_sleep_with_blocking_redis_pop(string $composeFile): void
     {
         $parsed = Yaml::parseFile(dirname(__DIR__, 2).'/'.$composeFile);
         $this->assertIsArray($parsed);
@@ -85,7 +87,7 @@ class RedisQueueConfigTest extends TestCase
         $command = $parsed['services']['event-worker']['command'] ?? null;
         $this->assertIsString($command);
         $this->assertStringContainsString('--queue=events', $command);
-        $this->assertStringContainsString('--sleep=0', $command);
+        $this->assertStringContainsString('--sleep=0.1', $command);
     }
 
     /**
