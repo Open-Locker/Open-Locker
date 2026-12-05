@@ -123,11 +123,12 @@ export APP_LOCALE=de
 export APP_FALLBACK_LOCALE=de
 export LOG_CHANNEL=stderr
 export LOG_LEVEL=info
-export DB_CONNECTION=sqlite
-export DB_DATABASE="$RUN_DIR/e2e.sqlite"
-export DB_BUSY_TIMEOUT=5000
-export DB_JOURNAL_MODE=WAL
-export DB_SYNCHRONOUS=NORMAL
+export DB_CONNECTION="${DB_CONNECTION:-pgsql}"
+export DB_HOST="${DB_HOST:-127.0.0.1}"
+export DB_PORT="${DB_PORT:-5432}"
+export DB_DATABASE="${DB_DATABASE:-e2e_testing}"
+export DB_USERNAME="${DB_USERNAME:-postgres}"
+export DB_PASSWORD="${DB_PASSWORD:-postgres}"
 export CACHE_STORE=file
 export SESSION_DRIVER=file
 export QUEUE_CONNECTION=database
@@ -218,16 +219,75 @@ for port in "$HTTP_PORT" "$MQTT_PORT"; do
     fi
 done
 
-rm -f "$RUN_DIR/e2e.sqlite" "$RUN_DIR/e2e.sqlite-wal" "$RUN_DIR/e2e.sqlite-shm" \
-    "$RUN_DIR/fixture.json" "$RUN_DIR/scenario.yml" "$RUN_DIR/credentials.json"
+validate_db_database_identifier() {
+    if [[ ! "$DB_DATABASE" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+        log "Invalid DB_DATABASE \"${DB_DATABASE}\" (must match ^[A-Za-z_][A-Za-z0-9_]*\$)."
+        exit 1
+    fi
+}
+
+assert_safe_to_migrate_fresh() {
+    if [[ "${APP_ENV}" == "testing" ]]; then
+        return 0
+    fi
+    local nocasematch_was=0
+    if shopt -q nocasematch; then
+        nocasematch_was=1
+    else
+        shopt -s nocasematch
+    fi
+    if [[ "$DB_DATABASE" =~ (^|_)(e2e|test|testing)(_|$) ]]; then
+        if [[ "$nocasematch_was" -eq 0 ]]; then
+            shopt -u nocasematch
+        fi
+        return 0
+    fi
+    if [[ "$nocasematch_was" -eq 0 ]]; then
+        shopt -u nocasematch
+    fi
+    log "Refusing migrate:fresh on database \"${DB_DATABASE}\"."
+    log "Use a dedicated E2E database name (for example e2e_testing or open_locker_e2e)."
+    exit 1
+}
+
+ensure_pgsql_database() {
+    if [[ "$DB_CONNECTION" != "pgsql" ]]; then
+        log "System E2E runs against PostgreSQL (DB_CONNECTION=pgsql). SQLite is not supported."
+        exit 1
+    fi
+    if ! command -v pg_isready >/dev/null; then
+        log "pg_isready not found. Install PostgreSQL client tools or start PostgreSQL 17."
+        exit 1
+    fi
+    if ! pg_isready -h "$DB_HOST" -p "$DB_PORT" -q; then
+        log "PostgreSQL is not accepting connections at ${DB_HOST}:${DB_PORT}."
+        exit 1
+    fi
+    if ! command -v psql >/dev/null; then
+        log "psql not found. Install PostgreSQL client tools."
+        exit 1
+    fi
+    local db_exists
+    db_exists="$(PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USERNAME" -d postgres -v ON_ERROR_STOP=1 -tAc \
+        "SELECT 1 FROM pg_database WHERE datname = '${DB_DATABASE}'")"
+    if [[ "$db_exists" != "1" ]]; then
+        PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USERNAME" -d postgres -v ON_ERROR_STOP=1 \
+            -c "CREATE DATABASE \"${DB_DATABASE}\""
+    fi
+}
+
+rm -f "$RUN_DIR/fixture.json" "$RUN_DIR/scenario.yml" "$RUN_DIR/credentials.json"
 rm -rf "$RUN_DIR/cache"
 mkdir -p "$RUN_DIR/cache"
-touch "$RUN_DIR/e2e.sqlite"
 
-log "Migrating and seeding..."
+validate_db_database_identifier
+assert_safe_to_migrate_fresh
+ensure_pgsql_database
+
+log "Migrating and seeding (PostgreSQL ${DB_HOST}:${DB_PORT}/${DB_DATABASE})..."
 (
     cd "$ROOT/locker-backend"
-    php -d variables_order=EGPCS artisan migrate --force --no-interaction
+    php -d variables_order=EGPCS artisan migrate:fresh --force --no-interaction
     php -d variables_order=EGPCS "$ROOT/e2e/system-mqtt/seed.php" "$E2E_FIXTURE"
 )
 
@@ -305,7 +365,7 @@ if [[ "$known_status" != "200" || "$unknown_status" != "403" || "$forged_status"
     log "HTTP workers are not using the harness database and MOSQ_HTTP_PASS (backend ${known_status}, unknown ${unknown_status}, forged secret ${forged_status}, login ${login_status})."
     exit 1
 fi
-log "HTTP workers are using the harness SQLite database and MOSQ_HTTP_PASS."
+log "HTTP workers are using the harness PostgreSQL database and MOSQ_HTTP_PASS."
 
 start_service "$MOSQUITTO_EXEC" -c "$RUN_DIR/mosquitto.conf" > "$RUN_DIR/mosquitto.log" 2>&1
 
