@@ -11,9 +11,12 @@ use Illuminate\Support\Facades\DB;
 use PhpMqtt\Client\Facades\MQTT;
 use ReflectionClass;
 use ReflectionMethod;
+use ReflectionNamedType;
 use ReflectionProperty;
+use ReflectionUnionType;
 use Spatie\EventSourcing\AggregateRoots\Exceptions\CouldNotPersistAggregate;
 use Spatie\EventSourcing\StoredEvents\Models\EloquentStoredEvent;
+use Spatie\EventSourcing\StoredEvents\ShouldBeStored;
 use Tests\Fakes\FakeMqttClient;
 use Tests\TestCase;
 
@@ -21,7 +24,7 @@ class LockerBankAggregateReconstitutionTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_locker_bank_aggregate_has_no_in_memory_state_or_apply_handlers(): void
+    public function test_locker_bank_aggregate_has_no_in_memory_state_or_event_handlers(): void
     {
         $reflection = new ReflectionClass(LockerBankAggregate::class);
 
@@ -31,12 +34,48 @@ class LockerBankAggregateReconstitutionTest extends TestCase
         );
         $this->assertSame([], $ownProperties, 'LockerBankAggregate skips event replay and must remain stateless.');
 
-        $applyMethods = array_filter(
-            $reflection->getMethods(),
-            static fn (ReflectionMethod $method): bool => $method->getDeclaringClass()->getName() === LockerBankAggregate::class
-                && str_starts_with($method->getName(), 'apply'),
+        $handlerMethods = array_filter(
+            $reflection->getMethods(ReflectionMethod::IS_PUBLIC | ReflectionMethod::IS_PROTECTED),
+            static function (ReflectionMethod $method): bool {
+                if ($method->getDeclaringClass()->getName() !== LockerBankAggregate::class) {
+                    return false;
+                }
+
+                if (str_starts_with($method->getName(), 'apply')) {
+                    return true;
+                }
+
+                $parameters = $method->getParameters();
+                if ($parameters === []) {
+                    return false;
+                }
+
+                $type = $parameters[0]->getType();
+                if ($type === null) {
+                    return true;
+                }
+
+                $namedTypes = $type instanceof ReflectionUnionType
+                    ? $type->getTypes()
+                    : ($type instanceof ReflectionNamedType ? [$type] : []);
+
+                foreach ($namedTypes as $namedType) {
+                    if ($namedType instanceof ReflectionNamedType && (
+                        $namedType->getName() === 'mixed'
+                        || is_a($namedType->getName(), ShouldBeStored::class, true)
+                    )) {
+                        return true;
+                    }
+                }
+
+                return false;
+            },
         );
-        $this->assertSame([], $applyMethods, 'LockerBankAggregate skips event replay and must not declare apply* handlers.');
+        $this->assertSame(
+            [],
+            $handlerMethods,
+            'LockerBankAggregate skips event replay and must not declare Spatie event handlers.',
+        );
     }
 
     public function test_sequential_opens_assign_consecutive_versions_without_replaying_event_history(): void
