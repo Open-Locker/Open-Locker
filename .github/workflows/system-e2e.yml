@@ -38,6 +38,29 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: testing
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d testing"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
 
     steps:
       - name: Checkout repository
@@ -48,7 +71,7 @@ jobs:
         with:
           php-version: '8.4'
           tools: composer
-          extensions: sqlite3, pdo_sqlite
+          extensions: pdo_pgsql, redis
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
@@ -82,4 +105,12 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Run the system E2E slice
+        env:
+          E2E_DB_HOST: 127.0.0.1
+          E2E_DB_PORT: 5432
+          E2E_DB_DATABASE: testing
+          E2E_DB_USERNAME: postgres
+          E2E_DB_PASSWORD: postgres
+          E2E_REDIS_HOST: 127.0.0.1
+          E2E_REDIS_PORT: 6379
         run: bash e2e/system-mqtt/run.sh

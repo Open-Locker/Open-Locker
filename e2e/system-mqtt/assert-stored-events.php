@@ -16,6 +16,7 @@ use App\StorableEvents\CompartmentOpenRequested;
 use App\StorableEvents\DeviceEventReceived;
 use App\StorableEvents\LockerConnectionRestored;
 use App\StorableEvents\LockerWasProvisioned;
+use Illuminate\Support\Facades\DB;
 use Spatie\EventSourcing\StoredEvents\Models\EloquentStoredEvent;
 
 require __DIR__.'/bootstrap.php';
@@ -85,10 +86,12 @@ fwrite(STDOUT, 'open_request '.($openRequest?->status->value ?? 'missing').' '.(
 $lockerBank = LockerBank::query()->find($lockerBankId);
 $compartment = Compartment::query()->find($compartmentId);
 $mqttUser = MqttUser::query()->where('locker_bank_id', $lockerBankId)->where('enabled', true)->first();
+$failedJobs = DB::table('failed_jobs')->count();
 
 fwrite(STDOUT, 'read_model connection='.($lockerBank->connection_status ?? 'missing')
     .' door='.($compartment?->door_state->value ?? 'missing')
-    .' mqtt_user='.($mqttUser !== null ? 'enabled' : 'missing')."\n");
+    .' mqtt_user='.($mqttUser !== null ? 'enabled' : 'missing')
+    .' failed_jobs='.$failedJobs."\n");
 
 $failures = $missing;
 if ($doorStates !== ['closed', 'open', 'closed']) {
@@ -105,6 +108,9 @@ if ($lockerBank === null || $lockerBank->connection_status !== 'online' || $comp
 }
 if ($mqttUser === null) {
     $failures[] = 'mqtt identity';
+}
+if ($failedJobs !== 0) {
+    $failures[] = "failed jobs ({$failedJobs})";
 }
 
 if ($failures !== []) {
