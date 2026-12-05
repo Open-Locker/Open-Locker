@@ -13,12 +13,12 @@ use Tests\TestCase;
 
 /**
  * LastAdminConcurrencyTest proves the invariant by replaying the competing
- * request in-process, which is all the in-memory SQLite test database allows.
- * It cannot show that a second connection is actually kept out.
+ * request in-process. It cannot show that a second connection is actually
+ * kept out.
  *
  * These tests open a real second PostgreSQL connection and assert the lock is
- * exclusive, so the serialization is verified rather than assumed. They are
- * skipped on any other driver.
+ * exclusive, so the serialization is verified rather than assumed. PHPUnit
+ * runs on PostgreSQL 17; the tests are skipped on any other driver.
  */
 class LastAdminLockContentionTest extends TestCase
 {
