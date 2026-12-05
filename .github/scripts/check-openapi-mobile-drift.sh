@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Compare mobile-app/src/store/generatedApi.ts against RTK Query codegen output from
-# the backend Scramble OpenAPI export (no running HTTP server required).
+# the backend Scramble OpenAPI export. Requires PostgreSQL (no running HTTP server).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -20,6 +20,7 @@ export APP_URL="${APP_URL:-http://open-locker.test}"
 export APP_LOCALE=de
 export APP_FALLBACK_LOCALE=en
 export BROADCAST_CONNECTION=log
+export DB_URL=""
 export DB_CONNECTION="${DB_CONNECTION:-pgsql}"
 export DB_HOST="${DB_HOST:-127.0.0.1}"
 export DB_PORT="${DB_PORT:-5432}"
@@ -42,20 +43,12 @@ if [[ ! "${DB_DATABASE}" =~ ^[a-zA-Z0-9_]+$ ]]; then
   exit 1
 fi
 
-db_name_safe_for_migrate() {
-  if [[ "${APP_ENV}" == testing ]]; then
-    return 0
-  fi
-  if [[ "${DB_DATABASE}" == *test* ]] || [[ "${DB_DATABASE}" == *drift* ]]; then
-    return 0
-  fi
-  return 1
-}
-
-if ! db_name_safe_for_migrate; then
-  echo "Refusing migrate:fresh: DB_DATABASE '${DB_DATABASE}' must contain 'test' or 'drift', or APP_ENV must be 'testing'." >&2
+shopt -s nocasematch
+if [[ ! "${DB_DATABASE}" =~ (^|_)(test|testing|drift)(_|$) ]]; then
+  echo "Refusing migrate:fresh: DB_DATABASE '${DB_DATABASE}' must match (^|_)(test|testing|drift)(_|$) (case-insensitive)." >&2
   exit 1
 fi
+shopt -u nocasematch
 
 ensure_postgres_database() {
   export PGPASSWORD="${DB_PASSWORD}"
