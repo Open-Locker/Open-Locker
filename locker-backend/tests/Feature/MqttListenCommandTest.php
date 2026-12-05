@@ -11,6 +11,7 @@ use App\Mqtt\Handlers\LockerConnectionStateHandler;
 use App\Mqtt\Handlers\LockerHeartbeatHandler;
 use App\Mqtt\Handlers\RegistrationHandler;
 use Database\Factories\LockerBankFactory;
+use Illuminate\Console\Signals;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use PhpMqtt\Client\Facades\MQTT;
@@ -63,6 +64,41 @@ class MqttListenCommandTest extends TestCase
         }
 
         $this->assertTrue($client->lastLoopAllowSleep);
+        $this->assertSame(10_000, $client->lastLoopSleepMicroseconds);
+    }
+
+    public function test_it_stops_the_loop_and_disconnects_cleanly_on_sigterm(): void
+    {
+        if (! extension_loaded('pcntl') || ! extension_loaded('posix')) {
+            $this->markTestSkipped('pcntl and posix extensions are required to test SIGTERM handling.');
+        }
+
+        $client = new FakeMqttClient;
+        $client->maxLoopIterations = 5;
+        $client->registerLoopEventHandler(static function (): void {
+            posix_kill(posix_getpid(), SIGTERM);
+        });
+
+        MQTT::shouldReceive('connection')
+            ->once()
+            ->with('listener')
+            ->andReturn($client);
+
+        Signals::resolveAvailabilityUsing(static fn (): bool => true);
+
+        try {
+            $this->artisan('mqtt:listen')->assertExitCode(0);
+        } finally {
+            $app = $this->app;
+            Signals::resolveAvailabilityUsing(
+                static fn (): bool => $app->runningInConsole()
+                    && ! $app->runningUnitTests()
+                    && extension_loaded('pcntl'),
+            );
+        }
+
+        $this->assertSame(1, $client->loopIterations);
+        $this->assertTrue($client->disconnected);
     }
 
     public function test_it_dispatches_inbound_messages_through_subscription_callbacks_into_real_handlers(): void
