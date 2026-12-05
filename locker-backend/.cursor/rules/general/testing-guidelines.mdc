@@ -20,8 +20,78 @@ focused on Open-Locker specifics.
 - Mock MQTT publishers and other external boundaries where appropriate.
 - Backend tests must not require `locker-client` or live Modbus hardware.
 
+## Database
+
+Backend development and PHPUnit always run in Docker through Laravel Sail
+against PostgreSQL 17. Tests do not use SQLite.
+
+From `locker-backend/`, after copying `.env.example` to `.env`
+(`APP_SERVICE=app`, `DB_USERNAME=sail`, `DB_PASSWORD=password`):
+
+```bash
+./vendor/bin/sail up -d
+./vendor/bin/sail composer test
+./vendor/bin/sail artisan test
+./vendor/bin/sail composer test:filter CompartmentControllerTest
+```
+
+`phpunit.xml` sets `DB_CONNECTION=pgsql`, `DB_HOST=db` (the Compose service),
+`DB_PORT=5432`, `DB_DATABASE=testing`, `DB_USERNAME=sail`, and
+`DB_PASSWORD=password` without `force="true"`. A variable already in the
+environment wins. CI exports `DB_HOST=127.0.0.1` and `postgres` / `postgres`
+before PHPUnit starts. On the host, against the published Sail port:
+
+```bash
+DB_HOST=127.0.0.1 DB_PORT=5432 DB_DATABASE=testing \
+  DB_USERNAME=sail DB_PASSWORD=password \
+  ./vendor/bin/phpunit
+```
+
+A fresh `sail-pgsql` volume creates `testing` from
+`vendor/laravel/sail/database/pgsql/create-testing-database.sql`, mounted on
+`/docker-entrypoint-initdb.d/`. Init scripts do not re-run for an existing
+volume. Create the database once:
+
+```bash
+./vendor/bin/sail exec db psql -U sail -d locker -c "CREATE DATABASE testing;"
+```
+
+`RefreshDatabase` migrates once per process and rolls each test back.
+`Tests\TestCase` also calls `migrate` so tests without that trait still have a
+schema (`EventSourcingAtomicityTest` is one). Do not point PHPUnit at `locker`,
+`e2e_testing`, or `openapi_drift_testing`.
+
+`composer test:parallel` shares the `ol-test-*` cache paths in `phpunit.xml`,
+so the suite is `composer test`, not a parallel run.
+
+System MQTT E2E uses PostgreSQL 17. It creates the database when it is missing
+and refuses `migrate:fresh` unless the name looks like an e2e or test database.
+Defaults are `127.0.0.1:5432`, database `e2e_testing`, user `postgres`,
+password `postgres`:
+
+```bash
+bash e2e/system-mqtt/run.sh
+```
+
+The OpenAPI drift check migrates PostgreSQL 17 and exports Scramble. It refuses
+`migrate:fresh` unless the database name contains `test` or `drift`. Defaults
+are `127.0.0.1:5432`, database `openapi_drift_testing`, user `postgres`,
+password `postgres`:
+
+```bash
+bash .github/scripts/check-openapi-mobile-drift.sh
+```
+
+Against Sail's published port, pass the `.env` user instead of `postgres` / `postgres`:
+
+```bash
+DB_HOST=127.0.0.1 DB_PORT=5432 DB_DATABASE=openapi_drift_testing \
+  DB_USERNAME=sail DB_PASSWORD=password \
+  bash .github/scripts/check-openapi-mobile-drift.sh
+```
+
 ## Practical Scope
 
 - Default to feature tests; only add unit tests for isolated pure logic.
-- Run focused tests with `composer test:filter Name`; use `composer test` for
-  the complete PHPUnit suite.
+- Run focused tests with `./vendor/bin/sail composer test:filter Name`; use
+  `./vendor/bin/sail composer test` for the complete PHPUnit suite.

@@ -53,12 +53,33 @@ docker compose exec app php artisan first-admin:create admin@example.com
 
 The administrator sets their password through "forgot password", so mail
 delivery must work. The admin panel is then available at `<APP_URL>/admin`.
-The primary dev loop runs via Composer:
+
+Development and PHPUnit run in that Docker stack against PostgreSQL 17
+(service `db`). Laravel Sail is the command wrapper. Tests do not use SQLite.
+`phpunit.xml` selects database `testing` and host `db` without forcing those
+values, so a host override still wins.
 
 ```bash
-composer dev             # server + queue + logs + Vite concurrently
-composer test            # tests
-composer quality         # format check + static analysis + tests
+cd locker-backend
+./vendor/bin/sail up -d
+./vendor/bin/sail composer test
+./vendor/bin/sail artisan test
+./vendor/bin/sail composer quality
+```
+
+A fresh Postgres volume creates `testing` automatically. If this volume already
+existed, create it once:
+
+```bash
+./vendor/bin/sail exec db psql -U sail -d locker -c "CREATE DATABASE testing;"
+```
+
+From the repository root, the system harness and the OpenAPI drift check also
+use PostgreSQL 17 (`e2e_testing` and `openapi_drift_testing`):
+
+```bash
+bash e2e/system-mqtt/run.sh
+bash .github/scripts/check-openapi-mobile-drift.sh
 ```
 
 ## Mobile app

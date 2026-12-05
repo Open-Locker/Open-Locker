@@ -67,19 +67,56 @@ or MQTT message.
 ## Development
 
 Installation and deployment instructions are maintained in
-[the installation guide](../docs/Installation.md). Once dependencies and the
-environment are ready, the main backend commands are:
+[the installation guide](../docs/Installation.md). Local development and PHPUnit
+always run in Docker through Laravel Sail against PostgreSQL 17 (Compose
+service `db`, image `postgres:17`). Tests do not use SQLite.
+
+`phpunit.xml` sets `DB_HOST=db`, `DB_DATABASE=testing`, `DB_USERNAME=sail`, and
+`DB_PASSWORD=password` (the `.env.example` defaults) without `force="true"`.
+CI's `DB_HOST=127.0.0.1` and any host override still win.
 
 ```bash
-composer dev
-composer test
-composer test:filter CompartmentControllerTest
-composer test:parallel
-composer test:coverage
-composer format
-composer analyse
-composer quality
-composer export:api
+cd locker-backend
+cp .env.example .env
+./vendor/bin/sail up -d
+./vendor/bin/sail artisan migrate --seed
+./vendor/bin/sail composer test
+./vendor/bin/sail artisan test
+./vendor/bin/sail composer test:filter CompartmentControllerTest
+./vendor/bin/sail composer format
+./vendor/bin/sail composer analyse
+./vendor/bin/sail composer quality
+./vendor/bin/sail composer export:api
+```
+
+A fresh `sail-pgsql` volume creates the `testing` database from
+`vendor/laravel/sail/database/pgsql/create-testing-database.sql`. Init scripts
+do not re-run when the volume already exists. Create it once:
+
+```bash
+./vendor/bin/sail exec db psql -U sail -d locker -c "CREATE DATABASE testing;"
+```
+
+`composer test:parallel` shares the `ol-test-*` cache paths in `phpunit.xml`.
+Use `./vendor/bin/sail composer test` for the full suite.
+
+From the repository root, the system MQTT harness and the OpenAPI drift check
+also talk to PostgreSQL 17. They default to databases `e2e_testing` and
+`openapi_drift_testing` and create them when missing. Do not point either
+script at `testing` or `locker`.
+
+```bash
+bash e2e/system-mqtt/run.sh
+bash .github/scripts/check-openapi-mobile-drift.sh
+```
+
+Sail publishes Postgres on `127.0.0.1:5432`. To run the drift check as the
+Sail user instead of the script's `postgres` / `postgres` default:
+
+```bash
+DB_HOST=127.0.0.1 DB_PORT=5432 DB_DATABASE=openapi_drift_testing \
+  DB_USERNAME=sail DB_PASSWORD=password \
+  bash .github/scripts/check-openapi-mobile-drift.sh
 ```
 
 `composer export:api` is useful for inspecting an exported specification. The

@@ -35,8 +35,14 @@
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="CACHE_STORE" value="array"/>
         <env name="BROADCAST_CONNECTION" value="log" force="true"/>
-        <env name="DB_CONNECTION" value="sqlite"/>
-        <env name="DB_DATABASE" value=":memory:"/>
+        <!-- Sail Postgres (`db` in docker-compose.yml). No force attribute:
+             CI and any host DB_* override win. Credentials match .env.example. -->
+        <env name="DB_CONNECTION" value="pgsql"/>
+        <env name="DB_HOST" value="db"/>
+        <env name="DB_PORT" value="5432"/>
+        <env name="DB_DATABASE" value="testing"/>
+        <env name="DB_USERNAME" value="sail"/>
+        <env name="DB_PASSWORD" value="password"/>
         <env name="MAIL_MAILER" value="array"/>
         <!-- Spans stay in memory so tests can assert on them; nothing is exported. -->
         <env name="OTEL_TRACES_EXPORTER" value="memory"/>

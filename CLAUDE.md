@@ -42,19 +42,49 @@ Changing an API response shape means regenerating the client **with the backend 
 
 **Package manager for JS projects is `pnpm`** (both `mobile-app/` and `locker-client/` have `pnpm-lock.yaml`).
 
-### Backend (`locker-backend/`, Composer scripts)
+### Backend (`locker-backend/`, Laravel Sail + PostgreSQL 17)
+Development and PHPUnit always run in Docker through Laravel Sail against
+PostgreSQL 17 (Compose service `db`). There is no SQLite test database.
+`phpunit.xml` sets `DB_HOST=db` and `DB_DATABASE=testing` without `force="true"`,
+so CI's `DB_HOST=127.0.0.1` and any host override win.
+
 ```bash
-composer dev              # Run server + queue + logs + vite concurrently (primary dev loop)
-composer test             # All PHPUnit tests
-composer test:filter Name # Single test/filter — e.g. composer test:filter CompartmentControllerTest
-composer test:parallel    # Parallel test run
-composer test:coverage    # Tests with coverage
-composer format           # Pint autofix; use composer format-check for CI
-composer analyse          # PHPStan level 8 with a 1G memory limit
-composer quality          # format-check + analyse + test (run before pushing)
-composer export:api       # Optional local Scramble export; mobile codegen uses the live URL
+cd locker-backend
+./vendor/bin/sail up -d
+./vendor/bin/sail artisan migrate --seed
+./vendor/bin/sail composer test          # All PHPUnit tests
+./vendor/bin/sail artisan test           # Same suite via Artisan
+./vendor/bin/sail composer test:filter CompartmentControllerTest
+./vendor/bin/sail composer format        # Pint autofix; format-check for CI
+./vendor/bin/sail composer analyse       # PHPStan level 8 with a 1G memory limit
+./vendor/bin/sail composer quality       # format-check + analyse + test
+./vendor/bin/sail composer export:api    # Optional local Scramble export
 ```
-Dev runs on **PostgreSQL** (the `db` service in the Docker stack); `php artisan migrate --seed` for schema + test data. Sail (`./vendor/bin/sail`) wraps the Docker-based runs.
+
+A fresh Postgres volume creates `testing` from Sail's
+`create-testing-database.sql`. An existing volume does not re-run init scripts:
+
+```bash
+./vendor/bin/sail exec db psql -U sail -d locker -c "CREATE DATABASE testing;"
+```
+
+`composer test:parallel` shares the `ol-test-*` cache paths in `phpunit.xml`,
+so use `composer test`. Host PHPUnit against the published port:
+
+```bash
+DB_HOST=127.0.0.1 DB_PORT=5432 DB_DATABASE=testing \
+  DB_USERNAME=sail DB_PASSWORD=password \
+  ./vendor/bin/phpunit
+```
+
+System MQTT E2E and the OpenAPI drift check also use PostgreSQL 17. From the
+repo root (they create `e2e_testing` / `openapi_drift_testing` when missing;
+do not point them at `testing` or `locker`):
+
+```bash
+bash e2e/system-mqtt/run.sh
+bash .github/scripts/check-openapi-mobile-drift.sh
+```
 
 ### Mobile App (`mobile-app/`)
 ```bash

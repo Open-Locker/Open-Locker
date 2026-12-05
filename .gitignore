@@ -133,5 +133,5 @@ hardware/models/fillets3d.scad
 simulator-scenario.yml
 .simulator-credentials.json
 
-# System MQTT E2E runtime: sqlite, go-auth plugin, logs, issued credentials.
+# System MQTT E2E runtime: go-auth plugin, logs, issued credentials.
 e2e/system-mqtt/.run/
