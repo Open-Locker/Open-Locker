@@ -64,6 +64,9 @@ echo "" >&2
 echo "Regenerate the client while the backend is running:" >&2
 echo "  cd mobile-app && pnpm run generate:api" >&2
 echo "" >&2
+echo "Or verify sync locally without a running backend:" >&2
+echo "  bash .github/scripts/check-openapi-mobile-drift.sh" >&2
+echo "" >&2
 echo "Diff:" >&2
 cat "${TMP_DIR}/generated.diff" >&2
 exit 1
