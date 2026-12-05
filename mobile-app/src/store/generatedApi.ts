@@ -423,6 +423,7 @@ export type TokenResponse = {
   token: string;
   first_name: string;
   last_name?: string | null;
+  name: string;
   verified: boolean;
 };
 export type LoginRequest = {

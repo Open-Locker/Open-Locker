@@ -1,0 +1,85 @@
+name: System E2E
+
+on:
+  workflow_call:
+  pull_request:
+    paths:
+      - 'e2e/system-mqtt/**'
+      - 'docs/asyncapi/**'
+      - 'locker-backend/**'
+      - '!locker-backend/**/*.md'
+      - '!locker-backend/.cursor/**'
+      - 'locker-client/**'
+      - '!locker-client/**/*.md'
+      - '!locker-client/.cursor/**'
+      - '.github/workflows/system-e2e.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'e2e/system-mqtt/**'
+      - 'docs/asyncapi/**'
+      - 'locker-backend/**'
+      - '!locker-backend/**/*.md'
+      - '!locker-backend/.cursor/**'
+      - 'locker-client/**'
+      - '!locker-client/**/*.md'
+      - '!locker-client/.cursor/**'
+      - '.github/workflows/system-e2e.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  system-mqtt:
+    name: Backend, Mosquitto, locker-client
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer
+          extensions: sqlite3, pdo_sqlite
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: locker-client/pnpm-lock.yaml
+
+      - name: Install Mosquitto and the Go toolchain
+        run: sudo apt-get update && sudo apt-get install -y mosquitto mosquitto-clients libmosquitto-dev golang-go
+
+      - name: Relax the packaged Mosquitto AppArmor profile
+        run: |
+          if command -v aa-complain >/dev/null 2>&1; then
+            sudo aa-complain /usr/sbin/mosquitto || true
+          elif [ -f /etc/apparmor.d/usr.sbin.mosquitto ]; then
+            sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mosquitto || true
+          fi
+
+      - name: Install backend dependencies
+        working-directory: locker-backend
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Install locker-client dependencies
+        working-directory: locker-client
+        run: pnpm install --frozen-lockfile
+
+      - name: Run the system E2E slice
+        run: bash e2e/system-mqtt/run.sh
