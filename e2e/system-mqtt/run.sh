@@ -17,12 +17,54 @@ RUN_DIR="$ROOT/e2e/system-mqtt/.run"
 SRC_DIR="$RUN_DIR/src"
 HTTP_PORT="${E2E_HTTP_PORT:-18080}"
 MQTT_PORT="${E2E_MQTT_PORT:-18883}"
-GO_AUTH_REF="2.1.0"
+# Immutable commit for release tag 2.1.0 (do not clone by mutable tag name).
+GO_AUTH_COMMIT_SHA="9fbd6077e38dc58760620fdddaf8e061c6bf0e16"
+GO_AUTH_RELEASE_LABEL="2.1.0"
 
 mkdir -p "$RUN_DIR" "$SRC_DIR"
 
 log() {
     printf '%s\n' "$*"
+}
+
+expected_mosquitto_source_sha256() {
+    case "$1" in
+        2.0.18) printf '%s\n' '25499231664bc5338f9f05eb1815f4d5878f0c6c97e03afb3463a7b139a7e775' ;;
+        2.0.22) printf '%s\n' 'a2850bd168cd9f1baa954c30994167f9f8c54ee4966ef34738620a48f63657d5' ;;
+        *)
+            log "No pinned SHA256 for Mosquitto source v${1}; extend expected_mosquitto_source_sha256 in run.sh."
+            return 1
+            ;;
+    esac
+}
+
+verify_file_sha256() {
+    local expected="$1"
+    local file="$2"
+    local label="$3"
+    local actual
+    actual="$(sha256sum "$file" | awk '{ print $1 }')"
+    if [[ "$actual" != "$expected" ]]; then
+        log "${label} SHA256 mismatch: expected ${expected}, got ${actual}"
+        exit 1
+    fi
+}
+
+fetch_mosquitto_go_auth() {
+    local dest="$1"
+    local commit="$2"
+    rm -rf "$dest"
+    git init "$dest"
+    (
+        cd "$dest"
+        git remote add origin https://github.com/iegomez/mosquitto-go-auth.git
+        git fetch --depth 1 origin "$commit"
+        git checkout FETCH_HEAD
+        if [[ "$(git rev-parse HEAD)" != "$commit" ]]; then
+            log "mosquitto-go-auth checkout mismatch: expected ${commit}, got $(git rev-parse HEAD)"
+            exit 1
+        fi
+    )
 }
 
 need_packages() {
@@ -89,12 +131,14 @@ fi
 
 GO_AUTH_SO="$RUN_DIR/go-auth.so"
 STAMP="$RUN_DIR/go-auth.stamp"
-WANT="go-auth-${GO_AUTH_REF} mosquitto-${MOSQ_VERSION}"
+WANT="go-auth-${GO_AUTH_COMMIT_SHA} mosquitto-${MOSQ_VERSION}"
 if [[ ! -f "$GO_AUTH_SO" || "$(cat "$STAMP" 2>/dev/null || true)" != "$WANT" ]]; then
-    log "Building mosquitto-go-auth ${GO_AUTH_REF} against Mosquitto ${MOSQ_VERSION}..."
+    log "Building mosquitto-go-auth ${GO_AUTH_RELEASE_LABEL} (${GO_AUTH_COMMIT_SHA}) against Mosquitto ${MOSQ_VERSION}..."
     rm -rf "$SRC_DIR/mosquitto-go-auth" "$SRC_DIR/mosquitto-src"
-    git clone --depth 1 --branch "$GO_AUTH_REF" https://github.com/iegomez/mosquitto-go-auth.git "$SRC_DIR/mosquitto-go-auth"
+    fetch_mosquitto_go_auth "$SRC_DIR/mosquitto-go-auth" "$GO_AUTH_COMMIT_SHA"
+    MOSQUITTO_TAR_SHA256="$(expected_mosquitto_source_sha256 "$MOSQ_VERSION")"
     curl -fsSL -o "$SRC_DIR/mosquitto.tar.gz" "https://github.com/eclipse-mosquitto/mosquitto/archive/refs/tags/v${MOSQ_VERSION}.tar.gz"
+    verify_file_sha256 "$MOSQUITTO_TAR_SHA256" "$SRC_DIR/mosquitto.tar.gz" "Mosquitto v${MOSQ_VERSION} source tarball"
     tar -xzf "$SRC_DIR/mosquitto.tar.gz" -C "$SRC_DIR"
     mv "$SRC_DIR/mosquitto-${MOSQ_VERSION}" "$SRC_DIR/mosquitto-src"
     CFLAGS="-I${SRC_DIR}/mosquitto-src/include -I/usr/include -fPIC"
