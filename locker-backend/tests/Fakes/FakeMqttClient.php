@@ -20,13 +20,30 @@ class FakeMqttClient implements MqttClient
 
     public ?bool $lastLoopAllowSleep = null;
 
-    public function connect(?ConnectionSettings $settings = null, bool $useCleanSession = false): void {}
+    public ?int $lastLoopSleepMicroseconds = null;
 
-    public function disconnect(): void {}
+    public int $loopIterations = 0;
+
+    public ?int $maxLoopIterations = 1;
+
+    public bool $disconnected = false;
+
+    private bool $connected = true;
+
+    public function connect(?ConnectionSettings $settings = null, bool $useCleanSession = false): void
+    {
+        $this->connected = true;
+    }
+
+    public function disconnect(): void
+    {
+        $this->disconnected = true;
+        $this->connected = false;
+    }
 
     public function isConnected(): bool
     {
-        return true;
+        return $this->connected;
     }
 
     public function publish(string $topic, string $message, int $qualityOfService = 0, bool $retain = false): void
@@ -95,7 +112,17 @@ class FakeMqttClient implements MqttClient
         return (bool) preg_match('#^'.$regex.'$#', $topic);
     }
 
-    public function loopOnce(float $loopStartedAt, bool $allowSleep = false, int $sleepMicroseconds = 100000): void {}
+    public function loopOnce(float $loopStartedAt, bool $allowSleep = false, int $sleepMicroseconds = 100000): void
+    {
+        $this->lastLoopAllowSleep = $allowSleep;
+        $this->lastLoopSleepMicroseconds = $sleepMicroseconds;
+        $this->loopIterations++;
+        $this->fireLoopEventHandlers();
+
+        if ($this->maxLoopIterations !== null && $this->loopIterations >= $this->maxLoopIterations) {
+            $this->connected = false;
+        }
+    }
 
     public function getHost(): string
     {

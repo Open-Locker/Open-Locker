@@ -63,7 +63,7 @@ class MqttListen extends Command
 
             $loopStartedAt = microtime(true);
 
-            while (! $this->shouldStop) {
+            while (! $this->shouldStop && $mqtt->isConnected()) {
                 $mqtt->loopOnce($loopStartedAt, true, self::LOOP_SLEEP_MICROSECONDS);
             }
 
@@ -81,18 +81,13 @@ class MqttListen extends Command
 
     private function installSignalHandlers(): void
     {
-        if (! function_exists('pcntl_async_signals') || ! function_exists('pcntl_signal')) {
+        if (! defined('SIGTERM') || ! defined('SIGINT')) {
             return;
         }
 
-        pcntl_async_signals(true);
-
-        $stop = function (): void {
+        $this->trap([SIGTERM, SIGINT], function (): void {
             $this->shouldStop = true;
-        };
-
-        pcntl_signal(SIGTERM, $stop);
-        pcntl_signal(SIGINT, $stop);
+        });
     }
 
     /**
