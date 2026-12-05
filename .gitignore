@@ -132,3 +132,6 @@ hardware/models/fillets3d.scad
 # so these are ignored repo-wide rather than only under locker-client/.
 simulator-scenario.yml
 .simulator-credentials.json
+
+# System MQTT E2E runtime: sqlite, go-auth plugin, logs, issued credentials.
+e2e/system-mqtt/.run/
