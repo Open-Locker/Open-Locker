@@ -7,6 +7,7 @@
  */
 import fs from 'fs';
 import mqtt from 'mqtt';
+import type { MqttClient } from 'mqtt';
 import { SimulatorCredentialCache } from '../../locker-client/src/adapters/simulator/simulator-credential-cache';
 import { loadScenario } from '../../locker-client/src/adapters/simulator/scenario';
 import { createSimulatorApp } from '../../locker-client/src/bootstrap/createSimulatorApp';
@@ -174,7 +175,13 @@ async function assertBrokerRejects(label: string, username?: string, password?: 
     client.end(true);
   });
 
-  if (rejected === 'accepted' || !/not authorized|bad user name or password|connack/i.test(rejected)) {
+  // mqtt.js 5 maps CONNACK 4 to "Bad username or password" (one word). A connack
+  // timeout contains "connack" and must still fail.
+  if (
+    rejected === 'accepted' ||
+    /timeout/i.test(rejected) ||
+    !/not authorized|bad user ?name or password/i.test(rejected)
+  ) {
     throw new Error(`${label}: expected the broker to reject the session, got ${rejected}`);
   }
 
@@ -199,6 +206,165 @@ async function assertMosqHttp(
   }
 
   console.log(`PASS ${label}`);
+}
+
+interface IssuedIdentity {
+  username: string;
+  password: string;
+  lockerUuid: string;
+}
+
+async function openSession(username: string, password: string, clientId: string): Promise<MqttClient> {
+  const client = await mqtt.connectAsync(fixture.broker_url, {
+    username,
+    password,
+    clientId,
+    connectTimeout: 8_000,
+    reconnectPeriod: 0,
+    protocolVersion: 4,
+  });
+  client.on('error', () => {
+    // Publish and subscribe report denial. An unhandled error event would crash the process.
+  });
+
+  return client;
+}
+
+async function delay(ms: number): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function arrives(inbox: string[], token: string, timeoutMs: number): Promise<boolean> {
+  const started = Date.now();
+  while (Date.now() - started < timeoutMs) {
+    if (inbox.some((entry) => entry.includes(token))) {
+      return true;
+    }
+    await delay(50);
+  }
+
+  return inbox.some((entry) => entry.includes(token));
+}
+
+async function publishOrDenial(client: MqttClient, topic: string, payload: string): Promise<'published' | 'denied'> {
+  try {
+    await client.publishAsync(topic, payload, { qos: 1 });
+    return 'published';
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (/timeout/i.test(message)) {
+      throw new Error(`publish to ${topic} timed out: ${message}`);
+    }
+
+    return 'denied';
+  }
+}
+
+/**
+ * Proves Mosquitto and mosquitto-go-auth enforce the device ACL on the wire.
+ *
+ * The backend user may subscribe to a topic the device must not publish, and
+ * may publish a topic the device must not receive. A positive delivery on an
+ * allowed topic makes a broken or bypassed aclcheck fail this check: the
+ * forbidden payload would arrive.
+ */
+async function assertBrokerEnforcesDeviceAcl(issued: IssuedIdentity): Promise<void> {
+  const forbidden = 'locker/00000000-0000-0000-0000-000000000000/command';
+  const allowed = `locker/${issued.lockerUuid}/event`;
+  const ownCommand = `locker/${issued.lockerUuid}/command`;
+  const stamp = Date.now().toString(16);
+  const allowedToken = `e2e-acl-allowed-${stamp}`;
+  const forbiddenToken = `e2e-acl-forbidden-${stamp}`;
+  const ownToken = `e2e-acl-own-${stamp}`;
+  const foreignToken = `e2e-acl-foreign-${stamp}`;
+  const clients: MqttClient[] = [];
+
+  try {
+    const backend = await openSession(fixture.backend_username, fixture.backend_password, 'e2e-acl-backend');
+    clients.push(backend);
+    const device = await openSession(issued.username, issued.password, 'e2e-acl-device');
+    clients.push(device);
+
+    const backendInbox: string[] = [];
+    const deviceInbox: string[] = [];
+    backend.on('message', (_topic, payload) => {
+      backendInbox.push(payload.toString());
+    });
+    device.on('message', (_topic, payload) => {
+      deviceInbox.push(payload.toString());
+    });
+
+    const backendGrants = await backend.subscribeAsync([allowed, forbidden], { qos: 1 });
+    if (backendGrants.some((grant) => grant.qos >= 128)) {
+      throw new Error(`backend listener was denied a subscription: ${JSON.stringify(backendGrants)}`);
+    }
+
+    const allowedPublish = await publishOrDenial(device, allowed, allowedToken);
+    if (allowedPublish !== 'published' || !(await arrives(backendInbox, allowedToken, 4_000))) {
+      throw new Error('broker did not deliver a device publish on an allowed topic');
+    }
+    console.log('PASS broker delivers a device publish on an allowed topic');
+
+    const forbiddenPublish = await publishOrDenial(device, forbidden, forbiddenToken);
+    if (await arrives(backendInbox, forbiddenToken, 1_500)) {
+      throw new Error('broker delivered a device publish on a forbidden command topic');
+    }
+    console.log(
+      forbiddenPublish === 'denied'
+        ? 'PASS broker denies a device publish on a foreign command topic'
+        : 'PASS broker drops a device publish on a foreign command topic',
+    );
+
+    let subscriber = device;
+    if (!device.connected) {
+      subscriber = await openSession(issued.username, issued.password, 'e2e-acl-device-sub');
+      clients.push(subscriber);
+      subscriber.on('message', (_topic, payload) => {
+        deviceInbox.push(payload.toString());
+      });
+    }
+
+    const ownGrants = await subscriber.subscribeAsync(ownCommand, { qos: 1 });
+    if (ownGrants.some((grant) => grant.qos >= 128)) {
+      throw new Error('device was denied its own command topic');
+    }
+    await backend.publishAsync(ownCommand, ownToken, { qos: 1 });
+    if (!(await arrives(deviceInbox, ownToken, 4_000))) {
+      throw new Error('device did not receive a probe on its own command topic');
+    }
+    console.log('PASS broker delivers a command-topic probe to the device');
+
+    let subscribeDenied = false;
+    try {
+      const grants = await subscriber.subscribeAsync(forbidden, { qos: 1 });
+      subscribeDenied = grants.some((grant) => grant.qos >= 128);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (/timeout/i.test(message)) {
+        throw new Error(`forbidden subscribe timed out: ${message}`);
+      }
+      subscribeDenied = true;
+    }
+
+    if (!subscriber.connected) {
+      console.log('PASS broker denies a device subscription to a foreign command topic');
+      return;
+    }
+
+    await backend.publishAsync(forbidden, foreignToken, { qos: 1 });
+    if (await arrives(deviceInbox, foreignToken, 1_500)) {
+      throw new Error('broker delivered a foreign command topic to the device');
+    }
+    console.log(
+      subscribeDenied
+        ? 'PASS broker denies a device subscription to a foreign command topic'
+        : 'PASS broker drops a foreign command topic for the device',
+    );
+  } finally {
+    for (const client of clients) {
+      client.end(true);
+    }
+  }
 }
 
 function writeScenario(): void {
@@ -303,6 +469,11 @@ async function main(): Promise<void> {
       topic: `locker/${issued.lockerUuid}/command`,
       acc: 4,
     }, 200);
+    await assertBrokerEnforcesDeviceAcl({
+      username: issued.username,
+      password: issued.password,
+      lockerUuid: issued.lockerUuid,
+    });
 
     const opened = await api(`/api/compartments/${fixture.compartment_id}/open`, {
       method: 'POST',

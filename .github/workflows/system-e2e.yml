@@ -65,6 +65,14 @@ jobs:
       - name: Install Mosquitto and the Go toolchain
         run: sudo apt-get update && sudo apt-get install -y mosquitto mosquitto-clients libmosquitto-dev golang-go
 
+      - name: Relax the packaged Mosquitto AppArmor profile
+        run: |
+          if command -v aa-complain >/dev/null 2>&1; then
+            sudo aa-complain /usr/sbin/mosquitto || true
+          elif [ -f /etc/apparmor.d/usr.sbin.mosquitto ]; then
+            sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mosquitto || true
+          fi
+
       - name: Install backend dependencies
         working-directory: locker-backend
         run: composer install --no-interaction --prefer-dist --no-progress

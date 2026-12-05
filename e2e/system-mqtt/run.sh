@@ -59,7 +59,28 @@ if [[ ! -d "$ROOT/locker-client/node_modules/mqtt" ]]; then
     (cd "$ROOT/locker-client" && pnpm install --frozen-lockfile)
 fi
 
-MOSQ_HELP="$(mosquitto -h 2>&1 || true)"
+# Ubuntu attaches the packaged AppArmor profile to the path /usr/sbin/mosquitto
+# and only lets that path open /etc/mosquitto/**. A copy is a different path, so
+# it can read this harness's config and go-auth plugin without sudo. An explicit
+# MOSQUITTO_BIN is used as-is.
+if [[ -n "${MOSQUITTO_BIN:-}" ]]; then
+    MOSQUITTO_EXEC="$MOSQUITTO_BIN"
+elif [[ -x /usr/sbin/mosquitto ]]; then
+    cp -f /usr/sbin/mosquitto "$RUN_DIR/mosquitto"
+    chmod 755 "$RUN_DIR/mosquitto"
+    MOSQUITTO_EXEC="$RUN_DIR/mosquitto"
+    log "Running Mosquitto from ${MOSQUITTO_EXEC} so the packaged AppArmor profile does not apply."
+else
+    MOSQUITTO_EXEC="$(command -v mosquitto)"
+fi
+
+if command -v ldd >/dev/null 2>&1 && ldd "$MOSQUITTO_EXEC" 2>&1 | grep -q 'not found'; then
+    log "Mosquitto at ${MOSQUITTO_EXEC} cannot resolve its shared libraries:"
+    ldd "$MOSQUITTO_EXEC" || true
+    exit 1
+fi
+
+MOSQ_HELP="$("$MOSQUITTO_EXEC" -h 2>&1 || true)"
 MOSQ_VERSION="$(printf '%s\n' "$MOSQ_HELP" | awk '/mosquitto version/ { print $3; exit }')"
 if [[ -z "$MOSQ_VERSION" ]]; then
     log "Could not read the mosquitto version."
@@ -130,16 +151,53 @@ export E2E_SCENARIO="$RUN_DIR/scenario.yml"
 export E2E_CREDENTIALS="$RUN_DIR/credentials.json"
 export OTEL_SDK_DISABLED=true
 
+# Keep Laravel's bootstrap caches inside the harness. A developer
+# bootstrap/cache/config.php would otherwise pin artisan, including the HTTP
+# workers, to whatever database was cached on this machine.
+mkdir -p "$RUN_DIR/cache"
+export APP_CONFIG_CACHE="$RUN_DIR/cache/config.php"
+export APP_ROUTES_CACHE="$RUN_DIR/cache/routes.php"
+export APP_EVENTS_CACHE="$RUN_DIR/cache/events.php"
+export APP_SERVICES_CACHE="$RUN_DIR/cache/services.php"
+export APP_PACKAGES_CACHE="$RUN_DIR/cache/packages.php"
+
 PIDS=()
+CLEANED_UP=0
 cleanup() {
-    local status=$?
+    local status="$1"
+    if [[ "$CLEANED_UP" -eq 1 ]]; then
+        exit "$status"
+    fi
+    CLEANED_UP=1
+    trap - EXIT INT TERM
     set +e
+    local pid
     for pid in "${PIDS[@]+"${PIDS[@]}"}"; do
-        kill -- "-$pid" 2>/dev/null || kill "$pid" 2>/dev/null || true
+        kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
+    done
+    local attempt alive
+    for attempt in 1 2 3 4 5 6 7 8 9 10; do
+        alive=0
+        for pid in "${PIDS[@]+"${PIDS[@]}"}"; do
+            if kill -0 "$pid" 2>/dev/null; then
+                alive=1
+                break
+            fi
+        done
+        if [[ "$alive" -eq 0 ]]; then
+            break
+        fi
+        sleep 0.2
+    done
+    for pid in "${PIDS[@]+"${PIDS[@]}"}"; do
+        if kill -0 "$pid" 2>/dev/null; then
+            kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true
+        fi
     done
     wait 2>/dev/null || true
-    if [[ $status -ne 0 ]]; then
+    if [[ "$status" -ne 0 ]]; then
         log "---- e2e failed; last log lines ----"
+        local name
         for name in serve.log mqtt-listen.log queue.log mosquitto.log; do
             if [[ -f "$RUN_DIR/$name" ]]; then
                 log "== $name =="
@@ -149,7 +207,9 @@ cleanup() {
     fi
     exit "$status"
 }
-trap cleanup EXIT
+trap 'cleanup $?' EXIT
+trap 'cleanup 130' INT
+trap 'cleanup 143' TERM
 
 for port in "$HTTP_PORT" "$MQTT_PORT"; do
     if (echo >/dev/tcp/127.0.0.1/"$port") >/dev/null 2>&1; then
@@ -160,13 +220,15 @@ done
 
 rm -f "$RUN_DIR/e2e.sqlite" "$RUN_DIR/e2e.sqlite-wal" "$RUN_DIR/e2e.sqlite-shm" \
     "$RUN_DIR/fixture.json" "$RUN_DIR/scenario.yml" "$RUN_DIR/credentials.json"
+rm -rf "$RUN_DIR/cache"
+mkdir -p "$RUN_DIR/cache"
 touch "$RUN_DIR/e2e.sqlite"
 
 log "Migrating and seeding..."
 (
     cd "$ROOT/locker-backend"
-    php artisan migrate --force --no-interaction
-    php "$ROOT/e2e/system-mqtt/seed.php" "$E2E_FIXTURE"
+    php -d variables_order=EGPCS artisan migrate --force --no-interaction
+    php -d variables_order=EGPCS "$ROOT/e2e/system-mqtt/seed.php" "$E2E_FIXTURE"
 )
 
 cat > "$RUN_DIR/mosquitto.conf" <<EOF
@@ -184,8 +246,10 @@ auth_opt_http_aclcheck_uri /api/mosq/acl?mosq_secret=${MOSQ_HTTP_PASS}
 auth_opt_http_with_tls false
 auth_opt_http_timeout 5
 auth_opt_http_params_mode json
-auth_opt_http_getuser_method post
-auth_opt_http_aclcheck_method post
+# mosquitto-go-auth 2.1.0 reads http_method (default POST). It does not read
+# getuser_method or aclcheck_method. POST is not a switch case, so this keeps
+# the plugin on POST explicitly.
+auth_opt_http_method post
 log_dest stderr
 log_type error
 log_type warning
@@ -204,7 +268,7 @@ start_service() {
 
 pushd "$ROOT/locker-backend" >/dev/null
 MQTT_PUBLISHER_CLIENT_ID=e2e-http-publisher \
-    start_service php artisan serve --host=127.0.0.1 --port="$HTTP_PORT" --no-reload \
+    start_service php -d variables_order=EGPCS artisan serve --host=127.0.0.1 --port="$HTTP_PORT" --no-reload \
     > "$RUN_DIR/serve.log" 2>&1
 popd >/dev/null
 
@@ -221,7 +285,29 @@ if [[ $ready -ne 1 ]]; then
     exit 1
 fi
 
-start_service mosquitto -c "$RUN_DIR/mosquitto.conf" > "$RUN_DIR/mosquitto.log" 2>&1
+# ServeCommand copies only $_ENV into the HTTP workers. variables_order=EGPCS
+# fills that array from this shell. These probes hit the workers, so a fallback
+# to locker-backend/.env (wrong database or MOSQ_HTTP_PASS) fails here.
+mosq_status() {
+    curl -s -o "$RUN_DIR/auth-probe.body" -w '%{http_code}' \
+        -H 'Content-Type: application/json' -H 'Accept: application/json' \
+        -d "{\"username\":\"$1\",\"password\":\"$2\",\"clientid\":\"e2e-env-probe\"}" \
+        "${E2E_API_BASE}/api/mosq/auth?mosq_secret=$3"
+}
+known_status="$(mosq_status "$MQTT_USERNAME" "$MQTT_PASSWORD" "$MOSQ_HTTP_PASS")"
+unknown_status="$(mosq_status "e2e-env-probe-missing" "nope" "$MOSQ_HTTP_PASS")"
+forged_status="$(mosq_status "$MQTT_USERNAME" "$MQTT_PASSWORD" "hostile-secret")"
+login_status="$(curl -s -o "$RUN_DIR/login-probe.body" -w '%{http_code}' \
+    -H 'Content-Type: application/json' -H 'Accept: application/json' \
+    -d "{\"email\":\"e2e-user@example.com\",\"password\":\"${E2E_USER_PASSWORD}\"}" \
+    "${E2E_API_BASE}/api/login")"
+if [[ "$known_status" != "200" || "$unknown_status" != "403" || "$forged_status" != "401" || "$login_status" != "200" ]]; then
+    log "HTTP workers are not using the harness database and MOSQ_HTTP_PASS (backend ${known_status}, unknown ${unknown_status}, forged secret ${forged_status}, login ${login_status})."
+    exit 1
+fi
+log "HTTP workers are using the harness SQLite database and MOSQ_HTTP_PASS."
+
+start_service "$MOSQUITTO_EXEC" -c "$RUN_DIR/mosquitto.conf" > "$RUN_DIR/mosquitto.log" 2>&1
 
 ready=0
 for _ in $(seq 1 50); do
@@ -238,10 +324,10 @@ fi
 
 pushd "$ROOT/locker-backend" >/dev/null
 MQTT_PUBLISHER_CLIENT_ID=e2e-listener-publisher \
-    start_service php artisan mqtt:listen \
+    start_service php -d variables_order=EGPCS artisan mqtt:listen \
     > "$RUN_DIR/mqtt-listen.log" 2>&1
 MQTT_PUBLISHER_CLIENT_ID=e2e-worker-publisher \
-    start_service php artisan queue:work --queue=events --sleep=1 --tries=3 --timeout=30 \
+    start_service php -d variables_order=EGPCS artisan queue:work --queue=events --sleep=1 --tries=3 --timeout=30 \
     > "$RUN_DIR/queue.log" 2>&1
 popd >/dev/null
 
@@ -275,7 +361,7 @@ log "Running the locker-client simulator slice..."
 log "Checking stored events..."
 (
     cd "$ROOT/locker-backend"
-    php "$ROOT/e2e/system-mqtt/assert-stored-events.php" "$E2E_FIXTURE"
+    php -d variables_order=EGPCS "$ROOT/e2e/system-mqtt/assert-stored-events.php" "$E2E_FIXTURE"
 )
 
 log "System E2E slice passed."
