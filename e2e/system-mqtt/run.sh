@@ -123,11 +123,12 @@ export APP_LOCALE=de
 export APP_FALLBACK_LOCALE=de
 export LOG_CHANNEL=stderr
 export LOG_LEVEL=info
-export DB_CONNECTION=sqlite
-export DB_DATABASE="$RUN_DIR/e2e.sqlite"
-export DB_BUSY_TIMEOUT=5000
-export DB_JOURNAL_MODE=WAL
-export DB_SYNCHRONOUS=NORMAL
+export DB_CONNECTION="${DB_CONNECTION:-pgsql}"
+export DB_HOST="${DB_HOST:-127.0.0.1}"
+export DB_PORT="${DB_PORT:-5432}"
+export DB_DATABASE="${DB_DATABASE:-e2e_testing}"
+export DB_USERNAME="${DB_USERNAME:-postgres}"
+export DB_PASSWORD="${DB_PASSWORD:-postgres}"
 export CACHE_STORE=file
 export SESSION_DRIVER=file
 export QUEUE_CONNECTION=database
@@ -218,16 +219,52 @@ for port in "$HTTP_PORT" "$MQTT_PORT"; do
     fi
 done
 
-rm -f "$RUN_DIR/e2e.sqlite" "$RUN_DIR/e2e.sqlite-wal" "$RUN_DIR/e2e.sqlite-shm" \
-    "$RUN_DIR/fixture.json" "$RUN_DIR/scenario.yml" "$RUN_DIR/credentials.json"
+assert_safe_to_migrate_fresh() {
+    if [[ "${APP_ENV}" == "testing" ]]; then
+        return 0
+    fi
+    if [[ "$DB_DATABASE" =~ [eE]2[eE]|[tT][eE][sS][tT] ]]; then
+        return 0
+    fi
+    log "Refusing migrate:fresh on database \"${DB_DATABASE}\" (APP_ENV=${APP_ENV})."
+    log "Use APP_ENV=testing or a database name containing \"test\" or \"e2e\"."
+    exit 1
+}
+
+ensure_pgsql_database() {
+    if [[ "$DB_CONNECTION" != "pgsql" ]]; then
+        log "System E2E runs against PostgreSQL (DB_CONNECTION=pgsql). SQLite is not supported."
+        exit 1
+    fi
+    if ! command -v pg_isready >/dev/null; then
+        log "pg_isready not found. Install PostgreSQL client tools or start PostgreSQL 17."
+        exit 1
+    fi
+    if ! pg_isready -h "$DB_HOST" -p "$DB_PORT" -q; then
+        log "PostgreSQL is not accepting connections at ${DB_HOST}:${DB_PORT}."
+        exit 1
+    fi
+    if ! command -v psql >/dev/null; then
+        log "psql not found. Install PostgreSQL client tools."
+        exit 1
+    fi
+    PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USERNAME" -d postgres -v ON_ERROR_STOP=1 -tc \
+        "SELECT 1 FROM pg_database WHERE datname = '${DB_DATABASE}'" | grep -q 1 \
+        || PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USERNAME" -d postgres -v ON_ERROR_STOP=1 \
+        -c "CREATE DATABASE \"${DB_DATABASE}\""
+}
+
+rm -f "$RUN_DIR/fixture.json" "$RUN_DIR/scenario.yml" "$RUN_DIR/credentials.json"
 rm -rf "$RUN_DIR/cache"
 mkdir -p "$RUN_DIR/cache"
-touch "$RUN_DIR/e2e.sqlite"
 
-log "Migrating and seeding..."
+ensure_pgsql_database
+assert_safe_to_migrate_fresh
+
+log "Migrating and seeding (PostgreSQL ${DB_HOST}:${DB_PORT}/${DB_DATABASE})..."
 (
     cd "$ROOT/locker-backend"
-    php -d variables_order=EGPCS artisan migrate --force --no-interaction
+    php -d variables_order=EGPCS artisan migrate:fresh --force --no-interaction
     php -d variables_order=EGPCS "$ROOT/e2e/system-mqtt/seed.php" "$E2E_FIXTURE"
 )
 
@@ -305,7 +342,7 @@ if [[ "$known_status" != "200" || "$unknown_status" != "403" || "$forged_status"
     log "HTTP workers are not using the harness database and MOSQ_HTTP_PASS (backend ${known_status}, unknown ${unknown_status}, forged secret ${forged_status}, login ${login_status})."
     exit 1
 fi
-log "HTTP workers are using the harness SQLite database and MOSQ_HTTP_PASS."
+log "HTTP workers are using the harness PostgreSQL database and MOSQ_HTTP_PASS."
 
 start_service "$MOSQUITTO_EXEC" -c "$RUN_DIR/mosquitto.conf" > "$RUN_DIR/mosquitto.log" 2>&1
 
