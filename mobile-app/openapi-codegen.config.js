@@ -20,11 +20,13 @@ if (schemaPath) {
   );
 }
 
+const outputFile = process.env.OPENAPI_OUTPUT_FILE ?? './src/store/generatedApi.ts';
+
 module.exports = {
   schemaFile,
   apiFile: './src/store/baseApi.ts',
   apiImport: 'baseApi',
-  outputFile: './src/store/generatedApi.ts',
+  outputFile,
   exportName: 'openLockerApi',
   hooks: true,
   tag: true,

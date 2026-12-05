@@ -1,6 +1,7 @@
 name: OpenAPI Mobile Client Drift
 
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - 'locker-backend/**'
