@@ -212,16 +212,21 @@ class CompartmentDoorStateBroadcastTest extends TestCase
     {
         Event::fake([CompartmentDoorStateUpdated::class]);
 
+        $admin = $this->createAdminUser();
+        $user = $this->createRegularUser();
+
         $lockerBank = LockerBankFactory::new()->create([
             'id' => '66666666-6666-6666-6666-666666666666',
         ]);
 
-        Compartment::factory()->for($lockerBank)->create([
+        $compartment = Compartment::factory()->for($lockerBank)->create([
             'number' => 1,
             'slave_id' => 1,
             'address' => 0,
             'door_state' => CompartmentDoorState::Closed,
         ]);
+
+        app(CompartmentAccessService::class)->grantAccess($user, $compartment, actor: $admin);
 
         app(CompartmentSnapshotHandler::class)->handleMessage(
             "locker/{$lockerBank->id}/state/compartments",
