@@ -18,6 +18,28 @@ class RedisQueueConfigTest extends TestCase
     }
 
     #[DataProvider('composeFilesProvider')]
+    public function test_queue_worker_uses_bounded_subsecond_sleep_with_blocking_redis_pop(string $composeFile): void
+    {
+        $parsed = Yaml::parseFile(dirname(__DIR__, 2).'/'.$composeFile);
+        $this->assertIsArray($parsed);
+
+        $service = $parsed['services']['queue-worker'] ?? null;
+        $this->assertIsArray($service);
+
+        $environment = $service['environment'] ?? null;
+        $this->assertIsArray($environment);
+        $this->assertSame('redis', $environment['QUEUE_CONNECTION'] ?? null);
+
+        $command = $service['command'] ?? null;
+        $this->assertIsString($command);
+
+        $tokens = preg_split('/\s+/', trim($command));
+        $this->assertIsArray($tokens);
+        $this->assertContains('--queue=default', $tokens);
+        $this->assertContains('--sleep=0.1', $tokens);
+    }
+
+    #[DataProvider('composeFilesProvider')]
     public function test_event_worker_uses_bounded_subsecond_sleep_with_blocking_redis_pop(string $composeFile): void
     {
         $parsed = Yaml::parseFile(dirname(__DIR__, 2).'/'.$composeFile);
