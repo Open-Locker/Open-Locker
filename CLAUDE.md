@@ -52,7 +52,7 @@ so CI's `DB_HOST=127.0.0.1` and any host override win.
 cd locker-backend
 ./vendor/bin/sail up -d
 ./vendor/bin/sail artisan migrate --seed
-composer dev                             # server + queue + logs + vite concurrently (primary dev loop)
+./vendor/bin/sail composer dev             # server + queue + logs + vite concurrently (primary dev loop)
 ./vendor/bin/sail composer test          # All PHPUnit tests
 ./vendor/bin/sail artisan test           # Same suite via Artisan
 ./vendor/bin/sail composer test:filter CompartmentControllerTest
