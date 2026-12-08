@@ -38,7 +38,6 @@
             "adapter_type": {
               "type": "string",
               "enum": [
-                "waveshare_modbus",
                 "rs485_lock_board"
               ]
             },
