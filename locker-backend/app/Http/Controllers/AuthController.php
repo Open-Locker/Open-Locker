@@ -174,9 +174,9 @@ class AuthController extends Controller
             if (! $request->expectsJson()) {
                 // Managers and admins also sign in to the admin panel, so they get its login link (#372).
                 $user = User::findByEmail($validated['email']);
-                $panel = Filament::getPanel('admin');
-                $adminLoginUrl = $panel !== null && $user?->canAccessPanel($panel)
-                    ? $panel->getLoginUrl()
+                $adminPanel = Filament::getPanel('admin');
+                $adminLoginUrl = $adminPanel !== null && $user?->canAccessPanel($adminPanel)
+                    ? $adminPanel->getLoginUrl()
                     : null;
 
                 return redirect()

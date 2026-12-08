@@ -46,9 +46,11 @@ Open-Locker/
 └── Justfile         # Repository task runner
 ```
 
-The backend runs on PostgreSQL and exposes a live Scramble-generated OpenAPI
-document at `/docs/api.json`. The mobile app generates its RTK Query client from
-that live contract.
+The backend runs on PostgreSQL 17. Local development and PHPUnit run in Docker
+through Laravel Sail (`locker-backend/vendor/bin/sail`) against that same
+engine; there is no SQLite test database. The API exposes a live
+Scramble-generated OpenAPI document at `/docs/api.json`. The mobile app
+generates its RTK Query client from that live contract.
 
 ## Getting started
 

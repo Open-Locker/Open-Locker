@@ -12,7 +12,6 @@ export const resources = {
       common: {
         account: 'Account',
         all: 'All',
-        close: 'Close',
         cancel: 'Cancel',
         unknown: 'Unknown',
         unknownUser: 'Unknown user',
@@ -121,11 +120,11 @@ export const resources = {
         logout: 'Logout',
       },
       terms: {
-        mustAccept: 'You must accept {{documentName}} before using the app.',
+        version: 'Version {{value}}',
         currentDocument: 'current document',
         loadingCurrent: 'Loading {{documentName}}...',
         loadFailed: 'Failed to load {{documentName}} ({{status}}).',
-        publishedAt: 'Published: {{value}}',
+        publishedAt: 'Published: {{value, datetime(dateStyle: medium)}}',
         noContent: 'No content available for {{documentName}}.',
         acceptAndContinue: 'Accept and continue',
       },
@@ -174,7 +173,6 @@ export const resources = {
       common: {
         account: 'Konto',
         all: 'Alle',
-        close: 'Schließen',
         cancel: 'Abbrechen',
         unknown: 'Unbekannt',
         unknownUser: 'Unbekannter Benutzer',
@@ -289,11 +287,11 @@ export const resources = {
         logout: 'Abmelden',
       },
       terms: {
-        mustAccept: 'Du musst {{documentName}} akzeptieren, bevor du die App nutzt.',
+        version: 'Version {{value}}',
         currentDocument: 'aktuelles Dokument',
         loadingCurrent: 'Lade {{documentName}}...',
         loadFailed: 'Fehler beim Laden von {{documentName}} ({{status}}).',
-        publishedAt: 'Veröffentlicht: {{value}}',
+        publishedAt: 'Veröffentlicht: {{value, datetime(dateStyle: medium)}}',
         noContent: 'Kein Inhalt für {{documentName}} verfügbar.',
         acceptAndContinue: 'Akzeptieren und fortfahren',
       },

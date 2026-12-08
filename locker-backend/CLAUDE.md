@@ -5,6 +5,11 @@ Backend-specific agent rules, **shared with Cursor**. The source of truth is the
 content. Edit the `.mdc` files, not copies. Add a new `@import` line here only when
 the team adds a brand-new rule file.
 
+Backend development and PHPUnit run in Docker through Laravel Sail against
+PostgreSQL 17. There is no SQLite test database. Commands and the one-time
+`CREATE DATABASE testing;` step live in
+`.cursor/rules/general/testing-guidelines.mdc`.
+
 @.cursor/rules/general/coding-style.mdc
 @.cursor/rules/general/testing-guidelines.mdc
 @.cursor/rules/general/open-locker-domain.mdc

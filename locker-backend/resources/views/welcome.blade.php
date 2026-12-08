@@ -74,7 +74,9 @@
         <h1>Open-Locker</h1>
         <p>Open-Source Projekt für ein IoT-basiertes Locker-/Schließfach-System (Software, Hardware-Bauanleitung &amp; Kit).</p>
         {{-- Managers only know the domain; the admin login has to be findable from here (#373). --}}
-        <a class="login" href="{{ filament()->getPanel('admin')->getLoginUrl() }}">{{ __('Sign in to the admin panel') }}</a>
+        @if ($adminLoginUrl = filament()->getPanel('admin')?->getLoginUrl())
+            <a class="login" href="{{ $adminLoginUrl }}">{{ __('Sign in to the admin panel') }}</a>
+        @endif
         <p>{{ __('App users sign in with the Open-Locker mobile app.') }}</p>
         <p>
             GitHub: <a href="https://github.com/Open-Locker/Open-Locker" rel="noopener noreferrer" target="_blank">Open-Locker/Open-Locker</a>

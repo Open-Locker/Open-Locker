@@ -44,14 +44,18 @@ class CompartmentHelpRequestTest extends TestCase
         $event = EloquentStoredEvent::query()
             ->where('event_class', CompartmentHelpRequested::class)
             ->sole();
-        $this->assertSame([
+        $expected = [
             'helpRequestUuid' => $response->json('help_request_id'),
             'compartmentUuid' => (string) $compartment->id,
             'actorUserId' => $user->id,
             'message' => 'Door is stuck, my bag is inside.',
-        ], array_intersect_key($event->event_properties, array_flip([
+        ];
+        $actual = array_intersect_key($event->event_properties, array_flip([
             'helpRequestUuid', 'compartmentUuid', 'actorUserId', 'message',
-        ])));
+        ]));
+        ksort($expected);
+        ksort($actual);
+        $this->assertSame($expected, $actual);
         Notification::assertSentTo([$admin, $manager], CompartmentHelpRequestedNotification::class);
         Notification::assertNotSentTo($user, CompartmentHelpRequestedNotification::class);
     }
