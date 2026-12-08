@@ -1,0 +1,25 @@
+# On the terms screen the user can only accept or log out: back does not leave it.
+appId: com.openlocker.mobileapp.dev
+name: Terms - back is blocked, logout
+env:
+  EMAIL: e2e-terms-logout@example.com
+  PASSWORD: password
+---
+- runFlow: subflows/start-signed-out.yaml
+- runFlow: subflows/sign-in.yaml
+- extendedWaitUntil:
+    visible: 'Accept and continue'
+    timeout: 20000
+- assertNotVisible: 'Close'
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+      - assertVisible: 'Accept and continue'
+- runFlow: subflows/close-dev-warnings.yaml
+- tapOn: 'Logout'
+- extendedWaitUntil:
+    visible: 'Sign in'
+    timeout: 15000
+- assertVisible: 'Email'

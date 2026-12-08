@@ -1,0 +1,17 @@
+# Debug builds show a LogBox toast at the bottom of the screen. It covers the
+# Logout button and takes the first tap, so close it before bottom-screen taps.
+# The toast appears shortly after the screen, so wait for it. Release builds
+# have no LogBox, so the wait times out and nothing happens.
+appId: com.openlocker.mobileapp.dev
+---
+- extendedWaitUntil:
+    visible: 'Open debugger to view (warnings|errors)\.'
+    timeout: 3000
+    optional: true
+- runFlow:
+    when:
+      visible: 'Open debugger to view (warnings|errors)\.'
+    commands:
+      # The close button has no text or ID; it is right of the message.
+      - tapOn:
+          rightOf: 'Open debugger to view (warnings|errors)\.'
