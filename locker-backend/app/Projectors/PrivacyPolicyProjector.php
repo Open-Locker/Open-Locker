@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Projectors;
 
-use App\Aggregates\PrivacyPolicyAggregate;
 use App\Models\PrivacyPolicyVersion;
 use App\Models\User;
 use App\StorableEvents\PrivacyPolicyVersionPublished;
@@ -48,8 +47,10 @@ class PrivacyPolicyProjector extends Projector
 
     public function resetState(?string $aggregateUuid = null): void
     {
-        // A replay of another aggregate brings back none of these rows.
-        if ($aggregateUuid !== null && $aggregateUuid !== PrivacyPolicyAggregate::aggregateUuid()) {
+        // Only a full replay starts from empty rows. A replay of one aggregate
+        // must keep them: another aggregate brings none back, and the privacy
+        // policy aggregate rewrites its rows in place by event ID.
+        if ($aggregateUuid !== null) {
             return;
         }
 

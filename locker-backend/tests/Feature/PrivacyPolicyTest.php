@@ -229,6 +229,16 @@ class PrivacyPolicyTest extends TestCase
         $this->assertSame('2026-12-01 10:00:00', $version->created_at?->toDateTimeString());
     }
 
+    public function test_replay_of_the_privacy_policy_aggregate_alone_keeps_the_policy(): void
+    {
+        self::publishPrivacyPolicy('<p>Text</p>');
+
+        $this->replayPrivacyPolicy(aggregateUuid: EloquentStoredEvent::query()->sole()->aggregate_uuid);
+
+        $this->getJson('/api/privacy-policy')->assertJsonPath('content', '<p>Text</p>');
+        $this->assertSame(1, PrivacyPolicyVersion::query()->count());
+    }
+
     public function test_replay_of_another_aggregate_keeps_the_policy(): void
     {
         self::publishPrivacyPolicy('<p>Text</p>');
