@@ -4,6 +4,7 @@ export const addTagTypes = [
   "Auth",
   "Compartment",
   "MosquittoAuth",
+  "PrivacyPolicy",
   "Terms",
 ] as const;
 const injectedRtkApi = api
@@ -227,6 +228,18 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["MosquittoAuth"],
       }),
+      getPrivacyPolicy: build.query<
+        GetPrivacyPolicyApiResponse,
+        GetPrivacyPolicyApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/privacy-policy`,
+          headers: {
+            "Accept-Language": queryArg["Accept-Language"],
+          },
+        }),
+        providesTags: ["PrivacyPolicy"],
+      }),
       getTermsCurrent: build.query<
         GetTermsCurrentApiResponse,
         GetTermsCurrentApiArg
@@ -404,6 +417,12 @@ export type PostMosqAclApiArg = {
   "Accept-Language"?: "en" | "de";
   aclRequest: AclRequest;
 };
+export type GetPrivacyPolicyApiResponse =
+  /** status 200 `PrivacyPolicy` */ PrivacyPolicy;
+export type GetPrivacyPolicyApiArg = {
+  /** Preferred language for server-rendered strings (API messages, web pages, and request-triggered emails). Falls back to the application default when omitted or unsupported. */
+  "Accept-Language"?: "en" | "de";
+};
 export type GetTermsCurrentApiResponse =
   /** status 200 `CurrentTerms` */ CurrentTerms;
 export type GetTermsCurrentApiArg = {
@@ -540,6 +559,12 @@ export type AclRequest = {
   topic: string;
   acc: number;
 };
+export type PrivacyPolicy = {
+  version: number;
+  /** HTML written in the admin panel. Sanitize it before display. */
+  content: string;
+  published_at: string;
+};
 export type CurrentTerms = {
   document_name: string;
   version: string;
@@ -566,6 +591,7 @@ export const {
   useGetCompartmentsOpenRequestsByCommandIdQuery,
   usePostMosqAuthMutation,
   usePostMosqAclMutation,
+  useGetPrivacyPolicyQuery,
   useGetTermsCurrentQuery,
   usePostTermsAcceptMutation,
 } = injectedRtkApi;

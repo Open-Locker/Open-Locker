@@ -1,4 +1,5 @@
 import React from 'react';
+import { router } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -218,6 +219,10 @@ export default function AccountScreen() {
             {passwordMessage}
           </HelperText>
         </View>
+
+        <AppButton mode="text" onPress={() => router.push('/privacy-policy' as never)}>
+          {t('navigation.privacyPolicy')}
+        </AppButton>
 
         <AppButton
           mode="contained"

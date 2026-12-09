@@ -8,6 +8,7 @@ export const resources = {
         forgotPassword: 'Forgot Password',
         resetPassword: 'Reset Password',
         compartmentHelp: 'Get help',
+        privacyPolicy: 'Privacy policy',
       },
       common: {
         account: 'Account',
@@ -128,6 +129,13 @@ export const resources = {
         noContent: 'No content available for {{documentName}}.',
         acceptAndContinue: 'Accept and continue',
       },
+      privacy: {
+        server: 'Server: {{value}}',
+        notPublished:
+          'This server has not published a privacy policy. Ask the operator of your locker.',
+        loadFailed: 'Could not load the privacy policy ({{status}}).',
+        retry: 'Try again',
+      },
       passwordReset: {
         forgotTitle: 'Forgot Password',
         forgotSubtitle: 'Enter your account email and we will send you a reset link.',
@@ -169,6 +177,7 @@ export const resources = {
         forgotPassword: 'Passwort vergessen',
         resetPassword: 'Passwort zurücksetzen',
         compartmentHelp: 'Hilfe holen',
+        privacyPolicy: 'Datenschutz',
       },
       common: {
         account: 'Konto',
@@ -294,6 +303,13 @@ export const resources = {
         publishedAt: 'Veröffentlicht: {{value, datetime(dateStyle: medium)}}',
         noContent: 'Kein Inhalt für {{documentName}} verfügbar.',
         acceptAndContinue: 'Akzeptieren und fortfahren',
+      },
+      privacy: {
+        server: 'Server: {{value}}',
+        notPublished:
+          'Dieser Server hat keine Datenschutzerklärung veröffentlicht. Frag den Betreiber deines Schließfachs.',
+        loadFailed: 'Die Datenschutzerklärung konnte nicht geladen werden ({{status}}).',
+        retry: 'Erneut versuchen',
       },
       passwordReset: {
         forgotTitle: 'Passwort vergessen',
