@@ -14,7 +14,12 @@ return new class extends Migration
             $table->id();
             $table->unsignedInteger('version')->unique();
             $table->longText('content');
-            $table->timestamp('published_at');
+            $table->boolean('is_published')->default(false);
+            $table->timestamp('published_at')->nullable();
+            $table->foreignId('created_by_user_id')
+                ->nullable()
+                ->constrained('users')
+                ->nullOnDelete();
             $table->foreignId('published_by_user_id')
                 ->nullable()
                 ->constrained('users')

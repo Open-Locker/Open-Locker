@@ -6,18 +6,24 @@ namespace App\Filament\Resources;
 
 use App\Enums\Permission;
 use App\Filament\Resources\PrivacyPolicyVersionResource\Pages;
+use App\Filament\Support\LegalDocumentActions;
 use App\Models\PrivacyPolicyVersion;
+use App\Models\User;
+use App\Services\PrivacyPolicyService;
 use Filament\Actions\Action;
+use Filament\Forms\Components\RichEditor;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\HtmlString;
+use Illuminate\Support\Facades\Auth;
+use Throwable;
 
 /**
- * Versions of the server's privacy policy. Published versions are
- * immutable, so the page only lists them and publishes new ones.
+ * Versions of the server's privacy policy. The page works like the terms
+ * page: one draft, publish it, view published versions.
  */
 class PrivacyPolicyVersionResource extends Resource
 {
@@ -60,31 +66,95 @@ class PrivacyPolicyVersionResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->with('publishedByUser'))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['createdByUser', 'publishedByUser']))
             ->defaultSort('version', 'desc')
             ->columns([
                 Tables\Columns\TextColumn::make('version')
                     ->label(__('Version'))
                     ->badge()
                     ->sortable(),
+                Tables\Columns\IconColumn::make('is_published')
+                    ->boolean()
+                    ->label(__('Published')),
+                Tables\Columns\TextColumn::make('created_by_display_name')
+                    ->label(__('Created by'))
+                    ->state(fn (PrivacyPolicyVersion $record): ?string => ($record->publishedByUser ?? $record->createdByUser)?->fullName())
+                    ->placeholder('-'),
                 Tables\Columns\TextColumn::make('published_at')
                     ->label(__('Published at'))
                     ->dateTime()
+                    ->placeholder('-')
                     ->sortable(),
-                Tables\Columns\TextColumn::make('published_by_display_name')
-                    ->label(__('Published by'))
-                    ->state(fn (PrivacyPolicyVersion $record): ?string => $record->publishedByUser?->fullName())
-                    ->placeholder('-'),
+                Tables\Columns\TextColumn::make('created_at')
+                    ->label(__('Created at'))
+                    ->dateTime()
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->actions([
-                Action::make('view')
-                    ->label(__('View'))
-                    ->icon('heroicon-o-eye')
-                    ->modalHeading(fn (PrivacyPolicyVersion $record): string => __('Privacy policy').' · '.__('Version').' '.$record->version)
-                    ->modalContent(fn (PrivacyPolicyVersion $record): HtmlString => new HtmlString(
-                        '<div class="fi-prose">'.str((string) $record->content)->sanitizeHtml().'</div>'
-                    ))
-                    ->modalSubmitAction(false),
+                LegalDocumentActions::view(),
+                Action::make('editDraft')
+                    ->label(__('Edit draft'))
+                    ->icon('heroicon-o-pencil-square')
+                    ->visible(fn (PrivacyPolicyVersion $record): bool => ! $record->is_published)
+                    ->form([
+                        RichEditor::make('content')
+                            ->label(__('Content'))
+                            ->required()
+                            ->columnSpanFull(),
+                    ])
+                    ->fillForm(fn (PrivacyPolicyVersion $record): array => [
+                        'content' => (string) $record->content,
+                    ])
+                    ->action(function (PrivacyPolicyVersion $record, array $data, PrivacyPolicyService $privacyPolicyService): void {
+                        try {
+                            $privacyPolicyService->updateDraft($record, (string) $data['content']);
+                        } catch (Throwable $e) {
+                            Notification::make()
+                                ->title(__('Draft update failed'))
+                                ->body($e->getMessage())
+                                ->danger()
+                                ->send();
+
+                            return;
+                        }
+
+                        Notification::make()
+                            ->title(__('Draft updated'))
+                            ->success()
+                            ->send();
+                    }),
+                Action::make('publishDraft')
+                    ->label(__('Publish'))
+                    ->icon('heroicon-o-paper-airplane')
+                    ->color('success')
+                    ->visible(fn (PrivacyPolicyVersion $record): bool => ! $record->is_published)
+                    ->requiresConfirmation()
+                    ->modalHeading(__('Publish this draft version?'))
+                    ->modalDescription(__('The app and the public page show the newest published version to everyone, also before sign-in. Published versions cannot be changed. Users do not need to accept it.'))
+                    ->action(function (PrivacyPolicyVersion $record, PrivacyPolicyService $privacyPolicyService): void {
+                        $actor = Auth::user();
+
+                        try {
+                            $privacyPolicyService->publishDraft(
+                                draft: $record,
+                                actor: $actor instanceof User ? $actor : null,
+                            );
+                        } catch (Throwable $e) {
+                            Notification::make()
+                                ->title(__('Publish failed'))
+                                ->body($e->getMessage())
+                                ->danger()
+                                ->send();
+
+                            return;
+                        }
+
+                        Notification::make()
+                            ->title(__('Version published'))
+                            ->success()
+                            ->send();
+                    }),
             ])
             ->bulkActions([]);
     }

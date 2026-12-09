@@ -5,14 +5,13 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Filament\Resources\PrivacyPolicyVersionResource;
-use App\Filament\Resources\PrivacyPolicyVersionResource\Pages\ListPrivacyPolicyVersions;
 use App\Models\PrivacyPolicyVersion;
 use App\Models\User;
 use App\Services\PrivacyPolicyService;
 use App\StorableEvents\PrivacyPolicyVersionPublished;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
-use Livewire\Livewire;
+use LogicException;
 use Spatie\EventSourcing\StoredEvents\Models\EloquentStoredEvent;
 use Tests\TestCase;
 
@@ -86,21 +85,6 @@ class PrivacyPolicyTest extends TestCase
             ->assertJsonPath('terms_current_accepted', true);
     }
 
-    public function test_admin_publishes_a_version_from_the_admin_panel(): void
-    {
-        $admin = User::factory()->create();
-        $admin->makeAdmin();
-
-        Livewire::actingAs($admin)
-            ->test(ListPrivacyPolicyVersions::class)
-            ->callAction('publishVersion', data: ['content' => '<p>From the panel</p>'])
-            ->assertHasNoActionErrors();
-
-        $version = PrivacyPolicyVersion::query()->sole();
-        $this->assertSame('<p>From the panel</p>', $version->content);
-        $this->assertSame($admin->id, $version->published_by_user_id);
-    }
-
     public function test_admin_page_needs_system_configure(): void
     {
         $member = User::factory()->create();
@@ -148,5 +132,55 @@ class PrivacyPolicyTest extends TestCase
         $this->get('/privacy-policy')
             ->assertNotFound()
             ->assertSee(__('This server has not published a privacy policy yet.'));
+    }
+
+    public function test_a_draft_stays_private_until_it_is_published(): void
+    {
+        $service = app(PrivacyPolicyService::class);
+        $draft = $service->createDraft('<p>Draft</p>');
+
+        $this->getJson('/api/privacy-policy')->assertNotFound();
+        $this->get('/privacy-policy')->assertNotFound();
+
+        $service->publishDraft($draft);
+
+        $this->getJson('/api/privacy-policy')
+            ->assertOk()
+            ->assertJsonPath('version', 1)
+            ->assertJsonPath('content', '<p>Draft</p>');
+    }
+
+    public function test_there_is_only_one_draft_at_a_time(): void
+    {
+        $service = app(PrivacyPolicyService::class);
+        $first = $service->createDraft('<p>One</p>');
+        $second = $service->createDraft('<p>Two</p>');
+
+        $this->assertSame($first->id, $second->id);
+        $this->assertSame('<p>Two</p>', $second->content);
+        $this->assertSame(1, PrivacyPolicyVersion::query()->count());
+    }
+
+    public function test_the_next_draft_gets_the_next_version_number(): void
+    {
+        $service = app(PrivacyPolicyService::class);
+        $service->publish('<p>One</p>');
+
+        $this->assertSame(2, $service->createDraft('<p>Two</p>')->version);
+    }
+
+    public function test_a_published_version_cannot_be_edited_or_published_again(): void
+    {
+        $service = app(PrivacyPolicyService::class);
+        $published = $service->publish('<p>Text</p>');
+
+        try {
+            $service->updateDraft($published, '<p>Changed</p>');
+            $this->fail('A published version was edited.');
+        } catch (LogicException) {
+        }
+
+        $this->expectException(LogicException::class);
+        $service->publishDraft($published);
     }
 }

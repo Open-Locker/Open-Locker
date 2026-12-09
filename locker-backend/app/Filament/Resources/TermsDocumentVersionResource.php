@@ -6,6 +6,7 @@ namespace App\Filament\Resources;
 
 use App\Enums\Permission;
 use App\Filament\Resources\TermsDocumentVersionResource\Pages;
+use App\Filament\Support\LegalDocumentActions;
 use App\Models\TermsDocumentVersion;
 use App\Models\User;
 use App\Services\TermsService;
@@ -95,6 +96,7 @@ class TermsDocumentVersionResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->actions([
+                LegalDocumentActions::view(),
                 Action::make('editDraft')
                     ->label(__('Edit draft'))
                     ->icon('heroicon-o-pencil-square')

@@ -24,7 +24,8 @@ class PrivacyPolicyResource extends JsonResource
             'version' => $this->version,
             /** HTML written in the admin panel. Sanitize it before display. */
             'content' => $this->content,
-            'published_at' => $this->published_at->toIso8601String(),
+            // Only published versions reach the API, so published_at is set.
+            'published_at' => (string) $this->published_at?->toIso8601String(),
         ];
     }
 }

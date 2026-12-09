@@ -12,6 +12,7 @@ use Spatie\EventSourcing\StoredEvents\ShouldBeStored;
 class PrivacyPolicyVersionPublished extends ShouldBeStored
 {
     public function __construct(
+        public readonly int $versionId,
         public readonly int $version,
         public readonly string $content,
         public readonly ?int $publishedByUserId,

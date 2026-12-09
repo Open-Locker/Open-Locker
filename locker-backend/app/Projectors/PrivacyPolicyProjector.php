@@ -14,9 +14,11 @@ class PrivacyPolicyProjector extends Projector
     public function onPrivacyPolicyVersionPublished(PrivacyPolicyVersionPublished $event): void
     {
         PrivacyPolicyVersion::query()->updateOrCreate(
-            ['version' => $event->version],
+            ['id' => $event->versionId],
             [
+                'version' => $event->version,
                 'content' => $event->content,
+                'is_published' => true,
                 'published_at' => Carbon::parse($event->publishedAt),
                 'published_by_user_id' => $event->publishedByUserId,
             ]
@@ -25,6 +27,7 @@ class PrivacyPolicyProjector extends Projector
 
     public function resetState(): void
     {
-        PrivacyPolicyVersion::query()->delete();
+        // Drafts are not events, so a replay must keep them.
+        PrivacyPolicyVersion::query()->where('is_published', true)->delete();
     }
 }
