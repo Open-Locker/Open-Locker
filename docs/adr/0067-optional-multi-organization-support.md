@@ -5,6 +5,8 @@
 Accepted
 
 - 2026-12-05: PHPUnit and backend CI now run on PostgreSQL 17.
+- 2026-12-06: Context, Decision §3, and Risks updated; tests and CI no longer
+  described as SQLite-backed.
 
 ## Date
 
@@ -28,7 +30,7 @@ Constraints from the current code:
 - Locker banks and compartments are plain rows that projectors only update.
 - `Gate::before` treats `admin` as a global super-role (ADR-0022), and about
   40 permission checks pass no resource.
-- Tests run on SQLite; development and production run PostgreSQL.
+- Tests, development, CI, and production run on PostgreSQL 17.
 - Self-hosted single-operator installations must keep working without any
   extra steps.
 
@@ -44,8 +46,8 @@ Constraints from the current code:
 3. **Composite foreign keys** enforce same-organization relations:
    compartment to locker bank, group grants to group and compartment, and
    direct grants and group memberships to the organization membership
-   `(user_id, organization_id)`. A test proves the constraint fires on SQLite;
-   a PostgreSQL CI job is the fallback if SQLite cannot express it.
+   `(user_id, organization_id)`. PHPUnit exercises these constraints on
+   PostgreSQL 17.
 4. **Membership is required.** Users get compartments only from organizations
    they belong to. Removing a member revokes their grants and group
    memberships in that organization through events.
@@ -202,8 +204,8 @@ are unchanged; inbound handlers derive the organization from the locker bank.
 - A role query or Filament resource that skips organization scoping leaks
   data. Mitigation: the `OrganizationRoles` architecture test and the
   resource coverage test.
-- SQLite may not enforce composite foreign keys added by table changes.
-  Mitigation: constraint tests, with a PostgreSQL CI job as fallback.
+- A migration might omit composite foreign keys on owned tables. Mitigation:
+  constraint coverage in PHPUnit on PostgreSQL 17.
 - Old mobile app versions keep working because no app code reads `is_admin`.
 
 ## Rollout / Migration

@@ -40,7 +40,7 @@ jobs:
         image: postgres:17
         env:
           POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: password
+          POSTGRES_PASSWORD: postgres
           POSTGRES_DB: openapi_drift_testing
         ports:
           - 5432:5432
@@ -88,5 +88,5 @@ jobs:
           DB_PORT: 5432
           DB_DATABASE: openapi_drift_testing
           DB_USERNAME: postgres
-          DB_PASSWORD: password
+          DB_PASSWORD: postgres
         run: bash .github/scripts/check-openapi-mobile-drift.sh

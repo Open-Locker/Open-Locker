@@ -252,6 +252,7 @@ export APP_LOCALE=de
 export APP_FALLBACK_LOCALE=de
 export LOG_CHANNEL=stderr
 export LOG_LEVEL=info
+export DB_URL=""
 export DB_CONNECTION="${DB_CONNECTION:-pgsql}"
 if [[ "$USE_LOCAL_PG" -eq 1 ]]; then
     export DB_HOST="127.0.0.1"
@@ -263,8 +264,8 @@ else
     export DB_HOST="${DB_HOST:-127.0.0.1}"
     export DB_PORT="${DB_PORT:-5432}"
     export DB_DATABASE="${DB_DATABASE:-e2e_testing}"
-    export DB_USERNAME="${DB_USERNAME:-postgres}"
-    export DB_PASSWORD="${DB_PASSWORD:-postgres}"
+    export DB_USERNAME="${DB_USERNAME:-sail}"
+    export DB_PASSWORD="${DB_PASSWORD:-password}"
 fi
 export REDIS_CLIENT=phpredis
 if [[ "$USE_LOCAL_REDIS" -eq 1 ]]; then
@@ -404,9 +405,6 @@ validate_db_database_identifier() {
 }
 
 assert_safe_to_migrate_fresh() {
-    if [[ "${APP_ENV}" == "testing" ]]; then
-        return 0
-    fi
     local nocasematch_was=0
     if shopt -q nocasematch; then
         nocasematch_was=1
