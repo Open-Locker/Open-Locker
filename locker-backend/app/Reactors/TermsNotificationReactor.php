@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Reactors;
 
 use App\Events\TermsAcceptanceRequired;
-use App\Models\TermsDocument;
 use App\Models\User;
 use App\Notifications\Terms\TermsVersionPublishedNotification;
 use App\StorableEvents\TermsVersionActivated;
@@ -20,16 +19,12 @@ class TermsNotificationReactor extends Reactor implements ShouldQueue
 
     public function onTermsVersionPublished(TermsVersionPublished $event): void
     {
-        $document = TermsDocument::query()->find($event->documentId);
-        $documentName = $document !== null ? $document->name : 'Terms';
-
         User::query()
             ->select(['id', 'email'])
-            ->chunkById(250, function ($users) use ($documentName, $event): void {
+            ->chunkById(250, function ($users) use ($event): void {
                 Notification::send(
                     $users,
                     new TermsVersionPublishedNotification(
-                        documentName: $documentName,
                         version: $event->version
                     )
                 );

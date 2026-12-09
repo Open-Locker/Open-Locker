@@ -8,6 +8,11 @@ export const resources = {
         forgotPassword: 'Forgot Password',
         resetPassword: 'Reset Password',
         compartmentHelp: 'Get help',
+        privacyPolicy: 'Privacy policy',
+      },
+      legalDocuments: {
+        terms: 'Terms and conditions',
+        privacy_policy: 'Privacy policy',
       },
       common: {
         account: 'Account',
@@ -121,12 +126,18 @@ export const resources = {
       },
       terms: {
         version: 'Version {{value}}',
-        currentDocument: 'current document',
         loadingCurrent: 'Loading {{documentName}}...',
         loadFailed: 'Failed to load {{documentName}} ({{status}}).',
         publishedAt: 'Published: {{value, datetime(dateStyle: medium)}}',
         noContent: 'No content available for {{documentName}}.',
         acceptAndContinue: 'Accept and continue',
+      },
+      privacy: {
+        server: 'Server: {{value}}',
+        notPublished:
+          'This server has not published a privacy policy. Ask the operator of your locker.',
+        loadFailed: 'Could not load the privacy policy ({{status}}).',
+        retry: 'Try again',
       },
       passwordReset: {
         forgotTitle: 'Forgot Password',
@@ -169,6 +180,11 @@ export const resources = {
         forgotPassword: 'Passwort vergessen',
         resetPassword: 'Passwort zurücksetzen',
         compartmentHelp: 'Hilfe holen',
+        privacyPolicy: 'Datenschutz',
+      },
+      legalDocuments: {
+        terms: 'Nutzungsbedingungen',
+        privacy_policy: 'Datenschutzerklärung',
       },
       common: {
         account: 'Konto',
@@ -288,12 +304,18 @@ export const resources = {
       },
       terms: {
         version: 'Version {{value}}',
-        currentDocument: 'aktuelles Dokument',
         loadingCurrent: 'Lade {{documentName}}...',
         loadFailed: 'Fehler beim Laden von {{documentName}} ({{status}}).',
         publishedAt: 'Veröffentlicht: {{value, datetime(dateStyle: medium)}}',
         noContent: 'Kein Inhalt für {{documentName}} verfügbar.',
         acceptAndContinue: 'Akzeptieren und fortfahren',
+      },
+      privacy: {
+        server: 'Server: {{value}}',
+        notPublished:
+          'Dieser Server hat keine Datenschutzerklärung veröffentlicht. Frag den Betreiber deines Schließfachs.',
+        loadFailed: 'Die Datenschutzerklärung konnte nicht geladen werden ({{status}}).',
+        retry: 'Erneut versuchen',
       },
       passwordReset: {
         forgotTitle: 'Passwort vergessen',

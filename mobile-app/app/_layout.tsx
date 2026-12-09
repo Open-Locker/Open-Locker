@@ -139,6 +139,12 @@ function RootLayoutNav() {
                 options={{ title: t('navigation.resetPassword') }}
               />
             </Stack.Protected>
+
+            {/* Readable before and after sign-in. */}
+            <Stack.Screen
+              name="privacy-policy"
+              options={{ title: t('navigation.privacyPolicy') }}
+            />
           </Stack>
         </BottomSheetModalProvider>
       </ThemeProvider>

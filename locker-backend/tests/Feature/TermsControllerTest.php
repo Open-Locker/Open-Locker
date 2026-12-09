@@ -103,11 +103,24 @@ class TermsControllerTest extends TestCase
         ])->getJson('/api/terms/current')
             ->assertStatus(200)
             ->assertJson([
-                'document_name' => 'AGB',
+                'type' => 'terms',
                 'version' => 1,
                 'content' => '<p>Current Terms</p>',
                 'current_accepted' => false,
-            ]);
+            ])
+            // Apps built before `type` existed still read document_name, so
+            // it stays, as the translated name. Admins cannot set it.
+            ->assertJsonPath('document_name', __('Terms and conditions'));
+    }
+
+    public function test_terms_email_uses_the_translated_document_name(): void
+    {
+        $user = User::factory()->create();
+
+        app()->setLocale('de');
+        $mail = (new TermsVersionPublishedNotification(version: 2))->toMail($user);
+
+        $this->assertContains('Eine neue Version von Nutzungsbedingungen wurde veröffentlicht.', $mail->introLines);
     }
 
     public function test_user_can_accept_current_terms_via_api(): void
@@ -116,7 +129,7 @@ class TermsControllerTest extends TestCase
         $token = $user->createToken('auth_token')->plainTextToken;
         $termsService = app(TermsService::class);
 
-        $termsService->publishNewVersion('AGB', '<p>Version 1</p>', $user);
+        $termsService->publishNewVersion('<p>Version 1</p>', $user);
 
         $this->withHeaders([
             'Authorization' => 'Bearer '.$token,
@@ -146,7 +159,7 @@ class TermsControllerTest extends TestCase
         $token = $user->createToken('auth_token')->plainTextToken;
         $termsService = app(TermsService::class);
 
-        $termsService->publishNewVersion('AGB', '<p>Version 1</p>', $user);
+        $termsService->publishNewVersion('<p>Version 1</p>', $user);
 
         $this->withHeaders([
             'Authorization' => 'Bearer '.$token,
@@ -178,7 +191,7 @@ class TermsControllerTest extends TestCase
         $user = User::factory()->create();
         $termsService = app(TermsService::class);
 
-        $termsService->publishNewVersion('AGB', '<p>Version 1</p>', $admin);
+        $termsService->publishNewVersion('<p>Version 1</p>', $admin);
 
         Notification::assertSentTo([$admin, $user], TermsVersionPublishedNotification::class);
 
@@ -198,7 +211,7 @@ class TermsControllerTest extends TestCase
                 'terms_current_accepted' => true,
             ]);
 
-        $termsService->publishNewVersion('AGB', '<p>Version 2</p>', $admin);
+        $termsService->publishNewVersion('<p>Version 2</p>', $admin);
 
         $this->withHeaders([
             'Authorization' => 'Bearer '.$token,
@@ -215,7 +228,7 @@ class TermsControllerTest extends TestCase
     {
         $actor = User::factory()->create();
         $termsService = app(TermsService::class);
-        $version = $termsService->publishNewVersion('AGB', '<p>Version 1</p>', $actor);
+        $version = $termsService->publishNewVersion('<p>Version 1</p>', $actor);
 
         $this->expectException(LogicException::class);
 
@@ -229,12 +242,11 @@ class TermsControllerTest extends TestCase
         $actor = User::factory()->create();
         $termsService = app(TermsService::class);
 
-        $draft = $termsService->createDraftVersion('AGB', '<p>Draft v1</p>', $actor);
+        $draft = $termsService->createDraftVersion('<p>Draft v1</p>', $actor);
 
         $this->assertFalse((bool) $draft->is_published);
         $this->assertFalse((bool) $draft->is_active);
         $this->assertSame(1, $draft->version);
-        $this->assertSame('AGB', $draft->document_name_snapshot);
 
         $termsService->updateUnpublishedVersion($draft, '<p>Draft v1 updated</p>');
         $published = $termsService->publishDraftVersion($draft->fresh(), $actor);
@@ -251,8 +263,8 @@ class TermsControllerTest extends TestCase
         $actor = User::factory()->create();
         $termsService = app(TermsService::class);
 
-        $firstDraft = $termsService->createDraftVersion('AGB', '<p>Draft v1</p>', $actor);
-        $secondDraft = $termsService->createDraftVersion('AGB', '<p>Draft v1 changed</p>', $actor);
+        $firstDraft = $termsService->createDraftVersion('<p>Draft v1</p>', $actor);
+        $secondDraft = $termsService->createDraftVersion('<p>Draft v1 changed</p>', $actor);
 
         $this->assertSame($firstDraft->id, $secondDraft->id);
         $this->assertSame('<p>Draft v1 changed</p>', $secondDraft->content);
@@ -276,7 +288,7 @@ class TermsControllerTest extends TestCase
         $admin = User::factory()->create();
         $user = User::factory()->create();
 
-        app(TermsService::class)->publishNewVersion('AGB', '<p>Version 1</p>', $admin);
+        app(TermsService::class)->publishNewVersion('<p>Version 1</p>', $admin);
 
         Event::assertDispatched(
             TermsAcceptanceRequired::class,

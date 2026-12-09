@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\LegalDocumentPageController;
+use App\Http\Middleware\SetLocale;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Route;
@@ -10,6 +12,14 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function () {
     return view('welcome');
 });
+
+// Public legal documents. These are the URLs for the app store listings.
+Route::middleware([SetLocale::class, 'throttle:60,1'])
+    ->controller(LegalDocumentPageController::class)
+    ->group(function (): void {
+        Route::get('/privacy-policy', 'privacyPolicy')->name('privacy-policy.page');
+        Route::get('/terms-and-conditions', 'terms')->name('terms.page');
+    });
 
 Route::get('/reset-password', function (Request $request) {
     return view('auth.reset-password', [
