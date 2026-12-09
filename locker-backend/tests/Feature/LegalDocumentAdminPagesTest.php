@@ -75,6 +75,18 @@ class LegalDocumentAdminPagesTest extends TestCase
         $this->assertSame('<p>New</p>', $draft->refresh()->content);
     }
 
+    public function test_created_by_shows_who_created_the_draft_not_who_published_it(): void
+    {
+        $author = User::factory()->create(['first_name' => 'Ada', 'last_name' => 'Author']);
+        $publisher = $this->admin();
+        $service = app(PrivacyPolicyService::class);
+        $version = $service->publishDraft($service->createDraft('<p>Text</p>', $author), $publisher);
+
+        Livewire::actingAs($publisher)
+            ->test(ListPrivacyPolicyVersions::class)
+            ->assertTableColumnStateSet('created_by_display_name', 'Ada Author', $version);
+    }
+
     public function test_privacy_policy_rows_offer_view_when_published_and_edit_when_draft(): void
     {
         $service = app(PrivacyPolicyService::class);

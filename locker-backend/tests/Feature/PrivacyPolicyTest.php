@@ -7,11 +7,13 @@ namespace Tests\Feature;
 use App\Filament\Resources\PrivacyPolicyVersionResource;
 use App\Models\PrivacyPolicyVersion;
 use App\Models\User;
+use App\Projectors\PrivacyPolicyProjector;
 use App\Services\PrivacyPolicyService;
 use App\StorableEvents\PrivacyPolicyVersionPublished;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use LogicException;
+use Spatie\EventSourcing\Projectionist;
 use Spatie\EventSourcing\StoredEvents\Models\EloquentStoredEvent;
 use Tests\Support\PublishesPrivacyPolicy;
 use Tests\TestCase;
@@ -182,5 +184,68 @@ class PrivacyPolicyTest extends TestCase
 
         $this->expectException(LogicException::class);
         $service->publishDraft($published);
+    }
+
+    private function replayPrivacyPolicy(?string $aggregateUuid = null): void
+    {
+        app(Projectionist::class)->replay(
+            collect([app(PrivacyPolicyProjector::class)]),
+            aggregateUuid: $aggregateUuid,
+        );
+    }
+
+    public function test_replay_keeps_a_version_whose_publisher_was_deleted(): void
+    {
+        $publisher = User::factory()->create();
+        $version = self::publishPrivacyPolicy('<p>Text</p>', $publisher);
+        $publisher->delete();
+
+        $this->replayPrivacyPolicy();
+
+        $version->refresh();
+        $this->assertTrue($version->is_published);
+        $this->assertNull($version->published_by_user_id);
+        $this->getJson('/api/privacy-policy')->assertJsonPath('content', '<p>Text</p>');
+        // The stored event keeps the original publisher for the audit log.
+        $this->assertSame(
+            $publisher->id,
+            EloquentStoredEvent::query()->sole()->event_properties['publishedByUserId'],
+        );
+    }
+
+    public function test_replay_of_another_aggregate_keeps_the_policy(): void
+    {
+        self::publishPrivacyPolicy('<p>Text</p>');
+
+        $this->replayPrivacyPolicy(aggregateUuid: '00000000-0000-0000-0000-000000000001');
+
+        $this->getJson('/api/privacy-policy')->assertJsonPath('content', '<p>Text</p>');
+    }
+
+    public function test_publish_uses_the_draft_content_saved_last(): void
+    {
+        $service = app(PrivacyPolicyService::class);
+        $staleDraft = $service->createDraft('<p>Old</p>');
+
+        // Another admin saves the draft after this page was loaded.
+        $service->updateDraft(PrivacyPolicyVersion::query()->findOrFail($staleDraft->id), '<p>New</p>');
+        $service->publishDraft($staleDraft);
+
+        $this->getJson('/api/privacy-policy')->assertJsonPath('content', '<p>New</p>');
+    }
+
+    public function test_a_stale_draft_cannot_be_edited_after_another_admin_published_it(): void
+    {
+        $service = app(PrivacyPolicyService::class);
+        $staleDraft = $service->createDraft('<p>Published text</p>');
+        $service->publishDraft(PrivacyPolicyVersion::query()->findOrFail($staleDraft->id));
+
+        try {
+            $service->updateDraft($staleDraft, '<p>Changed</p>');
+            $this->fail('A published version was edited through a stale draft.');
+        } catch (LogicException) {
+        }
+
+        $this->getJson('/api/privacy-policy')->assertJsonPath('content', '<p>Published text</p>');
     }
 }

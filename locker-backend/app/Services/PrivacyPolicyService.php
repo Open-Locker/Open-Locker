@@ -59,36 +59,50 @@ class PrivacyPolicyService
         });
     }
 
+    /**
+     * The row is locked and read again, so an edit cannot change a version
+     * that another admin published after this draft was loaded.
+     */
     public function updateDraft(PrivacyPolicyVersion $draft, string $content): PrivacyPolicyVersion
     {
-        if ($draft->is_published) {
-            throw new LogicException('Published privacy policy versions are immutable.');
-        }
+        return DB::transaction(function () use ($draft, $content): PrivacyPolicyVersion {
+            $current = PrivacyPolicyVersion::query()->lockForUpdate()->findOrFail($draft->id);
 
-        $draft->update(['content' => $content]);
+            if ($current->is_published) {
+                throw new LogicException('Published privacy policy versions are immutable.');
+            }
 
-        return $draft->refresh();
+            $current->update(['content' => $content]);
+
+            return $current;
+        });
     }
 
     /**
-     * Publish the draft. It is the current version at once.
+     * Publish the draft. It is the current version at once. The row is locked
+     * and read again, so the newest saved content is published, not the
+     * content of a stale page.
      */
     public function publishDraft(PrivacyPolicyVersion $draft, ?User $actor = null): PrivacyPolicyVersion
     {
-        if ($draft->is_published) {
-            throw new LogicException('This version is already published.');
-        }
+        return DB::transaction(function () use ($draft, $actor): PrivacyPolicyVersion {
+            $current = PrivacyPolicyVersion::query()->lockForUpdate()->findOrFail($draft->id);
 
-        PrivacyPolicyAggregate::retrieve(PrivacyPolicyAggregate::aggregateUuid())
-            ->publishVersion(
-                versionId: $draft->id,
-                version: $draft->version,
-                content: $draft->content,
-                publishedByUserId: $actor?->id,
-                publishedAt: now(),
-            )
-            ->persist();
+            if ($current->is_published) {
+                throw new LogicException('This version is already published.');
+            }
 
-        return $draft->refresh();
+            PrivacyPolicyAggregate::retrieve(PrivacyPolicyAggregate::aggregateUuid())
+                ->publishVersion(
+                    versionId: $current->id,
+                    version: $current->version,
+                    content: $current->content,
+                    publishedByUserId: $actor?->id,
+                    publishedAt: now(),
+                )
+                ->persist();
+
+            return $current->refresh();
+        });
     }
 }

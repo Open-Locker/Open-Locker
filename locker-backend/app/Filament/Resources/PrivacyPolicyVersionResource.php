@@ -72,7 +72,7 @@ class PrivacyPolicyVersionResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(['createdByUser', 'publishedByUser']))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with('createdByUser'))
             ->defaultSort('version', 'desc')
             ->columns([
                 Tables\Columns\TextColumn::make('version')
@@ -84,7 +84,7 @@ class PrivacyPolicyVersionResource extends Resource
                     ->label(__('Published')),
                 Tables\Columns\TextColumn::make('created_by_display_name')
                     ->label(__('Created by'))
-                    ->state(fn (PrivacyPolicyVersion $record): ?string => ($record->publishedByUser ?? $record->createdByUser)?->fullName())
+                    ->state(fn (PrivacyPolicyVersion $record): ?string => $record->createdByUser?->fullName())
                     ->placeholder('-'),
                 Tables\Columns\TextColumn::make('published_at')
                     ->label(__('Published at'))
