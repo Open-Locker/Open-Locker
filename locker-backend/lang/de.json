@@ -647,5 +647,7 @@
     "Published by": "Veröffentlicht von",
     "No privacy policy available": "Keine Datenschutzerklärung verfügbar",
     "Privacy policy version published": "Version der Datenschutzerklärung veröffentlicht",
-    ":actor published privacy policy version :version": ":actor hat Version :version der Datenschutzerklärung veröffentlicht"
+    ":actor published privacy policy version :version": ":actor hat Version :version der Datenschutzerklärung veröffentlicht",
+    "Version :version, published :date": "Version :version, veröffentlicht am :date",
+    "This server has not published a privacy policy yet.": "Dieser Server hat noch keine Datenschutzerklärung veröffentlicht."
 }

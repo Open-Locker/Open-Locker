@@ -46,14 +46,23 @@ collected.
    component).
 5. There is no acceptance. Publishing a new version sends no emails and does
    not lock users out.
-6. The URL in the store listings stays a page on the website for
-   open-locker.cloud. The backend gets no public HTML page, so the rule
-   "API-only, no public views except the admin panel" stays.
+6. `GET /privacy-policy` (web, not `/api`) shows the same current version as
+   a public HTML page, without authentication and throttled like the API.
+   The backend removes scripts, event handlers and unsafe URLs from the HTML
+   before it renders it. It answers 404 with a short notice when nothing is
+   published. This URL goes into both store listings, for example
+   `https://open-locker.cloud/privacy-policy`. Like the password reset page
+   (ADR-0003) and the email verification page (ADR-0011, ADR-0012), it is an
+   exception to "API-only, no public views except the admin panel".
+7. The privacy policy on open-locker.org covers only the website and links to
+   the service's page.
 
 ## Rationale
 
 - The text comes from the server that processes the data, so it is correct for
   open-locker.cloud and for self-hosted servers.
+- The admin publishes the text once. The app, the public page and the store
+  listings show the same version, so there is no second copy to keep in step.
 - A change to the text needs no app release.
 - The event-sourced path matches the terms and puts each publication in the
   audit log with its actor, at no extra cost.
@@ -79,12 +88,14 @@ collected.
 - Why not chosen: more risk in a security-relevant gate than a small separate
   document.
 
-### Alternative C: A public HTML page in the backend
+### Alternative C: Store URL on the website
 
-- Pros: one URL for the stores and the app.
-- Cons: breaks the API-only rule and adds a second rendering path.
-- Why not chosen: the app renders the API response; the store URL can stay on
-  the website.
+- Pros: no public HTML page in the backend.
+- Cons: a second copy of the text for open-locker.cloud that the operator must
+  keep the same as the server's; a self-hoster who publishes the app needs a
+  website of their own.
+- Why not chosen: the backend already has public pages for the same reason
+  (ADR-0003, ADR-0011), and one copy of the text is safer than two.
 
 ## Consequences
 
@@ -95,15 +106,15 @@ collected.
 
 ### Negative
 
-- One more public, unauthenticated endpoint.
-- The store URL (website) and the in-app text (server) are two copies for
-  open-locker.cloud. The operator must keep them the same.
+- One more public, unauthenticated endpoint and one more public page.
+- Two renderers for the same HTML: the app (DOMPurify) and the page (the
+  backend's HTML sanitizer).
 
 ### Risks
 
-- The endpoint returns admin-written HTML. The app sanitizes it with DOMPurify
-  before display, the same as the terms. The content is public by design, so it
-  must not contain secrets.
+- The endpoint and the page return admin-written HTML. The app sanitizes it
+  with DOMPurify, the same as the terms; the page sanitizes it on the server.
+  The content is public by design, so it must not contain secrets.
 - A server without a published privacy policy shows "This server has not
   published a privacy policy." Operators must publish one before they invite
   users.
@@ -113,18 +124,23 @@ collected.
 1. Deploy the backend. The migration creates an empty
    `privacy_policy_versions` table.
 2. Publish the first version in the admin panel.
-3. Release the app. Older app versions ignore the endpoint.
+3. Enter `https://<server>/privacy-policy` as the privacy policy URL in App
+   Store Connect and in the Play Console.
+4. Release the app. Older app versions ignore the endpoint.
 
 To roll back, remove the app button and the route. The stored events stay.
 
 ## Confirmation
 
-- `PrivacyPolicyControllerTest`: the endpoint answers without a token, returns
+- `PrivacyPolicyTest`: the endpoint answers without a token, returns
   the newest version, and returns 404 when nothing is published.
-- `PrivacyPolicyServiceTest`: publishing numbers versions in sequence, keeps
-  old versions unchanged, and records the audited stored event.
-- `PrivacyPolicyVersionResourceTest`: only users with `system.configure` reach
-  the admin page, and its action publishes a version.
+- `PrivacyPolicyTest`: publishing numbers versions in sequence, keeps old
+  versions unchanged, records the audited stored event and notifies nobody;
+  only users with `system.configure` reach the admin page, and its action
+  publishes a version.
+- `PrivacyPolicyTest`: the public page answers without login, shows the newest
+  version, removes scripts and event handlers, and answers 404 when nothing is
+  published.
 - `privacyPolicyState.test.ts` (mobile): the screen state maps loading, 404,
   other errors and content correctly.
 - Bench check: on the emulator, the sign-in screen opens the privacy policy of

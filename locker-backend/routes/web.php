@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\PrivacyPolicyPageController;
+use App\Http\Middleware\SetLocale;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Route;
@@ -10,6 +12,11 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function () {
     return view('welcome');
 });
+
+// Public, and the URL for the app store listings (ADR-0090).
+Route::get('/privacy-policy', PrivacyPolicyPageController::class)
+    ->middleware([SetLocale::class, 'throttle:60,1'])
+    ->name('privacy-policy.page');
 
 Route::get('/reset-password', function (Request $request) {
     return view('auth.reset-password', [

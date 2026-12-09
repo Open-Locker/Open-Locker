@@ -114,4 +114,39 @@ class PrivacyPolicyTest extends TestCase
         $this->assertTrue(PrivacyPolicyVersionResource::canAccess());
         $this->get(PrivacyPolicyVersionResource::getUrl('index'))->assertOk();
     }
+
+    public function test_public_page_shows_the_newest_version_without_login(): void
+    {
+        $service = app(PrivacyPolicyService::class);
+        $service->publish('<p>First text</p>');
+        $service->publish('<h2>Controller</h2><p>Second text</p>');
+
+        $this->get('/privacy-policy')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'text/html; charset=UTF-8')
+            ->assertSee('<h2>Controller</h2>', escape: false)
+            ->assertSee('Second text')
+            ->assertDontSee('First text');
+    }
+
+    public function test_public_page_removes_scripts_and_event_handlers(): void
+    {
+        app(PrivacyPolicyService::class)->publish(
+            '<p onclick="steal()">Text</p><script>alert(1)</script><a href="javascript:alert(2)">x</a>'
+        );
+
+        $response = $this->get('/privacy-policy')->assertOk();
+
+        $response->assertSee('Text');
+        $response->assertDontSee('<script>', escape: false);
+        $response->assertDontSee('onclick', escape: false);
+        $response->assertDontSee('javascript:', escape: false);
+    }
+
+    public function test_public_page_answers_404_when_nothing_is_published(): void
+    {
+        $this->get('/privacy-policy')
+            ->assertNotFound()
+            ->assertSee(__('This server has not published a privacy policy yet.'));
+    }
 }
