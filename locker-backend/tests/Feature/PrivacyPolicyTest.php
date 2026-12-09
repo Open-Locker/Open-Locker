@@ -229,14 +229,24 @@ class PrivacyPolicyTest extends TestCase
         $this->assertSame('2026-12-01 10:00:00', $version->created_at?->toDateTimeString());
     }
 
-    public function test_replay_of_the_privacy_policy_aggregate_alone_keeps_the_policy(): void
+    public function test_replay_of_the_privacy_policy_aggregate_alone_keeps_author_and_created_at(): void
     {
-        self::publishPrivacyPolicy('<p>Text</p>');
+        $author = User::factory()->create();
+        $publisher = User::factory()->create();
+        $service = app(PrivacyPolicyService::class);
+
+        $this->travelTo('2026-12-01 10:00:00');
+        $draft = $service->createDraft('<p>Text</p>', $author);
+        $this->travelTo('2026-12-02 10:00:00');
+        $service->publishDraft($draft, $publisher);
+        $this->travelTo('2026-12-09 12:00:00');
 
         $this->replayPrivacyPolicy(aggregateUuid: EloquentStoredEvent::query()->sole()->aggregate_uuid);
 
-        $this->getJson('/api/privacy-policy')->assertJsonPath('content', '<p>Text</p>');
-        $this->assertSame(1, PrivacyPolicyVersion::query()->count());
+        $version = PrivacyPolicyVersion::query()->sole();
+        $this->assertSame('<p>Text</p>', $version->content);
+        $this->assertSame($author->id, $version->created_by_user_id);
+        $this->assertSame('2026-12-01 10:00:00', $version->created_at?->toDateTimeString());
     }
 
     public function test_replay_of_another_aggregate_keeps_the_policy(): void
