@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ActivityIndicator, HelperText, Surface, Text, useTheme } from 'react-native-paper';
+import { ActivityIndicator, HelperText, Text, useTheme } from 'react-native-paper';
 
 import TermsHtml from '@/src/features/terms/TermsHtml';
 import { isOpenableTermsLink } from '@/src/features/terms/termsLink';
@@ -156,10 +156,7 @@ export default function TermsScreen() {
       >
         {/* No ScrollView: Android WebViews keep swipes from a parent ScrollView, so the terms scroll inside the WebView and the buttons stay visible. */}
         <View style={styles.container}>
-          <Surface
-            style={[styles.contentCard, { backgroundColor: theme.colors.surface }]}
-            elevation={1}
-          >
+          <View style={styles.content}>
             <Text variant="bodySmall" style={styles.metaText}>
               {[
                 currentTerms?.version ? t('terms.version', { value: currentTerms.version }) : null,
@@ -175,7 +172,7 @@ export default function TermsScreen() {
             {currentTerms?.content ? (
               <TermsHtml
                 html={currentTerms.content}
-                textColor={theme.colors.onSurface}
+                textColor={theme.colors.onBackground}
                 linkColor={theme.colors.primary}
                 // Android WebViews already scale text with the system font size; iOS WebViews do not.
                 fontScale={Platform.OS === 'ios' ? fontScale : 1}
@@ -191,7 +188,7 @@ export default function TermsScreen() {
                 {t('terms.noContent', { documentName: currentDocumentName })}
               </Text>
             )}
-          </Surface>
+          </View>
 
           {termsErrorMessage ? <HelperText type="error">{termsErrorMessage}</HelperText> : null}
           {submitError ? <HelperText type="error">{submitError}</HelperText> : null}
@@ -223,10 +220,8 @@ const styles = StyleSheet.create({
     paddingBottom: OPEN_LOCKER_DESIGN_TOKENS.spacing.xl,
     gap: OPEN_LOCKER_DESIGN_TOKENS.spacing.sm,
   },
-  contentCard: {
+  content: {
     flex: 1,
-    padding: OPEN_LOCKER_DESIGN_TOKENS.spacing.md,
-    borderRadius: OPEN_LOCKER_DESIGN_TOKENS.radius.md,
     gap: OPEN_LOCKER_DESIGN_TOKENS.spacing.sm,
   },
   metaText: { opacity: 0.7 },
