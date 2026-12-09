@@ -96,6 +96,7 @@ class PrivacyPolicyVersionResource extends Resource
                 Action::make('editDraft')
                     ->label(__('Edit draft'))
                     ->icon('heroicon-o-pencil-square')
+                    ->slideOver()
                     ->visible(fn (PrivacyPolicyVersion $record): bool => ! $record->is_published)
                     ->form([
                         RichEditor::make('content')

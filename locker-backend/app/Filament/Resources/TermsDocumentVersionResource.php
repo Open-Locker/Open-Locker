@@ -96,6 +96,7 @@ class TermsDocumentVersionResource extends Resource
                 Action::make('editDraft')
                     ->label(__('Edit draft'))
                     ->icon('heroicon-o-pencil-square')
+                    ->slideOver()
                     ->visible(fn (TermsDocumentVersion $record): bool => ! $record->is_published)
                     ->form([
                         RichEditor::make('content')

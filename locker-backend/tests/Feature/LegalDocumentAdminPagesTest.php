@@ -11,9 +11,12 @@ use App\Models\TermsDocumentVersion;
 use App\Models\User;
 use App\Services\PrivacyPolicyService;
 use App\Services\TermsService;
+use Filament\Actions\Action;
 use Filament\Actions\Testing\TestAction;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -106,5 +109,49 @@ class LegalDocumentAdminPagesTest extends TestCase
             ->assertActionHidden(TestAction::make('editDraft')->table($published))
             ->assertActionHidden(TestAction::make('view')->table($draft))
             ->assertActionVisible(TestAction::make('editDraft')->table($draft));
+    }
+
+    /**
+     * @return iterable<string, array{class-string, callable(): array{Model, Model}}>
+     */
+    public static function legalDocumentPages(): iterable
+    {
+        yield 'terms' => [
+            ListTermsDocumentVersions::class,
+            fn (): array => [
+                app(TermsService::class)->publishNewVersion('<p>Published</p>'),
+                app(TermsService::class)->createDraftVersion('<p>Draft</p>'),
+            ],
+        ];
+        yield 'privacy policy' => [
+            ListPrivacyPolicyVersions::class,
+            fn (): array => [
+                app(PrivacyPolicyService::class)->publish('<p>Published</p>'),
+                app(PrivacyPolicyService::class)->createDraft('<p>Draft</p>'),
+            ],
+        ];
+    }
+
+    #[DataProvider('legalDocumentPages')]
+    public function test_view_and_edit_open_in_the_same_side_panel_as_create(string $page, callable $records): void
+    {
+        [$published, $draft] = $records();
+        $component = Livewire::actingAs($this->admin())->test($page);
+
+        $mounted = fn (TestAction|string $action): Action => $component
+            ->mountAction($action)
+            ->instance()
+            ->getMountedAction();
+
+        $this->assertTrue($mounted('createDraftVersion')->isModalSlideOver());
+        $component->unmountAction();
+
+        $view = $mounted(TestAction::make('view')->table($published));
+        $this->assertTrue($view->isModalSlideOver());
+        // The X in the panel header closes it. No extra Close button.
+        $this->assertSame([], $view->getVisibleModalFooterActions());
+        $component->unmountAction();
+
+        $this->assertTrue($mounted(TestAction::make('editDraft')->table($draft))->isModalSlideOver());
     }
 }

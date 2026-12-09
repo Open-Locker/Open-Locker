@@ -16,7 +16,8 @@ use Illuminate\Support\Str;
 final class LegalDocumentActions
 {
     /**
-     * Read-only view of a published version. Drafts use "Edit draft" instead.
+     * Read-only view of a published version, in the same side panel as
+     * "Create or update draft". Drafts use "Edit draft" instead.
      */
     public static function view(): Action
     {
@@ -28,7 +29,8 @@ final class LegalDocumentActions
             ->modalContent(fn (Model $record): HtmlString => new HtmlString(
                 '<div class="fi-prose">'.Str::sanitizeHtml((string) $record->getAttribute('content')).'</div>'
             ))
-            ->modalSubmitAction(false)
-            ->modalCancelActionLabel(__('Close'));
+            ->slideOver()
+            // The X in the panel header closes it.
+            ->modalFooterActions([]);
     }
 }
