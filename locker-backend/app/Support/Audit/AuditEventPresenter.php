@@ -305,6 +305,10 @@ class AuditEventPresenter
                 'version' => $p['version'] ?? '-',
                 'document' => $p['documentId'] ?? '-',
             ]),
+            'PrivacyPolicyVersionPublished' => __(':actor published privacy policy version :version', [
+                'actor' => $this->user($p['publishedByUserId'] ?? null),
+                'version' => $p['version'] ?? '-',
+            ]),
             'UserAcceptedTermsVersion' => __(':user accepted terms version :version', [
                 'user' => $this->user($p['userId'] ?? null),
                 'version' => $p['version'] ?? '-',

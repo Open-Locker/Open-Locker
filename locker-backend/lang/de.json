@@ -636,5 +636,16 @@
     "The unlock pulse was sent but the door did not open.": "Der Entriegelungsimpuls wurde gesendet, aber die Tür hat sich nicht geöffnet.",
     "This may indicate a break-in, tampering, a faulty lock, or a failing door sensor.": "Das kann auf einen Einbruch, eine Manipulation, ein defektes Schloss oder einen ausfallenden Türsensor hindeuten.",
     "This user cannot be deleted.": "Dieser Benutzer kann nicht gelöscht werden.",
-    "Unlock pulse sent to compartment :compartment": "Entriegelungsimpuls an Fach :compartment gesendet"
+    "Unlock pulse sent to compartment :compartment": "Entriegelungsimpuls an Fach :compartment gesendet",
+    "Privacy policy": "Datenschutzerklärung",
+    "privacy policy version": "Version der Datenschutzerklärung",
+    "privacy policy versions": "Versionen der Datenschutzerklärung",
+    "Publish new version": "Neue Version veröffentlichen",
+    "Publish a new privacy policy version": "Neue Version der Datenschutzerklärung veröffentlichen",
+    "The app shows the newest version to everyone, also before sign-in. Published versions cannot be changed. Users do not need to accept it.": "Die App zeigt allen die neueste Version, auch vor der Anmeldung. Veröffentlichte Versionen sind unveränderbar. Nutzer müssen nicht zustimmen.",
+    "Starts with the newest version so you can edit only what changed.": "Beginnt mit der neuesten Version, damit du nur Änderungen bearbeiten musst.",
+    "Published by": "Veröffentlicht von",
+    "No privacy policy available": "Keine Datenschutzerklärung verfügbar",
+    "Privacy policy version published": "Version der Datenschutzerklärung veröffentlicht",
+    ":actor published privacy policy version :version": ":actor hat Version :version der Datenschutzerklärung veröffentlicht"
 }

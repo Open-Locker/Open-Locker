@@ -6,12 +6,18 @@ use App\Http\Controllers\AppInfoController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CompartmentController;
 use App\Http\Controllers\Mqtt\MosquittoAuthController;
+use App\Http\Controllers\PrivacyPolicyController;
 use App\Http\Controllers\TermsController;
 use App\Http\Middleware\VerifyMosqHttpAuth;
 use Illuminate\Support\Facades\Route;
 
 // Publicly accessible route for API identification
 Route::get('identify', [AppInfoController::class, 'identify'])->name('api.identify');
+
+// Public, so people can read it before they sign in (ADR-0090).
+Route::get('privacy-policy', [PrivacyPolicyController::class, 'current'])
+    ->middleware('throttle:60,1')
+    ->name('privacy-policy.current');
 
 Route::controller(AuthController::class)->group(function () {
     Route::post('login', 'login')->middleware(['throttle:6,1'])->name('auth.login');
