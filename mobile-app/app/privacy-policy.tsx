@@ -2,7 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Linking, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ActivityIndicator, HelperText, Surface, Text, useTheme } from 'react-native-paper';
+import { ActivityIndicator, HelperText, Text, useTheme } from 'react-native-paper';
 
 import { getApiBaseUrl } from '@/src/api/baseUrl';
 import { privacyPolicyState } from '@/src/features/privacy/privacyPolicyState';
@@ -53,13 +53,10 @@ export default function PrivacyPolicyScreen() {
         </Text>
 
         {state.kind === 'ready' ? (
-          <Surface
-            style={[styles.contentCard, { backgroundColor: theme.colors.surface }]}
-            elevation={1}
-          >
+          <View style={styles.content}>
             <TermsHtml
               html={state.policy.content}
-              textColor={theme.colors.onSurface}
+              textColor={theme.colors.onBackground}
               linkColor={theme.colors.primary}
               // Android WebViews already scale text with the system font size; iOS WebViews do not.
               fontScale={Platform.OS === 'ios' ? fontScale : 1}
@@ -70,7 +67,7 @@ export default function PrivacyPolicyScreen() {
               }}
               dom={{ style: { flex: 1 } }}
             />
-          </Surface>
+          </View>
         ) : null}
 
         {state.kind === 'notPublished' ? (
@@ -101,11 +98,7 @@ const styles = StyleSheet.create({
     paddingBottom: OPEN_LOCKER_DESIGN_TOKENS.spacing.xl,
     gap: OPEN_LOCKER_DESIGN_TOKENS.spacing.sm,
   },
-  contentCard: {
-    flex: 1,
-    padding: OPEN_LOCKER_DESIGN_TOKENS.spacing.md,
-    borderRadius: OPEN_LOCKER_DESIGN_TOKENS.radius.md,
-  },
+  content: { flex: 1 },
   metaText: { opacity: 0.7 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });

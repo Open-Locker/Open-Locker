@@ -10,12 +10,9 @@
     <style>
         :root {
             color-scheme: light;
-            --page-bg: #f5f7fb;
-            --surface: #ffffff;
             --text: #111827;
             --text-muted: #6b7280;
             --primary: #5b50d6;
-            --shadow: 0 24px 48px rgba(15, 23, 42, 0.12);
         }
 
         * {
@@ -25,27 +22,14 @@
         body {
             margin: 0;
             font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-            background:
-                radial-gradient(circle at top, rgba(91, 80, 214, 0.12), transparent 30%),
-                linear-gradient(180deg, #f8f9ff 0%, var(--page-bg) 100%);
+            background: #ffffff;
             color: var(--text);
         }
 
         main {
-            min-height: 100vh;
-            display: flex;
-            justify-content: center;
-            padding: 24px 16px;
-        }
-
-        .panel {
-            width: min(100%, 760px);
-            align-self: flex-start;
-            background: var(--surface);
-            border: 1px solid rgba(91, 80, 214, 0.12);
-            border-radius: 24px;
-            box-shadow: var(--shadow);
-            padding: 28px;
+            max-width: 760px;
+            margin: 0 auto;
+            padding: 32px 16px 48px;
         }
 
         .brand {
@@ -100,7 +84,7 @@
 </head>
 <body>
 <main>
-    <article class="panel" aria-label="{{ __('Privacy policy') }}">
+    <article aria-label="{{ __('Privacy policy') }}">
         <div class="brand">
             @include('filament.brand')
         </div>
