@@ -20,6 +20,12 @@ class TermsCurrentResource extends JsonResource
         return [
             /** The app translates the document name from the type. */
             'type' => LegalDocumentType::Terms,
+            /**
+             * The translated name. Apps that read `type` do not need it.
+             *
+             * @var string
+             */
+            'document_name' => LegalDocumentType::Terms->label(),
             'version' => $this->resource->version,
             'content' => $this->resource->content,
             'published_at' => $this->resource->published_at,

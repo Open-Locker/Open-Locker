@@ -13,6 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use LogicException;
 use Spatie\EventSourcing\StoredEvents\Models\EloquentStoredEvent;
+use Tests\Support\PublishesPrivacyPolicy;
 use Tests\TestCase;
 
 /**
@@ -20,6 +21,7 @@ use Tests\TestCase;
  */
 class PrivacyPolicyTest extends TestCase
 {
+    use PublishesPrivacyPolicy;
     use RefreshDatabase;
 
     public function test_endpoint_returns_404_when_no_privacy_policy_is_published(): void
@@ -31,9 +33,8 @@ class PrivacyPolicyTest extends TestCase
 
     public function test_endpoint_returns_the_newest_version_without_authentication(): void
     {
-        $service = app(PrivacyPolicyService::class);
-        $service->publish('<p>First</p>');
-        $service->publish('<p>Second</p>');
+        self::publishPrivacyPolicy('<p>First</p>');
+        self::publishPrivacyPolicy('<p>Second</p>');
 
         $this->getJson('/api/privacy-policy')
             ->assertOk()
@@ -46,10 +47,9 @@ class PrivacyPolicyTest extends TestCase
     public function test_publishing_numbers_versions_and_keeps_older_versions_unchanged(): void
     {
         $admin = User::factory()->create();
-        $service = app(PrivacyPolicyService::class);
 
-        $first = $service->publish('<p>First</p>', $admin);
-        $second = $service->publish('<p>Second</p>', $admin);
+        $first = self::publishPrivacyPolicy('<p>First</p>', $admin);
+        $second = self::publishPrivacyPolicy('<p>Second</p>', $admin);
 
         $this->assertSame(1, $first->version);
         $this->assertSame(2, $second->version);
@@ -63,7 +63,7 @@ class PrivacyPolicyTest extends TestCase
         Notification::fake();
         $admin = User::factory()->create();
 
-        app(PrivacyPolicyService::class)->publish('<p>Text</p>', $admin);
+        self::publishPrivacyPolicy('<p>Text</p>', $admin);
 
         $stored = EloquentStoredEvent::query()
             ->where('event_class', PrivacyPolicyVersionPublished::class)
@@ -78,7 +78,7 @@ class PrivacyPolicyTest extends TestCase
         $user = User::factory()->create();
         $token = $user->createToken('auth_token')->plainTextToken;
 
-        app(PrivacyPolicyService::class)->publish('<p>Text</p>');
+        self::publishPrivacyPolicy('<p>Text</p>');
 
         $this->withHeaders(['Authorization' => 'Bearer '.$token])
             ->getJson('/api/user')
@@ -102,9 +102,8 @@ class PrivacyPolicyTest extends TestCase
 
     public function test_public_page_shows_the_newest_version_without_login(): void
     {
-        $service = app(PrivacyPolicyService::class);
-        $service->publish('<p>First text</p>');
-        $service->publish('<h2>Controller</h2><p>Second text</p>');
+        self::publishPrivacyPolicy('<p>First text</p>');
+        self::publishPrivacyPolicy('<h2>Controller</h2><p>Second text</p>');
 
         $this->get('/privacy-policy')
             ->assertOk()
@@ -116,7 +115,7 @@ class PrivacyPolicyTest extends TestCase
 
     public function test_public_page_removes_scripts_and_event_handlers(): void
     {
-        app(PrivacyPolicyService::class)->publish(
+        self::publishPrivacyPolicy(
             '<p onclick="steal()">Text</p><script>alert(1)</script><a href="javascript:alert(2)">x</a>'
         );
 
@@ -165,7 +164,7 @@ class PrivacyPolicyTest extends TestCase
     public function test_the_next_draft_gets_the_next_version_number(): void
     {
         $service = app(PrivacyPolicyService::class);
-        $service->publish('<p>One</p>');
+        self::publishPrivacyPolicy('<p>One</p>');
 
         $this->assertSame(2, $service->createDraft('<p>Two</p>')->version);
     }
@@ -173,7 +172,7 @@ class PrivacyPolicyTest extends TestCase
     public function test_a_published_version_cannot_be_edited_or_published_again(): void
     {
         $service = app(PrivacyPolicyService::class);
-        $published = $service->publish('<p>Text</p>');
+        $published = self::publishPrivacyPolicy('<p>Text</p>');
 
         try {
             $service->updateDraft($published, '<p>Changed</p>');

@@ -579,6 +579,8 @@ export type CurrentTerms = {
     | `terms` <br/> Users must accept it before they use compartments. |
     | `privacy_policy` <br/> Users only read it, also before they sign in. | */
   type: LegalDocumentType;
+  /** The translated name. Apps that read `type` do not need it. */
+  document_name: string;
   version: string;
   content: string;
   published_at: string;

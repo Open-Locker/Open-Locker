@@ -91,12 +91,4 @@ class PrivacyPolicyService
 
         return $draft->refresh();
     }
-
-    /**
-     * Create a draft and publish it in one step.
-     */
-    public function publish(string $content, ?User $actor = null): PrivacyPolicyVersion
-    {
-        return $this->publishDraft($this->createDraft($content, $actor), $actor);
-    }
 }

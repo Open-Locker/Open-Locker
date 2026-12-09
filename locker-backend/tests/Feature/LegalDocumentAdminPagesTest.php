@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Filament\Resources\PrivacyPolicyVersionResource\Pages\ListPrivacyPolicyVersions;
 use App\Filament\Resources\PrivacyPolicyVersionResource;
+use App\Filament\Resources\PrivacyPolicyVersionResource\Pages\ListPrivacyPolicyVersions;
 use App\Filament\Resources\TermsDocumentVersionResource;
 use App\Filament\Resources\TermsDocumentVersionResource\Pages\ListTermsDocumentVersions;
 use App\Models\PrivacyPolicyVersion;
@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\PublishesPrivacyPolicy;
 use Tests\TestCase;
 
 /**
@@ -27,6 +28,7 @@ use Tests\TestCase;
  */
 class LegalDocumentAdminPagesTest extends TestCase
 {
+    use PublishesPrivacyPolicy;
     use RefreshDatabase;
 
     private function admin(): User
@@ -76,7 +78,7 @@ class LegalDocumentAdminPagesTest extends TestCase
     public function test_privacy_policy_rows_offer_view_when_published_and_edit_when_draft(): void
     {
         $service = app(PrivacyPolicyService::class);
-        $published = $service->publish('<p>Published</p>');
+        $published = self::publishPrivacyPolicy('<p>Published</p>');
         $draft = $service->createDraft('<p>Draft</p>');
 
         Livewire::actingAs($this->admin())
@@ -146,7 +148,7 @@ class LegalDocumentAdminPagesTest extends TestCase
         yield 'privacy policy' => [
             ListPrivacyPolicyVersions::class,
             fn (): array => [
-                app(PrivacyPolicyService::class)->publish('<p>Published</p>'),
+                self::publishPrivacyPolicy('<p>Published</p>'),
                 app(PrivacyPolicyService::class)->createDraft('<p>Draft</p>'),
             ],
         ];

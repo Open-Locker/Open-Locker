@@ -108,8 +108,9 @@ class TermsControllerTest extends TestCase
                 'content' => '<p>Current Terms</p>',
                 'current_accepted' => false,
             ])
-            // The app translates the name from the type. Admins cannot set it.
-            ->assertJsonMissingPath('document_name');
+            // Apps built before `type` existed still read document_name, so
+            // it stays, as the translated name. Admins cannot set it.
+            ->assertJsonPath('document_name', __('Terms and conditions'));
     }
 
     public function test_terms_email_uses_the_translated_document_name(): void
