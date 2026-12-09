@@ -17,7 +17,7 @@ function errorStatus(error: unknown): string | null {
   return String(error.status);
 }
 
-/** What the privacy policy screen shows for the result of `GET /privacy-policy` (ADR-0090). */
+/** What the privacy policy screen shows for the result of `GET /privacy-policy`. */
 export function privacyPolicyState({ isLoading, data, error }: Query): PrivacyPolicyState {
   if (isLoading) return { kind: 'loading' };
 

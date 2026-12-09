@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\HtmlString;
 
 /**
- * Versions of the server's privacy policy (ADR-0090). Published versions are
+ * Versions of the server's privacy policy. Published versions are
  * immutable, so the page only lists them and publishes new ones.
  */
 class PrivacyPolicyVersionResource extends Resource

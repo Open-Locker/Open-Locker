@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * One published, immutable version of the server's privacy policy (ADR-0090).
+ * One published, immutable version of the server's privacy policy.
  * Written only by {@see PrivacyPolicyProjector}.
  */
 class PrivacyPolicyVersion extends Model

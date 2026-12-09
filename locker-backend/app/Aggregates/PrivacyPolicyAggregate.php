@@ -10,7 +10,7 @@ use Ramsey\Uuid\Uuid;
 
 /**
  * The server has exactly one privacy policy, so one aggregate holds all of its
- * versions and hands out the version numbers (ADR-0090).
+ * versions and hands out the version numbers.
  */
 class PrivacyPolicyAggregate extends TransactionalAggregateRoot
 {

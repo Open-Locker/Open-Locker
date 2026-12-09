@@ -13,7 +13,7 @@ Route::get('/', function () {
     return view('welcome');
 });
 
-// Public, and the URL for the app store listings (ADR-0090).
+// Public, and the URL for the app store listings.
 Route::get('/privacy-policy', PrivacyPolicyPageController::class)
     ->middleware([SetLocale::class, 'throttle:60,1'])
     ->name('privacy-policy.page');

@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Route;
 // Publicly accessible route for API identification
 Route::get('identify', [AppInfoController::class, 'identify'])->name('api.identify');
 
-// Public, so people can read it before they sign in (ADR-0090).
+// Public, so people can read it before they sign in.
 Route::get('privacy-policy', [PrivacyPolicyController::class, 'current'])
     ->middleware('throttle:60,1')
     ->name('privacy-policy.current');

@@ -13,7 +13,7 @@ import { OPEN_LOCKER_DESIGN_TOKENS } from '@/src/theme/tokens';
 import { AppButton } from '@/src/ui';
 
 /**
- * The privacy policy of the selected server (ADR-0090). Each operator publishes
+ * The privacy policy of the selected server. Each operator publishes
  * their own, so the text comes from the server, not from the app. Reachable
  * before and after sign-in.
  */

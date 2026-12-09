@@ -9,7 +9,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Str;
 
 /**
- * The public web page of the server's privacy policy (ADR-0090). Its URL is
+ * The public web page of the server's privacy policy. Its URL is
  * the one for the app store listings, so each server has its own.
  */
 class PrivacyPolicyPageController extends Controller

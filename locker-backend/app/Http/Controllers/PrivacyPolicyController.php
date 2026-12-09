@@ -16,7 +16,7 @@ class PrivacyPolicyController extends Controller
     /**
      * Return this server's current privacy policy.
      *
-     * Public, so people can read it before they sign in (ADR-0090).
+     * Public, so people can read it before they sign in.
      *
      * @unauthenticated
      */

@@ -9,7 +9,7 @@ use App\Models\PrivacyPolicyVersion;
 use App\Models\User;
 
 /**
- * The server's own privacy policy (ADR-0090). Unlike the terms, nobody accepts
+ * The server's own privacy policy. Unlike the terms, nobody accepts
  * it: users read it, also before they sign in.
  */
 class PrivacyPolicyService

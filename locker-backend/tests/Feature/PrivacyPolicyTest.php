@@ -17,7 +17,7 @@ use Spatie\EventSourcing\StoredEvents\Models\EloquentStoredEvent;
 use Tests\TestCase;
 
 /**
- * ADR-0090: each server publishes its own privacy policy, readable without login.
+ * Each server publishes its own privacy policy, readable without login.
  */
 class PrivacyPolicyTest extends TestCase
 {
