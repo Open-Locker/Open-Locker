@@ -302,8 +302,6 @@
     "Last opened at": "Zuletzt geöffnet am",
     "Last status update": "Letztes Statusupdate",
     "Legal and system-wide configuration resources.": "Rechtliche und systemweite Konfigurationsressourcen.",
-    "legal document version": "Rechtsdokumentversion",
-    "legal document versions": "Rechtsdokumentversionen",
     "length": "Länge",
     "Length Required": "Längenangabe erforderlich",
     "Like": "Wie",
@@ -513,7 +511,6 @@
     "Technical configuration (Modbus slave_id/address, provisioning, heartbeat).": "Technische Konfiguration (Modbus Slave-ID/Adresse, Bereitstellung, Heartbeat).",
     "Temporary Redirect": "Temporäre Weiterleitung",
     "Terms & Legal": "Bedingungen & Rechtliches",
-    "Terms & Policies": "Nutzungsbedingungen",
     "Terms accepted": "Bedingungen akzeptiert",
     "Terms accepted successfully": "Nutzungsbedingungen erfolgreich akzeptiert",
     "Terms document created": "Bedingungsdokument erstellt",
@@ -645,5 +642,8 @@
     "Version :version, published :date": "Version :version, veröffentlicht am :date",
     "This server has not published a privacy policy yet.": "Dieser Server hat noch keine Datenschutzerklärung veröffentlicht.",
     "The app and the public page show the newest published version to everyone, also before sign-in. Published versions cannot be changed. Users do not need to accept it.": "Die App und die öffentliche Seite zeigen allen die neueste veröffentlichte Version, auch vor der Anmeldung. Veröffentlichte Versionen sind unveränderbar. Nutzer müssen nicht zustimmen.",
-    "Terms of use": "Nutzungsbedingungen"
+    "Terms and conditions": "Nutzungsbedingungen",
+    "terms and conditions version": "Version der Nutzungsbedingungen",
+    "terms and conditions versions": "Versionen der Nutzungsbedingungen",
+    "This server has not published terms and conditions yet.": "Dieser Server hat noch keine Nutzungsbedingungen veröffentlicht."
 }

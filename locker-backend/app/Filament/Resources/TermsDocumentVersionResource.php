@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Enums\LegalDocumentType;
 use App\Enums\Permission;
 use App\Filament\Resources\TermsDocumentVersionResource\Pages;
 use App\Filament\Support\LegalDocumentActions;
@@ -37,7 +38,7 @@ class TermsDocumentVersionResource extends Resource
 
     public static function getNavigationLabel(): string
     {
-        return __('Terms & Policies');
+        return __('Terms and conditions');
     }
 
     public static function getNavigationGroup(): ?string
@@ -45,14 +46,19 @@ class TermsDocumentVersionResource extends Resource
         return __('Docs/Legal');
     }
 
+    public static function getBreadcrumb(): string
+    {
+        return LegalDocumentType::Terms->label();
+    }
+
     public static function getModelLabel(): string
     {
-        return __('legal document version');
+        return __('terms and conditions version');
     }
 
     public static function getPluralModelLabel(): string
     {
-        return __('legal document versions');
+        return __('terms and conditions versions');
     }
 
     public static function form(Schema $form): Schema

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\PrivacyPolicyVersionResource\Pages;
 
+use App\Enums\LegalDocumentType;
 use App\Filament\Resources\PrivacyPolicyVersionResource;
 use App\Models\PrivacyPolicyVersion;
 use App\Models\User;
@@ -19,6 +20,11 @@ use Throwable;
 class ListPrivacyPolicyVersions extends ListRecords
 {
     protected static string $resource = PrivacyPolicyVersionResource::class;
+
+    public function getTitle(): string
+    {
+        return LegalDocumentType::PrivacyPolicy->label();
+    }
 
     protected function getHeaderActions(): array
     {

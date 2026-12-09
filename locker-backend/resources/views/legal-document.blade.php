@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ __('Privacy policy') }} - {{ config('app.name', 'Open Locker') }}</title>
+    <title>{{ $type->label() }} - {{ config('app.name', 'Open Locker') }}</title>
     <link rel="icon" type="image/svg+xml" href="{{ asset('storage/assets/logo.svg') }}">
     <link rel="apple-touch-icon" href="{{ asset('storage/assets/logo.svg') }}">
 
@@ -84,7 +84,7 @@
 </head>
 <body>
 <main>
-    <article aria-label="{{ __('Privacy policy') }}">
+    <article aria-label="{{ $type->label() }}">
         <div class="brand">
             @include('filament.brand')
         </div>
@@ -101,8 +101,8 @@
                 {!! $content !!}
             </div>
         @else
-            <h1>{{ __('Privacy policy') }}</h1>
-            <p class="empty">{{ __('This server has not published a privacy policy yet.') }}</p>
+            <h1>{{ $type->label() }}</h1>
+            <p class="empty">{{ $type->notPublishedText() }}</p>
         @endif
     </article>
 </main>

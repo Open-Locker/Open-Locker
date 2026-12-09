@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Enums\LegalDocumentType;
 use App\Enums\Permission;
 use App\Filament\Resources\PrivacyPolicyVersionResource\Pages;
 use App\Filament\Support\LegalDocumentActions;
@@ -46,6 +47,11 @@ class PrivacyPolicyVersionResource extends Resource
     public static function getNavigationGroup(): ?string
     {
         return __('Docs/Legal');
+    }
+
+    public static function getBreadcrumb(): string
+    {
+        return LegalDocumentType::PrivacyPolicy->label();
     }
 
     public static function getModelLabel(): string

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Filament\Resources\PrivacyPolicyVersionResource\Pages\ListPrivacyPolicyVersions;
+use App\Filament\Resources\PrivacyPolicyVersionResource;
+use App\Filament\Resources\TermsDocumentVersionResource;
 use App\Filament\Resources\TermsDocumentVersionResource\Pages\ListTermsDocumentVersions;
 use App\Models\PrivacyPolicyVersion;
 use App\Models\TermsDocumentVersion;
@@ -85,6 +87,24 @@ class LegalDocumentAdminPagesTest extends TestCase
             ->assertActionHidden(TestAction::make('view')->table($draft))
             ->assertActionVisible(TestAction::make('editDraft')->table($draft))
             ->assertActionVisible(TestAction::make('publishDraft')->table($draft));
+    }
+
+    public function test_pages_are_named_after_their_document(): void
+    {
+        $admin = $this->admin();
+
+        $terms = Livewire::actingAs($admin)->test(ListTermsDocumentVersions::class)->instance();
+        $privacy = Livewire::actingAs($admin)->test(ListPrivacyPolicyVersions::class)->instance();
+
+        // The panel may run in German, so compare in the current language.
+        $termsName = __('Terms and conditions');
+        $this->assertSame($termsName, $terms->getTitle());
+        $this->assertSame($termsName, TermsDocumentVersionResource::getNavigationLabel());
+        $this->assertSame($termsName, TermsDocumentVersionResource::getBreadcrumb());
+
+        $privacyName = __('Privacy policy');
+        $this->assertSame($privacyName, $privacy->getTitle());
+        $this->assertSame($privacyName, PrivacyPolicyVersionResource::getBreadcrumb());
     }
 
     public function test_terms_draft_form_has_no_document_name(): void

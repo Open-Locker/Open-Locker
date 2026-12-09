@@ -11,7 +11,7 @@ export const resources = {
         privacyPolicy: 'Privacy policy',
       },
       legalDocuments: {
-        terms: 'Terms of use',
+        terms: 'Terms and conditions',
         privacy_policy: 'Privacy policy',
       },
       common: {

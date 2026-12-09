@@ -19,8 +19,19 @@ enum LegalDocumentType: string
     public function label(): string
     {
         return match ($this) {
-            self::Terms => __('Terms of use'),
+            self::Terms => __('Terms and conditions'),
             self::PrivacyPolicy => __('Privacy policy'),
+        };
+    }
+
+    /**
+     * Shown on the public page while the server has published no version.
+     */
+    public function notPublishedText(): string
+    {
+        return match ($this) {
+            self::Terms => __('This server has not published terms and conditions yet.'),
+            self::PrivacyPolicy => __('This server has not published a privacy policy yet.'),
         };
     }
 }
