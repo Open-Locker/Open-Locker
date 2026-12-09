@@ -152,7 +152,7 @@ class CompartmentControllerTest extends TestCase
         $user->makeAdmin();
 
         $compartment = Compartment::factory()->create();
-        app(TermsService::class)->publishNewVersion('AGB', '<p>Version 1</p>', $user);
+        app(TermsService::class)->publishNewVersion('<p>Version 1</p>', $user);
 
         $this->actingAs($user)
             ->postJson('/api/compartments/'.$compartment->id.'/open')
@@ -229,7 +229,7 @@ class CompartmentControllerTest extends TestCase
         $user->makeAdmin();
 
         $compartment = Compartment::factory()->create();
-        app(TermsService::class)->publishNewVersion('AGB', '<p>Version 1</p>', $user);
+        app(TermsService::class)->publishNewVersion('<p>Version 1</p>', $user);
 
         $this->actingAs($user)
             ->postJson('/api/compartments/'.$compartment->id.'/open')
@@ -255,7 +255,7 @@ class CompartmentControllerTest extends TestCase
         $user->makeAdmin();
 
         $compartment = Compartment::factory()->create();
-        app(TermsService::class)->publishNewVersion('AGB', '<p>Version 1</p>', $user);
+        app(TermsService::class)->publishNewVersion('<p>Version 1</p>', $user);
 
         $this->actingAs($user)
             ->putJson('/api/compartments/'.$compartment->id.'/content-note', ['note' => 'Skis'])
@@ -283,8 +283,8 @@ class CompartmentControllerTest extends TestCase
         $compartment = Compartment::factory()->create();
 
         $terms = app(TermsService::class);
-        $firstVersion = $terms->publishNewVersion('AGB', '<p>Version 1</p>', $user);
-        $secondVersion = $terms->publishNewVersion('AGB', '<p>Version 2</p>', $user);
+        $firstVersion = $terms->publishNewVersion('<p>Version 1</p>', $user);
+        $secondVersion = $terms->publishNewVersion('<p>Version 2</p>', $user);
         $terms->acceptCurrentTerms($user);
 
         TermsDocumentVersion::query()->whereKey($secondVersion->id)->update(['is_active' => false]);

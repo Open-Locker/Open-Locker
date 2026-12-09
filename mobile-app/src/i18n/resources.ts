@@ -10,6 +10,10 @@ export const resources = {
         compartmentHelp: 'Get help',
         privacyPolicy: 'Privacy policy',
       },
+      legalDocuments: {
+        terms: 'Terms of use',
+        privacy_policy: 'Privacy policy',
+      },
       common: {
         account: 'Account',
         all: 'All',
@@ -122,7 +126,6 @@ export const resources = {
       },
       terms: {
         version: 'Version {{value}}',
-        currentDocument: 'current document',
         loadingCurrent: 'Loading {{documentName}}...',
         loadFailed: 'Failed to load {{documentName}} ({{status}}).',
         publishedAt: 'Published: {{value, datetime(dateStyle: medium)}}',
@@ -178,6 +181,10 @@ export const resources = {
         resetPassword: 'Passwort zurücksetzen',
         compartmentHelp: 'Hilfe holen',
         privacyPolicy: 'Datenschutz',
+      },
+      legalDocuments: {
+        terms: 'Nutzungsbedingungen',
+        privacy_policy: 'Datenschutzerklärung',
       },
       common: {
         account: 'Konto',
@@ -297,7 +304,6 @@ export const resources = {
       },
       terms: {
         version: 'Version {{value}}',
-        currentDocument: 'aktuelles Dokument',
         loadingCurrent: 'Lade {{documentName}}...',
         loadFailed: 'Fehler beim Laden von {{documentName}} ({{status}}).',
         publishedAt: 'Veröffentlicht: {{value, datetime(dateStyle: medium)}}',

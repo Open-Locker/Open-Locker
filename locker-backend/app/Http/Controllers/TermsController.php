@@ -37,7 +37,6 @@ class TermsController extends Controller
             ->first();
 
         return new TermsCurrentResource((object) [
-            'document_name' => $document->name,
             'version' => $activeVersion->version,
             'content' => $activeVersion->content,
             'published_at' => $activeVersion->published_at,

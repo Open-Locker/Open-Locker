@@ -194,7 +194,6 @@
     "Discard": "Verwerfen",
     "Docs/Legal": "Dokumente/Rechtliches",
     "Document": "Dokument",
-    "Document name": "Dokumentname",
     "Done": "Erledigt",
     "Door": "Tür",
     "Door closed": "Geschlossen",
@@ -645,5 +644,6 @@
     ":actor published privacy policy version :version": ":actor hat Version :version der Datenschutzerklärung veröffentlicht",
     "Version :version, published :date": "Version :version, veröffentlicht am :date",
     "This server has not published a privacy policy yet.": "Dieser Server hat noch keine Datenschutzerklärung veröffentlicht.",
-    "The app and the public page show the newest published version to everyone, also before sign-in. Published versions cannot be changed. Users do not need to accept it.": "Die App und die öffentliche Seite zeigen allen die neueste veröffentlichte Version, auch vor der Anmeldung. Veröffentlichte Versionen sind unveränderbar. Nutzer müssen nicht zustimmen."
+    "The app and the public page show the newest published version to everyone, also before sign-in. Published versions cannot be changed. Users do not need to accept it.": "Die App und die öffentliche Seite zeigen allen die neueste veröffentlichte Version, auch vor der Anmeldung. Veröffentlichte Versionen sind unveränderbar. Nutzer müssen nicht zustimmen.",
+    "Terms of use": "Nutzungsbedingungen"
 }

@@ -1,6 +1,11 @@
 import { privacyPolicyState } from './privacyPolicyState';
 
-const policy = { version: 2, content: '<p>Text</p>', published_at: '2026-12-09T10:00:00+00:00' };
+const policy = {
+  type: 'privacy_policy' as const,
+  version: 2,
+  content: '<p>Text</p>',
+  published_at: '2026-12-09T10:00:00+00:00',
+};
 
 describe('privacyPolicyState', () => {
   it('is loading until the first answer arrives', () => {

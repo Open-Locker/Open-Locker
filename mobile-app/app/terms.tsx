@@ -14,6 +14,7 @@ import { ActivityIndicator, HelperText, Text, useTheme } from 'react-native-pape
 
 import TermsHtml from '@/src/features/terms/TermsHtml';
 import { isOpenableTermsLink } from '@/src/features/terms/termsLink';
+import { legalDocumentNameKey } from '@/src/features/legal/legalDocumentName';
 import { baseApi } from '@/src/store/baseApi';
 import { clearPersistedAuth } from '@/src/store/authStorage';
 import { clearCredentials } from '@/src/store/authSlice';
@@ -118,8 +119,9 @@ export default function TermsScreen() {
     }
   }, [clearSession, logoutCurrentSession]);
 
+  const documentName = t(legalDocumentNameKey(currentTerms?.type ?? 'terms'));
+
   if (isLoadingUser || isLoadingTerms) {
-    const loadingDocumentName = currentTerms?.document_name ?? t('terms.currentDocument');
     return (
       <SafeAreaView
         style={[styles.safe, { backgroundColor: theme.colors.background }]}
@@ -127,9 +129,7 @@ export default function TermsScreen() {
       >
         <View style={styles.loadingWrap}>
           <ActivityIndicator />
-          <Text style={styles.loadingText}>
-            {t('terms.loadingCurrent', { documentName: loadingDocumentName })}
-          </Text>
+          <Text style={styles.loadingText}>{t('terms.loadingCurrent', { documentName })}</Text>
         </View>
       </SafeAreaView>
     );
@@ -138,17 +138,16 @@ export default function TermsScreen() {
   const termsErrorMessage =
     termsError && 'status' in termsError
       ? t('terms.loadFailed', {
-          documentName: currentTerms?.document_name ?? t('terms.currentDocument'),
+          documentName,
           status: String(termsError.status),
         })
       : null;
-  const currentDocumentName = currentTerms?.document_name ?? t('terms.currentDocument');
 
   return (
     <>
       {/* Users can only accept or log out, so the screen has no back action. */}
       <Stack.Screen
-        options={{ title: currentDocumentName, headerBackVisible: false, gestureEnabled: false }}
+        options={{ title: documentName, headerBackVisible: false, gestureEnabled: false }}
       />
       <SafeAreaView
         style={[styles.safe, { backgroundColor: theme.colors.background }]}
@@ -185,7 +184,7 @@ export default function TermsScreen() {
               />
             ) : (
               <Text variant="bodyMedium" style={styles.contentText}>
-                {t('terms.noContent', { documentName: currentDocumentName })}
+                {t('terms.noContent', { documentName: documentName })}
               </Text>
             )}
           </View>

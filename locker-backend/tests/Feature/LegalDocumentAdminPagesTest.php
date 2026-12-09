@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Filament\Resources\PrivacyPolicyVersionResource\Pages\ListPrivacyPolicyVersions;
 use App\Filament\Resources\TermsDocumentVersionResource\Pages\ListTermsDocumentVersions;
 use App\Models\PrivacyPolicyVersion;
+use App\Models\TermsDocumentVersion;
 use App\Models\User;
 use App\Services\PrivacyPolicyService;
 use App\Services\TermsService;
@@ -83,11 +84,21 @@ class LegalDocumentAdminPagesTest extends TestCase
             ->assertActionVisible(TestAction::make('publishDraft')->table($draft));
     }
 
+    public function test_terms_draft_form_has_no_document_name(): void
+    {
+        Livewire::actingAs($this->admin())
+            ->test(ListTermsDocumentVersions::class)
+            ->callAction('createDraftVersion', data: ['content' => '<p>Terms</p>'])
+            ->assertHasNoActionErrors();
+
+        $this->assertSame('<p>Terms</p>', TermsDocumentVersion::query()->sole()->content);
+    }
+
     public function test_terms_rows_offer_view_when_published_and_edit_when_draft(): void
     {
         $service = app(TermsService::class);
-        $published = $service->publishNewVersion('Terms', '<p>Published</p>');
-        $draft = $service->createDraftVersion('Terms', '<p>Draft</p>');
+        $published = $service->publishNewVersion('<p>Published</p>');
+        $draft = $service->createDraftVersion('<p>Draft</p>');
 
         Livewire::actingAs($this->admin())
             ->test(ListTermsDocumentVersions::class)

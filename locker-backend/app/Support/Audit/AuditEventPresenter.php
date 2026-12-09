@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Audit;
 
+use App\Enums\LegalDocumentType;
 use App\Models\Compartment;
 use App\Models\Group;
 use App\Models\LockerBank;
@@ -293,12 +294,12 @@ class AuditEventPresenter
             ]),
             'TermsDocumentCreated' => __(':actor created terms document :name', [
                 'actor' => $this->user($p['createdByUserId'] ?? null),
-                'name' => $p['name'] ?? '-',
+                'name' => LegalDocumentType::Terms->label(),
             ]),
             'TermsVersionPublished' => __(':actor published version :version of :name', [
                 'actor' => $this->user($p['publishedByUserId'] ?? null),
                 'version' => $p['version'] ?? '-',
-                'name' => $p['documentNameSnapshot'] ?? ('#'.($p['documentId'] ?? '-')),
+                'name' => LegalDocumentType::Terms->label(),
             ]),
             'TermsVersionActivated' => __(':actor activated version :version of document #:document', [
                 'actor' => $this->user($p['activatedByUserId'] ?? null),

@@ -559,14 +559,26 @@ export type AclRequest = {
   topic: string;
   acc: number;
 };
+export type LegalDocumentType = "terms" | "privacy_policy";
 export type PrivacyPolicy = {
+  /** The app translates the document name from the type.
+    | |
+    |---|
+    | `terms` <br/> Users must accept it before they use compartments. |
+    | `privacy_policy` <br/> Users only read it, also before they sign in. | */
+  type: LegalDocumentType;
   version: number;
   /** HTML written in the admin panel. Sanitize it before display. */
   content: string;
   published_at: string;
 };
 export type CurrentTerms = {
-  document_name: string;
+  /** The app translates the document name from the type.
+    | |
+    |---|
+    | `terms` <br/> Users must accept it before they use compartments. |
+    | `privacy_policy` <br/> Users only read it, also before they sign in. | */
+  type: LegalDocumentType;
   version: string;
   content: string;
   published_at: string;

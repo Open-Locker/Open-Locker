@@ -70,10 +70,6 @@ class TermsDocumentVersionResource extends Resource
                     ->label(__('Version'))
                     ->badge()
                     ->sortable(),
-                Tables\Columns\TextColumn::make('document.name')
-                    ->label(__('Document'))
-                    ->state(fn (TermsDocumentVersion $record): string => (string) ($record->document_name_snapshot ?: $record->document?->name ?: '-'))
-                    ->searchable(),
                 Tables\Columns\IconColumn::make('is_active')
                     ->boolean()
                     ->label(__('Active')),

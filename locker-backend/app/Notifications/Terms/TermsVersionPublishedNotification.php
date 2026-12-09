@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notifications\Terms;
 
+use App\Enums\LegalDocumentType;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -14,7 +15,6 @@ class TermsVersionPublishedNotification extends Notification implements ShouldQu
     use Queueable;
 
     public function __construct(
-        private readonly string $documentName,
         private readonly int $version,
     ) {}
 
@@ -30,7 +30,7 @@ class TermsVersionPublishedNotification extends Notification implements ShouldQu
     {
         return (new MailMessage)
             ->subject(__('New terms version available'))
-            ->line(__('A new version of :name has been published.', ['name' => $this->documentName]))
+            ->line(__('A new version of :name has been published.', ['name' => LegalDocumentType::Terms->label()]))
             ->line(__('Version: :version', ['version' => $this->version]))
             ->line(__('Please review and accept the updated terms in the mobile app.'));
     }

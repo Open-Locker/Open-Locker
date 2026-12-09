@@ -37,6 +37,7 @@ class PrivacyPolicyTest extends TestCase
 
         $this->getJson('/api/privacy-policy')
             ->assertOk()
+            ->assertJsonPath('type', 'privacy_policy')
             ->assertJsonPath('version', 2)
             ->assertJsonPath('content', '<p>Second</p>')
             ->assertJsonStructure(['version', 'content', 'published_at']);
