@@ -210,7 +210,7 @@ describe('createEcho Pusher constructor resolution', () => {
     cache: Record<string, unknown>;
   };
 
-  const nodeRequire = require as JestNodeRequire;
+  const nodeRequire = require as unknown as JestNodeRequire;
 
   function createEchoWithPusherModule(pusherModule: Record<string, unknown>): EchoOptions {
     mockEchoConstructor.mockClear();
