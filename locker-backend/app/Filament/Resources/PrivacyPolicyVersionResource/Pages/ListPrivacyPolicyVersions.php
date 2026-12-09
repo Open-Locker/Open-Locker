@@ -25,6 +25,7 @@ class ListPrivacyPolicyVersions extends ListRecords
     {
         return [
             LegalDocumentAdmin::createDraftAction(
+                type: LegalDocumentType::PrivacyPolicy,
                 createDraft: fn (string $content, ?User $actor) => app(PrivacyPolicyService::class)->createDraft($content, $actor),
                 latestContent: fn (): ?string => PrivacyPolicyVersion::query()->orderByDesc('version')->value('content'),
             ),

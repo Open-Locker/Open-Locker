@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Support;
 
+use App\Enums\LegalDocumentType;
 use App\Models\PrivacyPolicyVersion;
 use App\Models\TermsDocumentVersion;
 use App\Models\User;
@@ -134,7 +135,7 @@ final class LegalDocumentAdmin
      * @param  Closure(string, ?User): mixed  $createDraft
      * @param  Closure(): ?string  $latestContent
      */
-    public static function createDraftAction(Closure $createDraft, Closure $latestContent): Action
+    public static function createDraftAction(LegalDocumentType $type, Closure $createDraft, Closure $latestContent): Action
     {
         return Action::make('createDraftVersion')
             ->label(__('Create or update draft'))
@@ -147,11 +148,12 @@ final class LegalDocumentAdmin
                     ->default(fn (): string => (string) ($latestContent() ?? ''))
                     ->helperText(__('Starts with the latest version content so you can edit only what changed.')),
             ])
-            ->action(function (array $data) use ($createDraft): void {
+            ->action(function (array $data) use ($type, $createDraft): void {
                 try {
                     $createDraft((string) $data['content'], self::actor());
                 } catch (Throwable $e) {
                     Log::error('Failed to create a legal document draft from Filament.', [
+                        'document' => $type->value,
                         'error' => $e->getMessage(),
                     ]);
                     self::notifyFailure(__('Draft update failed'), __('Please try again. Details are in the server log.'));

@@ -213,6 +213,22 @@ class PrivacyPolicyTest extends TestCase
         );
     }
 
+    public function test_replay_restores_created_by_and_created_at(): void
+    {
+        $publisher = User::factory()->create();
+        $this->travelTo('2026-12-01 10:00:00');
+        $version = self::publishPrivacyPolicy('<p>Text</p>', $publisher);
+        $this->travelTo('2026-12-09 12:00:00');
+
+        $this->replayPrivacyPolicy();
+
+        $version->refresh();
+        // The event does not name the draft's author, so the publisher stands
+        // in for it, like the terms do.
+        $this->assertSame($publisher->id, $version->created_by_user_id);
+        $this->assertSame('2026-12-01 10:00:00', $version->created_at?->toDateTimeString());
+    }
+
     public function test_replay_of_another_aggregate_keeps_the_policy(): void
     {
         self::publishPrivacyPolicy('<p>Text</p>');

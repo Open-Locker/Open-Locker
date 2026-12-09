@@ -25,6 +25,7 @@ class ListTermsDocumentVersions extends ListRecords
     {
         return [
             LegalDocumentAdmin::createDraftAction(
+                type: LegalDocumentType::Terms,
                 createDraft: fn (string $content, ?User $actor) => app(TermsService::class)->createDraftVersion($content, $actor),
                 latestContent: fn (): ?string => TermsDocumentVersion::query()->orderByDesc('version')->value('content'),
             ),
