@@ -7,9 +7,10 @@ with Cursor (`.cursor/rules/*.mdc` are symlinks to the same files). Edit the
 `.cursor/rules/`.
 -->
 
-Backend development and PHPUnit run in Docker through Laravel Sail against
-PostgreSQL 17. There is no SQLite test database. Commands and the one-time
-`CREATE DATABASE testing;` step live in `.agents/rules/testing-guidelines.md`.
+Backend development and PHPUnit run against PostgreSQL 17, with a local PHP
+or through Laravel Sail. There is no SQLite test database. Commands and the
+one-time `CREATE DATABASE testing;` step live in
+`.agents/rules/testing-guidelines.md`.
 
 @.agents/rules/coding-style.md
 @.agents/rules/hardware-integration.md

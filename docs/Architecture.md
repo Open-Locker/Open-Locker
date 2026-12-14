@@ -92,8 +92,8 @@ loans:
   physical door outcomes.
 
 The backend stores events and read models in PostgreSQL 17. Local development
-and PHPUnit run in Docker through Laravel Sail against the same engine; there is
-no SQLite test database.
+and PHPUnit run against the same engine, with a local PHP or through Laravel
+Sail; there is no SQLite test database.
 
 State-changing workflows use `spatie/laravel-event-sourcing`. Aggregates record
 domain events; projectors update PostgreSQL read models; reactors perform side

@@ -67,27 +67,53 @@ or MQTT message.
 ## Development
 
 Installation and deployment instructions are maintained in
-[the installation guide](../docs/Installation.md). Local development and PHPUnit
-always run in Docker through Laravel Sail against PostgreSQL 17 (Compose
-service `db`, image `postgres:17`). Tests do not use SQLite.
+[the installation guide](../docs/Installation.md). Development and PHPUnit run
+against PostgreSQL 17 (Compose service `db`, image `postgres:17`). Tests do not
+use SQLite. Choose one of two setups. Both run the same checks:
 
-`phpunit.xml` sets `DB_HOST=db`, `DB_DATABASE=testing`, `DB_USERNAME=sail`, and
-`DB_PASSWORD=password` (the `.env.example` defaults) without `force="true"`.
-CI's `DB_HOST=127.0.0.1` and any host override still win.
+| Setup | You need | Use it for |
+| --- | --- | --- |
+| **Sail** | Docker | A quick start. PHP runs in the `app` container. |
+| **Local PHP** | PHP 8.4 with `pdo_pgsql`, Composer, Docker for Postgres | Long-term development. Commands start faster and work in every worktree. |
+
+Both use `.env` from `.env.example`. `.env.example` sets `DB_HOST=127.0.0.1`
+for a local PHP. Sail containers ignore it and get `db` from
+`docker-compose.yml`. `phpunit.xml` sets `DB_DATABASE=testing`,
+`DB_USERNAME=sail` and `DB_PASSWORD=password` without `force="true"`, so CI's
+`DB_*` values still win.
+
+**Sail (quick start):**
 
 ```bash
 cd locker-backend
 cp .env.example .env
 ./vendor/bin/sail up -d
+./vendor/bin/sail artisan key:generate
 ./vendor/bin/sail artisan migrate --seed
-./vendor/bin/sail composer test
-./vendor/bin/sail artisan test
-./vendor/bin/sail composer test:filter CompartmentControllerTest
-./vendor/bin/sail composer format
-./vendor/bin/sail composer analyse
 ./vendor/bin/sail composer quality
-./vendor/bin/sail composer export:api
+./vendor/bin/sail composer test:filter CompartmentControllerTest
 ```
+
+Without PHP on your machine, install `vendor/` first as the
+[getting-started guide](../website/src/content/docs/dokumentation/getting-started.md)
+shows.
+
+**Local PHP (long-term):**
+
+```bash
+cd locker-backend
+cp .env.example .env
+composer check-platform-reqs   # lists missing PHP extensions
+composer install
+php artisan key:generate
+./vendor/bin/sail up -d db     # only Postgres, published on 127.0.0.1:5432
+php artisan migrate --seed
+composer quality
+composer test:filter CompartmentControllerTest
+```
+
+The `pre-push` hook uses a local PHP when `php`, `composer` and `vendor/`
+exist. Otherwise it uses Sail.
 
 A fresh `sail-pgsql` volume creates the `testing` database from
 `vendor/laravel/sail/database/pgsql/create-testing-database.sql`. Init scripts
@@ -98,7 +124,7 @@ do not re-run when the volume already exists. Create it once:
 ```
 
 `composer test:parallel` shares the `ol-test-*` cache paths in `phpunit.xml`.
-Use `./vendor/bin/sail composer test` for the full suite.
+Use `composer test` (or `./vendor/bin/sail composer test`) for the full suite.
 
 `composer export:api` is useful for inspecting an exported specification. The
 mobile app normally generates against the running backend's live

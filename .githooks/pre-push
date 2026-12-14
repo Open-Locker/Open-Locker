@@ -96,13 +96,26 @@ sail_mount() {
     "$container" 2>/dev/null
 }
 
+# True when the host can run the backend checks itself: PHP, Composer and
+# the installed dependencies. Local PHP is the preferred long-term setup;
+# Sail is the quick start. PRE_PUSH_HOST_PHP=1 or empty replaces the lookup
+# in .githooks/tests.
+host_php_ready() {
+  if [ -n "${PRE_PUSH_HOST_PHP+set}" ]; then
+    [ "$PRE_PUSH_HOST_PHP" = 1 ]
+    return
+  fi
+  command -v php >/dev/null && command -v composer >/dev/null && [ -d "$root/locker-backend/vendor" ]
+}
+
 # True when the running Sail stack serves this checkout's locker-backend/.
 sail_serves_this_checkout() {
   local mount
   mount=$(sail_mount)
   if [ -z "$mount" ]; then
-    echo "⚠️  pre-push: locker-backend: Sail is not running. Start it with" \
-      "'./vendor/bin/sail up -d' in locker-backend/ to check before pushing; CI checks it in the pull request."
+    echo "⚠️  pre-push: locker-backend: no local PHP and Sail is not running, so the backend checks do not run." \
+      "Install PHP and run 'composer install' in locker-backend/, or run './vendor/bin/sail up -d'." \
+      "CI checks it in the pull request."
     return 1
   fi
   if [ "$(cd "$mount" 2>/dev/null && pwd -P)" != "$(cd "$root/locker-backend" && pwd -P)" ]; then
@@ -116,8 +129,12 @@ run() {
   local component=$1
   shift
   printf '%s\n' "$changed" | grep -q "^$component/" || return 0
-  if [ "$component" = locker-backend ] && ! sail_serves_this_checkout; then
-    return 0
+  if [ "$component" = locker-backend ]; then
+    if host_php_ready; then
+      set -- 'composer quality'
+    elif ! sail_serves_this_checkout; then
+      return 0
+    fi
   fi
   if [ -n "$(git -C "$root" status --porcelain -- "$component/")" ]; then
     echo "⚠️  pre-push: $component has uncommitted changes. The checks read them, the push does not."

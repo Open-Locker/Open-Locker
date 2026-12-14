@@ -22,30 +22,22 @@ focused on Open-Locker specifics.
 
 ## Database
 
-Backend development and PHPUnit always run in Docker through Laravel Sail
-against PostgreSQL 17. Tests do not use SQLite.
+Backend development and PHPUnit run against PostgreSQL 17. Tests do not use
+SQLite. Two setups run the same checks; `locker-backend/README.md`
+("Development") has the full steps:
 
-From `locker-backend/`, after copying `.env.example` to `.env`
-(`APP_SERVICE=app`, `DB_USERNAME=sail`, `DB_PASSWORD=password`):
+- **Local PHP** (preferred for long-term work): `php` and `composer` on the
+  host, Postgres from `./vendor/bin/sail up -d db`. Run `composer quality`,
+  `composer test:filter CompartmentControllerTest`.
+- **Sail** (quick start, only Docker): `./vendor/bin/sail up -d`, then
+  `./vendor/bin/sail composer quality`.
 
-```bash
-./vendor/bin/sail up -d
-./vendor/bin/sail composer test
-./vendor/bin/sail artisan test
-./vendor/bin/sail composer test:filter CompartmentControllerTest
-```
-
-`phpunit.xml` sets `DB_CONNECTION=pgsql`, `DB_HOST=db` (the Compose service),
-`DB_PORT=5432`, `DB_DATABASE=testing`, `DB_USERNAME=sail`, and
-`DB_PASSWORD=password` without `force="true"`. A variable already in the
-environment wins. CI exports `DB_HOST=127.0.0.1` and `postgres` / `postgres`
-before PHPUnit starts. On the host, against the published Sail port:
-
-```bash
-DB_HOST=127.0.0.1 DB_PORT=5432 DB_DATABASE=testing \
-  DB_USERNAME=sail DB_PASSWORD=password \
-  ./vendor/bin/phpunit
-```
+Use the local PHP when `php` and `locker-backend/vendor/` exist; otherwise use
+Sail. The Boost guidelines in `AGENTS.md` say to run every command through
+Sail; a local PHP is also correct. `.env.example` sets `DB_HOST=127.0.0.1` for the local PHP; Sail
+containers get `db` from `docker-compose.yml`. `phpunit.xml` sets
+`DB_DATABASE=testing`, `DB_USERNAME=sail` and `DB_PASSWORD=password` without
+`force="true"`, so CI's `DB_HOST=127.0.0.1` and `postgres` / `postgres` win.
 
 A fresh `sail-pgsql` volume creates `testing` from
 `vendor/laravel/sail/database/pgsql/create-testing-database.sql`, mounted on
@@ -67,5 +59,5 @@ so the suite is `composer test`, not a parallel run.
 ## Practical Scope
 
 - Default to feature tests; only add unit tests for isolated pure logic.
-- Run focused tests with `./vendor/bin/sail composer test:filter Name`; use
-  `./vendor/bin/sail composer test` for the complete PHPUnit suite.
+- Run focused tests with `composer test:filter Name`; use `composer test` for
+  the complete PHPUnit suite. Prefix both with `./vendor/bin/sail` in Sail.

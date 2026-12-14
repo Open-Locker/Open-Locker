@@ -26,7 +26,7 @@ CET).
 
 | Component | Command |
 | --- | --- |
-| Backend | `./vendor/bin/sail composer quality` (format + PHPStan + tests, in Docker against PostgreSQL 17) |
+| Backend | `composer quality` with a local PHP, or `./vendor/bin/sail composer quality` (format + PHPStan + tests against PostgreSQL 17) |
 | Mobile app | `pnpm check` and `pnpm test:ci` |
 | Locker client | `pnpm check` and `pnpm test` |
 

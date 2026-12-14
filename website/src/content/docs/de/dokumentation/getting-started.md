@@ -58,13 +58,22 @@ docker compose exec app php artisan first-admin:create admin@example.com
 
 Der Admin setzt sein Passwort über „Passwort vergessen“, daher muss der
 Mailversand funktionieren. Das Admin-Panel ist dann unter `<APP_URL>/admin`
-erreichbar. Der primäre Dev-Loop läuft über Composer. Tests und Checks laufen im oben
-gestarteten Stack, über Laravel Sail gegen PostgreSQL 17:
+erreichbar. Tests und Checks laufen gegen PostgreSQL 17. Für einen schnellen Start laufen
+sie über Laravel Sail im oben gestarteten Stack:
+
+```bash
+./vendor/bin/sail composer test       # Tests
+./vendor/bin/sail composer quality    # Format-Check + statische Analyse + Tests
+```
+
+Für die langfristige Entwicklung PHP 8.4 (mit `pdo_pgsql`) und Composer lokal
+installieren. Befehle starten dann schneller und laufen in jedem Worktree. Die
+App nutzt das Postgres des Stacks über `DB_HOST=127.0.0.1` aus `.env.example`:
 
 ```bash
 composer dev                          # Server + Queue + Logs + Vite parallel
-./vendor/bin/sail composer test       # Tests
-./vendor/bin/sail composer quality    # Format-Check + statische Analyse + Tests
+composer test                         # Tests
+composer quality                      # Format-Check + statische Analyse + Tests
 ```
 
 Gab es das Datenbank-Volume schon vorher, die Test-Datenbank einmal anlegen, wie

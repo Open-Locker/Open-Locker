@@ -26,7 +26,7 @@ wöchentlichen [Discord-Treffen](https://discord.gg/rZ74RYKN3H) (dienstags,
 
 | Komponente | Befehl |
 | --- | --- |
-| Backend | `./vendor/bin/sail composer quality` (Format + PHPStan + Tests, in Docker gegen PostgreSQL 17) |
+| Backend | `composer quality` mit lokalem PHP, oder `./vendor/bin/sail composer quality` (Format + PHPStan + Tests gegen PostgreSQL 17) |
 | Mobile App | `pnpm check` und `pnpm test:ci` |
 | Locker Client | `pnpm check` und `pnpm test` |
 

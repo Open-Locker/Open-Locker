@@ -58,13 +58,22 @@ docker compose exec app php artisan first-admin:create admin@example.com
 
 The administrator sets their password through "forgot password", so mail
 delivery must work. The admin panel is then available at `<APP_URL>/admin`.
-The primary dev loop runs via Composer. Tests and checks run in the stack you
-started above, through Laravel Sail against PostgreSQL 17:
+Tests and checks run against PostgreSQL 17. To start fast, run them through
+Laravel Sail in the stack you started above:
+
+```bash
+./vendor/bin/sail composer test       # tests
+./vendor/bin/sail composer quality    # format check + static analysis + tests
+```
+
+For long-term development, install PHP 8.4 (with `pdo_pgsql`) and Composer on
+your machine. Commands then start faster and work in every worktree. The app
+uses the Postgres of the stack through `DB_HOST=127.0.0.1` from `.env.example`:
 
 ```bash
 composer dev                          # server + queue + logs + Vite concurrently
-./vendor/bin/sail composer test       # tests
-./vendor/bin/sail composer quality    # format check + static analysis + tests
+composer test                         # tests
+composer quality                      # format check + static analysis + tests
 ```
 
 If the database volume existed before, create the test database once, as the

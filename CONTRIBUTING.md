@@ -73,14 +73,15 @@ the components you touched:
 
 | Component | Checks | Single test |
 | --- | --- | --- |
-| Backend (`locker-backend/`) | `./vendor/bin/sail composer quality` | `./vendor/bin/sail composer test:filter Name` |
+| Backend (`locker-backend/`) | `composer quality` (local PHP) or `./vendor/bin/sail composer quality` | `composer test:filter Name` |
 | Mobile app (`mobile-app/`) | `pnpm check` and `pnpm test:ci` | `pnpm test:ci path` |
 | Locker client (`locker-client/`) | `pnpm check` and `pnpm test` | `pnpm test` |
 | Firmware (`locker-firmware/`) | `python3 scripts/verify.py` (in an ESP-IDF shell; `--skip-target` leaves out the ESP-IDF checks) | see `locker-firmware/docs/testing.md` |
 
-JS projects use `pnpm`. Backend checks run in Docker through Laravel Sail
-against PostgreSQL 17 (`./vendor/bin/sail up -d` first); see
-`locker-backend/.agents/rules/testing-guidelines.md` for the database setup.
+JS projects use `pnpm`. Backend checks run against PostgreSQL 17. Sail needs
+only Docker and is the quick start. A local PHP is the better long-term setup:
+commands start faster and work in every worktree. The
+[backend README](locker-backend/README.md#development) has both setups.
 
 Run `just install-hooks` once per clone. The git hooks then format staged
 files on commit, check the commit message, and run these checks before each
@@ -89,7 +90,9 @@ push for the components you changed. The pre-push hook has these limits:
 - It runs the firmware checks with `--skip-target`, so the ESP-IDF build and
   the IDF host tests do not run.
 - It checks only a branch that is checked out, and it reads the working tree.
-- It skips the backend checks when Sail does not serve this checkout.
+- It runs the backend checks with a local PHP when `php`, `composer` and
+  `vendor/` exist. Otherwise it uses Sail, and it skips them when Sail does
+  not serve this checkout.
 
 CI runs all checks on each pull request.
 

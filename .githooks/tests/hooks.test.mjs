@@ -257,11 +257,11 @@ describe('pre-push checks the components of the pushed branch', () => {
 
   /** Run the hook in dry-run mode. sailMount is the folder the running Sail
    *  container mounts; by default this checkout's locker-backend/. */
-  function runPrePush(repo, refs, sailMount = join(repo, 'locker-backend')) {
+  function runPrePush(repo, refs, sailMount = join(repo, 'locker-backend'), hostPhp = '') {
     const result = run(join(repo, '.githooks', 'pre-push'), ['origin', 'url'], {
       cwd: repo,
       input: refs,
-      env: { PRE_PUSH_DRY_RUN: '1', PRE_PUSH_SAIL_MOUNT: sailMount, OPEN_LOCKER_AGENT: '' },
+      env: { PRE_PUSH_DRY_RUN: '1', PRE_PUSH_SAIL_MOUNT: sailMount, PRE_PUSH_HOST_PHP: hostPhp, OPEN_LOCKER_AGENT: '' },
     });
     assert.equal(result.status, 0, result.stderr);
     return result.stdout;
@@ -305,6 +305,15 @@ describe('pre-push checks the components of the pushed branch', () => {
     assert.match(runPrePush(repo, refs), /pre-push: locker-backend: \.\/vendor\/bin\/sail composer quality/);
   });
 
+  it('prefers the local PHP over Sail, also when Sail serves another checkout', () => {
+    const { repo, refs } = backendBranch();
+    for (const sail of [join(repo, 'locker-backend'), tempDir(), '']) {
+      const output = runPrePush(repo, refs, sail, '1');
+      assert.match(output, /🚀 pre-push: locker-backend: composer quality\n/);
+      assert.doesNotMatch(output, /sail/i);
+    }
+  });
+
   it('skips the backend checks when Sail serves another checkout or does not run', () => {
     const { repo, refs } = backendBranch();
     let output = runPrePush(repo, refs, tempDir());
@@ -313,6 +322,7 @@ describe('pre-push checks the components of the pushed branch', () => {
     output = runPrePush(repo, refs, '');
     assert.doesNotMatch(output, /🚀 pre-push: locker-backend/);
     assert.match(output, /Sail is not running/);
+    assert.match(output, /composer install/);
   });
 
   it('says that nothing ran when it checked no component', () => {
