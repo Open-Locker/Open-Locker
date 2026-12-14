@@ -11,7 +11,7 @@ Produktions-Deployment siehe [Betrieb](/dokumentation/operations/).
 ## Voraussetzungen
 
 - **Docker** & Docker Compose
-- **PHP 8.4+** und **Composer** (Backend)
+- **PHP 8.4+** und **Composer**, optional: nur für `composer dev` auf dem eigenen Rechner
 - **Node.js 22+** und **pnpm** (Mobile App, Locker Client, Website)
 - **just** (Task-Runner, optional aber empfohlen)
 
@@ -43,7 +43,7 @@ cd locker-backend
 # PHP-Abhängigkeiten einmal installieren. Der App-Container bindet diesen Ordner
 # ein, daher muss vendor/ hier liegen. Dafür ist kein PHP auf dem Rechner nötig:
 docker run --rm -u "$(id -u):$(id -g)" -v "$(pwd):/var/www/html" \
-  -w /var/www/html laravelsail/php84-composer:latest \
+  -w /var/www/html -e BROADCAST_CONNECTION=log laravelsail/php84-composer:latest \
   composer install --ignore-platform-reqs
 docker compose up -d     # Postgres, Mosquitto, Redis, App
 docker compose exec app php artisan migrate --seed
