@@ -81,6 +81,10 @@ Report at most five Nits per review. Keep the five that help the most.
   (`locker-backend`), and `docker-compose.yml` sets no `name:`. In a linked
   worktree, Sail runs the command in the stack that another checkout started,
   so it checks the code of that checkout.
+- A guide that runs `./vendor/bin/sail` or `docker compose up` for the
+  development stack runs `composer install` on the host first. The bind mount
+  `.:/var/www/html` hides the `vendor/` folder of the image, and the `db`
+  service mounts its `testing` database script from `vendor/laravel/sail/`.
 - A `pre-push` hook that reads the refs on stdin selects branches by the
   remote ref, not the local ref. For `git push origin HEAD`, `HEAD:<branch>`
   or `<sha>:<branch>`, git passes `HEAD` or the raw SHA as the local ref.
