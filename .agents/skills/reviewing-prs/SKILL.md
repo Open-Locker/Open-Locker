@@ -14,14 +14,30 @@ and help a human reviewer form and record their own assessment.
 
 - **Self-review**: the author's own branch, before a push. The `pre-push`
   hook stops a Claude Code push until this review is recorded; Cursor gets a
-  reminder after the push. Run steps 1, 3 and 4 against
-  `git diff origin/main...HEAD` and the linked issue. Then fix each finding
-  you can fix in the branch, commit the fixes, and list the rest for the
-  author. Publish nothing. Then record the reviewed commit, so that the push
-  can go:
+  reminder after the push. Run steps 1, 3 and 4 with the limits below. Then
+  fix each finding you can fix in the branch, commit the fixes, and list the
+  rest for the author. Publish nothing. Then record the reviewed commit, so
+  that the push can go:
   `git rev-parse HEAD >> "$(git rev-parse --path-format=absolute --git-path open-locker-self-review)"`.
   Done when every finding is fixed or listed and the commit is recorded.
 - **Guided review**: someone else's PR, with a human reviewer. Run all steps.
+
+## Limits for a self-review
+
+A self-review runs often, so keep it small:
+
+- Review only the diff that the `pre-push` hook names: the commits after the
+  last recorded self-review. Without that message, use
+  `git diff origin/main...HEAD`.
+- Run the four lanes of step 3 in one agent. Do not start a subagent for
+  each lane.
+- In a subagent, use the `sonnet` model. Use `opus` only for the first
+  review of a branch that step 2 classifies as high risk.
+- Read `REVIEW.md` and the rules of the components in the diff. Read other
+  files only to confirm or reject a finding.
+- When the diff changes only Markdown or other text, skip the security and
+  code-quality lanes. Check facts, paths, commands and links against the
+  repository.
 
 ## REVIEW.md
 
@@ -45,8 +61,8 @@ problems in untouched lines as **Pre-existing**.
 - Separate defects, risks, questions, and subjective preferences.
 - Prefer existing repository patterns. Call out every newly introduced pattern
   and assess whether it is justified.
-- Use subagents for independent analysis lanes when supported. Otherwise perform
-  the lanes sequentially.
+- In a guided review of a high-risk change, use subagents for independent
+  analysis lanes when supported. Otherwise perform the lanes sequentially.
 
 ## Workflow
 

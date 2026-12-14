@@ -352,6 +352,17 @@ describe('pre-push checks the components of the pushed branch', () => {
       assert.equal(agentPush(repo, `refs/heads/backend-work ${head} refs/heads/backend-work ${sha}\n`).status, 1);
     });
 
+    it('names the diff to review: the whole branch first, then only the new commits', () => {
+      const { repo, sha, refs } = backendBranch();
+      const main = git(repo, 'rev-parse', 'main').trim();
+      assert.match(agentPush(repo, refs).stderr, new RegExp(`git diff ${main}\\.\\.${sha}`));
+      markReviewed(repo, sha);
+      commit(repo, 'locker-backend/b.php', 'fix after the review');
+      const head = git(repo, 'rev-parse', 'HEAD').trim();
+      const result = agentPush(repo, `refs/heads/backend-work ${head} refs/heads/backend-work ${sha}\n`);
+      assert.match(result.stderr, new RegExp(`git diff ${sha}\\.\\.${head}`));
+    });
+
     it('does not stop people, deletions or tags', () => {
       const { repo, sha, refs } = backendBranch();
       assert.equal(agentPush(repo, refs, { OPEN_LOCKER_AGENT: '' }).status, 0);
