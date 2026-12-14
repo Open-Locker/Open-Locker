@@ -76,6 +76,11 @@ Report at most five Nits per review. Keep the five that help the most.
   `git -C "$root" …`. In a linked worktree, git gives hooks an absolute
   `GIT_DIR`, so a plain `git add` in a component folder stages the path at the
   repository root. Hook tests must run in a linked worktree.
+- A hook or script that runs `./vendor/bin/sail` must check the code of its
+  own checkout. Docker Compose names the project after the folder
+  (`locker-backend`), and `docker-compose.yml` sets no `name:`. In a linked
+  worktree, Sail runs the command in the stack that another checkout started,
+  so it checks the code of that checkout.
 - A `pre-push` hook that reads the refs on stdin selects branches by the
   remote ref, not the local ref. For `git push origin HEAD`, `HEAD:<branch>`
   or `<sha>:<branch>`, git passes `HEAD` or the raw SHA as the local ref.

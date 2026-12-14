@@ -53,12 +53,14 @@ docker compose exec app php artisan first-admin:create admin@example.com
 
 Der Admin setzt sein Passwort über „Passwort vergessen“, daher muss der
 Mailversand funktionieren. Das Admin-Panel ist dann unter `<APP_URL>/admin`
-erreichbar. Der primäre Dev-Loop läuft über Composer:
+erreichbar. Der primäre Dev-Loop läuft über Composer. Tests und Checks laufen in Docker
+über Laravel Sail gegen PostgreSQL 17:
 
 ```bash
-composer dev             # Server + Queue + Logs + Vite parallel
-composer test            # Tests
-composer quality         # Format-Check + statische Analyse + Tests
+composer dev                          # Server + Queue + Logs + Vite parallel
+./vendor/bin/sail up -d               # Sail einmal starten
+./vendor/bin/sail composer test       # Tests
+./vendor/bin/sail composer quality    # Format-Check + statische Analyse + Tests
 ```
 
 ## Mobile App

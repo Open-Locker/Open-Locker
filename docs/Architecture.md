@@ -35,8 +35,7 @@ flowchart LR
 The backend has no hardware dependency and does not connect to lock boards. Its
 hardware boundary is MQTT. The on-site client, `locker-client` or
 `locker-firmware`, owns serial communication, command deduplication, local
-runtime configuration, and hardware state reporting. A locker bank is driven by
-one of the two, never both (ADR-0072).
+runtime configuration, and hardware state reporting.
 
 ## Components
 
