@@ -48,7 +48,7 @@ run() {
   }
 }
 
-run locker-backend 'composer quality'
+run locker-backend './vendor/bin/sail composer quality'
 run mobile-app 'pnpm check && pnpm test:ci'
 run locker-client 'pnpm check && pnpm test'
 run locker-firmware 'python3 scripts/verify.py --skip-target'
