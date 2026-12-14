@@ -12,7 +12,7 @@ const { locale } = Astro.props;
 const t = useTranslations(locale).blogPage;
 
 const posts = (await getCollection('blog'))
-	.filter((p) => !p.data.draft && p.slug.startsWith(`${locale}/`))
+	.filter((p) => !p.data.draft && p.id.startsWith(`${locale}/`))
 	.sort((a, b) => b.data.pubDate.getTime() - a.data.pubDate.getTime());
 ---
 
@@ -30,7 +30,7 @@ const posts = (await getCollection('blog'))
 		<div class="mt-10 grid gap-6 md:grid-cols-2">
 			{posts.map((post) => (
 				<a
-					href={localizePath(`/blog/${post.slug.slice(`${locale}/`.length)}/`, locale)}
+					href={localizePath(`/blog/${post.id.slice(`${locale}/`.length)}/`, locale)}
 					class="group rounded-2xl border border-line bg-surface p-6 shadow-sm transition hover:border-line-strong hover:shadow"
 				>
 					<p class="text-xs font-semibold tracking-wide text-fg-subtle">
