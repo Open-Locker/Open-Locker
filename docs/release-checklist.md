@@ -82,6 +82,13 @@ work and do not block the first Beta artifacts.
 - [ ] Confirm Actions can write GHCR packages and GitHub Releases through the
       workflow-scoped `GITHUB_TOKEN` permissions.
 - [x] Create each required component tag using the approved release process.
+- [ ] Sign every release tag (`git tag -s <tag> -m <tag>`, or set
+      `git config tag.gpgSign true`). Use a GPG or SSH signing key that is
+      registered on your GitHub account, so the tag shows as "Verified". The
+      openCode security badge requires at least 80 % signed tags.
+- [ ] Add the new tag to [`CHANGELOG.md`](../CHANGELOG.md).
+- [ ] Confirm each published image has SBOM and build provenance attestations
+      (`gh attestation verify oci://ghcr.io/open-locker/<image>:<tag> --owner Open-Locker`).
 - [ ] Verify each generated release contains component-scoped notes, contract
       changes, migration instructions, and known risks.
 - [ ] Backend image exists under the immutable version tag and reports that
