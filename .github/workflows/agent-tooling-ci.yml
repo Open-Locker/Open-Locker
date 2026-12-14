@@ -15,6 +15,7 @@ on:
       - ".agents/hooks/**"
       - ".agents/skills/writing-commits/**"
       - ".github/commit-scopes.txt"
+      - ".github/workflows/agent-tooling-ci.yml"
 
 permissions:
   contents: read
