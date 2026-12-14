@@ -34,10 +34,11 @@ SQLite. Two setups run the same checks; `locker-backend/README.md`
 
 Use the local PHP when `php` and `locker-backend/vendor/` exist; otherwise use
 Sail. The Boost guidelines in `AGENTS.md` say to run every command through
-Sail; a local PHP is also correct. `.env.example` sets `DB_HOST=127.0.0.1` for the local PHP; Sail
-containers get `db` from `docker-compose.yml`. `phpunit.xml` sets
-`DB_DATABASE=testing`, `DB_USERNAME=sail` and `DB_PASSWORD=password` without
-`force="true"`, so CI's `DB_HOST=127.0.0.1` and `postgres` / `postgres` win.
+Sail; a local PHP is also correct. `.env.example` sets `DB_HOST=127.0.0.1`
+for the local PHP; Sail containers get `db` from `docker-compose.yml`.
+`phpunit.xml` sets `DB_DATABASE=testing`, `DB_USERNAME=sail` and
+`DB_PASSWORD=password` without `force="true"`, so CI's `DB_HOST=127.0.0.1`
+and `postgres` / `postgres` win.
 
 A fresh `sail-pgsql` volume creates `testing` from
 `vendor/laravel/sail/database/pgsql/create-testing-database.sql`, mounted on

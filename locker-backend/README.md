@@ -77,8 +77,10 @@ use SQLite. Choose one of two setups. Both run the same checks:
 | **Local PHP** | PHP 8.4 with `pdo_pgsql`, Composer, Docker for Postgres | Long-term development. Commands start faster and work in every worktree. |
 
 Both use `.env` from `.env.example`. `.env.example` sets `DB_HOST=127.0.0.1`
-for a local PHP. Sail containers ignore it and get `db` from
-`docker-compose.yml`. `phpunit.xml` sets `DB_DATABASE=testing`,
+for a local PHP. Sail containers ignore `DB_HOST` and get `db` from
+`docker-compose.yml`. Both use port 5432; with another `FORWARD_DB_PORT`, give
+the local PHP its port in the shell (`DB_PORT=5433 composer test`), not in
+`.env`. `phpunit.xml` sets `DB_DATABASE=testing`,
 `DB_USERNAME=sail` and `DB_PASSWORD=password` without `force="true"`, so CI's
 `DB_*` values still win.
 
@@ -92,6 +94,9 @@ cp .env.example .env
 ./vendor/bin/sail artisan migrate --seed
 ./vendor/bin/sail composer quality
 ./vendor/bin/sail composer test:filter CompartmentControllerTest
+./vendor/bin/sail composer format
+./vendor/bin/sail composer analyse
+./vendor/bin/sail composer export:api
 ```
 
 Without PHP on your machine, install `vendor/` first as the
@@ -110,6 +115,9 @@ php artisan key:generate
 php artisan migrate --seed
 composer quality
 composer test:filter CompartmentControllerTest
+composer format
+composer analyse
+composer export:api
 ```
 
 The `pre-push` hook uses a local PHP when `php`, `composer` and `vendor/`

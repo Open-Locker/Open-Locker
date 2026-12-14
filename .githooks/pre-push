@@ -144,6 +144,10 @@ run() {
   [ -n "$PRE_PUSH_DRY_RUN" ] && return 0   # used by .githooks/tests
   (cd "$root/$component" && eval "$*") || {
     echo "❌ pre-push: $component checks failed. Push stopped." >&2
+    if [ "$*" = 'composer quality' ]; then
+      echo "   The local PHP needs PHP 8.4 with pdo_pgsql, a .env from .env.example and" \
+        "Postgres: './vendor/bin/sail up -d db'. See locker-backend/README.md (Development)." >&2
+    fi
     exit 1
   }
 }

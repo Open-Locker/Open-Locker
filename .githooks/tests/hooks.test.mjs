@@ -314,6 +314,20 @@ describe('pre-push checks the components of the pushed branch', () => {
     }
   });
 
+  it('explains the local setup when the local backend checks fail', () => {
+    const { repo, refs } = backendBranch();
+    const bin = tempDir();
+    writeFile(join(bin, 'composer'), '#!/bin/sh\nexit 1\n', 0o755);
+    const result = run(join(repo, '.githooks', 'pre-push'), ['origin', 'url'], {
+      cwd: repo,
+      input: refs,
+      env: { PATH: `${bin}:${process.env.PATH}`, PRE_PUSH_HOST_PHP: '1', PRE_PUSH_SAIL_MOUNT: '', OPEN_LOCKER_AGENT: '' },
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /\.\/vendor\/bin\/sail up -d db/);
+    assert.match(result.stderr, /locker-backend\/README\.md/);
+  });
+
   it('skips the backend checks when Sail serves another checkout or does not run', () => {
     const { repo, refs } = backendBranch();
     let output = runPrePush(repo, refs, tempDir());
