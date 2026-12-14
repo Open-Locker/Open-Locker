@@ -113,42 +113,35 @@ describe('PR title check', () => {
   });
 });
 
-describe('review-after-push', () => {
-  it('reminds Claude Code after a push', () => {
-    const answer = reviewHook({ hook_event_name: 'PostToolUse', tool_input: { command: 'git push -u origin feat/x' } });
-    assert.match(answer.hookSpecificOutput.additionalContext, /reviewing-prs/);
-  });
+describe('review-after-push (Cursor)', () => {
+  const remind = (command) => reviewHook({ hook_event_name: 'postToolUse', tool_input: { command } });
 
-  it('reminds Cursor in its own format', () => {
-    const answer = reviewHook({ hook_event_name: 'postToolUse', tool_input: { command: 'cd repo && git -C . push' } });
-    assert.match(answer.additional_context, /reviewing-prs/);
-  });
-
-  it('reminds after a push inside a longer command', () => {
+  it('reminds after every form of git push', () => {
     for (const command of [
+      'git push -u origin feat/x',
+      'cd repo && git -C . push',
       'git add . && git commit -m x && git push',
-      'git -c push.default=current --no-pager push origin',
-      'GIT_SSH_COMMAND=ssh /usr/bin/git push',
+      'git -C "my dir" push',
+      'GIT_SSH_COMMAND="ssh -i k" git push',
+      '(git push)',
+      'time git push',
+      'env FOO=1 git push',
+      'sudo git push',
+      'git --git-dir=.git push',
     ]) {
-      const answer = reviewHook({ hook_event_name: 'PostToolUse', tool_input: { command } });
-      assert.match(answer.hookSpecificOutput.additionalContext, /reviewing-prs/, command);
+      assert.match(remind(command)?.additional_context ?? '', /reviewing-prs/, command);
     }
   });
 
-  it('stays silent for commands that only name a push', () => {
+  it('stays silent for the known false matches, other commands and bad input', () => {
     for (const command of [
       'git status && cat .githooks/pre-push',
       'git diff -- .agents/hooks/review-after-push.mjs',
       'git stash push -m wip',
-      'git log --oneline | grep push',
-      "echo 'Skip once with: git push --no-verify'",
+      'git status',
     ]) {
-      assert.equal(reviewHook({ hook_event_name: 'PostToolUse', tool_input: { command } }), null, command);
+      assert.equal(remind(command), null, command);
     }
-  });
-
-  it('stays silent for other commands and bad input', () => {
-    assert.equal(reviewHook({ hook_event_name: 'PostToolUse', tool_input: { command: 'git status' } }), null);
     const result = run('node', [REVIEW_HOOK], { input: 'not json' });
     assert.deepEqual([result.status, result.stdout], [0, '']);
   });
@@ -268,7 +261,7 @@ describe('pre-push checks the components of the pushed branch', () => {
     const result = run(join(repo, '.githooks', 'pre-push'), ['origin', 'url'], {
       cwd: repo,
       input: refs,
-      env: { PRE_PUSH_DRY_RUN: '1', PRE_PUSH_SAIL_MOUNT: sailMount },
+      env: { PRE_PUSH_DRY_RUN: '1', PRE_PUSH_SAIL_MOUNT: sailMount, OPEN_LOCKER_AGENT: '' },
     });
     assert.equal(result.status, 0, result.stderr);
     return result.stdout;
@@ -320,6 +313,51 @@ describe('pre-push checks the components of the pushed branch', () => {
     output = runPrePush(repo, refs, '');
     assert.doesNotMatch(output, /🚀 pre-push: locker-backend/);
     assert.match(output, /Sail is not running/);
+  });
+
+  it('says that nothing ran when it checked no component', () => {
+    const { repo, refs } = backendBranch();
+    git(repo, 'switch', '-q', 'main');
+    const output = runPrePush(repo, refs);
+    assert.doesNotMatch(output, /all checks passed/);
+    assert.match(output, /CI checks it in the pull request/);
+  });
+
+  describe('self-review gate for agents', () => {
+    const agentPush = (repo, refs, env = {}) =>
+      run(join(repo, '.githooks', 'pre-push'), ['origin', 'url'], {
+        cwd: repo,
+        input: refs,
+        env: { PRE_PUSH_DRY_RUN: '1', PRE_PUSH_SAIL_MOUNT: '', OPEN_LOCKER_AGENT: '1', ...env },
+      });
+    const markReviewed = (repo, sha) => {
+      const file = git(repo, 'rev-parse', '--git-path', 'open-locker-self-review').trim();
+      writeFile(resolve(repo, file), `${sha}\n`);
+    };
+
+    it('stops an agent push until the pushed commit is reviewed', () => {
+      const { repo, refs } = backendBranch();
+      const result = agentPush(repo, refs);
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /reviewing-prs/);
+      assert.match(result.stderr, /open-locker-self-review/);
+    });
+
+    it('lets the push go after the review is recorded for that commit', () => {
+      const { repo, sha, refs } = backendBranch();
+      markReviewed(repo, sha);
+      assert.equal(agentPush(repo, refs).status, 0);
+      commit(repo, 'locker-backend/b.php', 'new commit after the review');
+      const head = git(repo, 'rev-parse', 'HEAD').trim();
+      assert.equal(agentPush(repo, `refs/heads/backend-work ${head} refs/heads/backend-work ${sha}\n`).status, 1);
+    });
+
+    it('does not stop people, deletions or tags', () => {
+      const { repo, sha, refs } = backendBranch();
+      assert.equal(agentPush(repo, refs, { OPEN_LOCKER_AGENT: '' }).status, 0);
+      const other = `(delete) ${ZERO} refs/heads/old ${sha}\nrefs/tags/v1 ${sha} refs/tags/v1 ${ZERO}\n`;
+      assert.equal(agentPush(repo, other).status, 0);
+    });
   });
 
   it('does not check a branch pushed as a tag', () => {

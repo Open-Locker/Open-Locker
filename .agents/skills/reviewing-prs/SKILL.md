@@ -1,6 +1,6 @@
 ---
 name: reviewing-prs
-description: Reviews Open-Locker pull requests and branches against REVIEW.md with severity-ranked findings, and guides a human reviewer through context, code and manual tests. Use for PR reviews, merge assessments, reviewer test preparation, or the self-review after a push.
+description: Reviews Open-Locker pull requests and branches against REVIEW.md with severity-ranked findings, and guides a human reviewer through context, code and manual tests. Use for PR reviews, merge assessments, reviewer test preparation, or the self-review before a push.
 metadata:
   version: "0.2.0"
 ---
@@ -12,11 +12,15 @@ and help a human reviewer form and record their own assessment.
 
 ## Two modes
 
-- **Self-review**: the author's own branch, usually started by the hook after
-  `git push`. Run steps 1, 3 and 4 against `git diff origin/main...HEAD` and
-  the linked issue. Then fix each finding you can fix in the branch, and list
-  the rest for the author. Publish nothing. Done when every finding is fixed or
-  listed.
+- **Self-review**: the author's own branch, before a push. The `pre-push`
+  hook stops a Claude Code push until this review is recorded; Cursor gets a
+  reminder after the push. Run steps 1, 3 and 4 against
+  `git diff origin/main...HEAD` and the linked issue. Then fix each finding
+  you can fix in the branch, commit the fixes, and list the rest for the
+  author. Publish nothing. Then record the reviewed commit, so that the push
+  can go:
+  `git rev-parse HEAD >> "$(git rev-parse --path-format=absolute --git-path open-locker-self-review)"`.
+  Done when every finding is fixed or listed and the commit is recorded.
 - **Guided review**: someone else's PR, with a human reviewer. Run all steps.
 
 ## REVIEW.md

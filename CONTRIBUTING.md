@@ -91,7 +91,7 @@ push for the components you changed. The pre-push hook has these limits:
 - It checks only a branch that is checked out, and it reads the working tree.
 - It skips the backend checks when Sail does not serve this checkout.
 
-CI runs all checks on each push.
+CI runs all checks on each pull request.
 
 Installation and environment setup: [docs/Installation.md](docs/Installation.md)
 and component READMEs.
@@ -140,9 +140,10 @@ in `AGENTS.md`, `REVIEW.md` and `.agents/`. The files in `.claude/`,
 | [`writing-adrs`](.agents/skills/writing-adrs/SKILL.md) | ADR format and lifecycle |
 
 If you used coding agents to implement a change, run a separate review pass
-before you open the PR, for example with the `reviewing-prs` skill. After a
-`git push`, a hook reminds Claude and Cursor to start that self-review. The
-agent decides if a branch was pushed. The review does not replace your own
+before you open the PR, for example with the `reviewing-prs` skill. Claude
+Code does that review before it pushes: the `pre-push` hook stops its push
+until the review is recorded. This needs `just install-hooks`. Cursor gets a
+reminder after a `git push` instead. The review does not replace your own
 understanding.
 
 ## Pull request process

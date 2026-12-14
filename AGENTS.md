@@ -81,13 +81,16 @@ Adapted from [andrej-karpathy-skills](https://github.com/forrestchang/andrej-kar
 Write rules, skills and hooks only in `.agents/`, this file and `REVIEW.md`.
 Do not copy their text into the adapters in `.claude/`, `.cursor/` and the
 component `CLAUDE.md` files. Change an adapter only to add, move or remove a
-link, a symlink or an `@import`.
+link, a symlink or an `@import`, or to register a hook or an env variable in
+`.claude/settings.json` or `.cursor/hooks.json`.
 
 - Component rules: `<component>/.agents/rules/*.md`. Cursor reads them
   through `<component>/.cursor/rules/*.mdc` symlinks, Claude through the
   component `CLAUDE.md`. A new rule needs both: a symlink and an `@import`.
 - Skills: `.agents/skills/<name>/SKILL.md`. Claude reads them through
   `.claude/skills/<name>` symlinks; add one for each new skill.
-- Agent hooks: `.agents/hooks/`, wired up in `.claude/settings.json` and
-  `.cursor/hooks.json`.
+- Agent hooks: `.agents/hooks/`, wired up in `.cursor/hooks.json`.
+  `.claude/settings.json` sets `OPEN_LOCKER_AGENT=1`. With this variable, the
+  git `pre-push` hook stops a push until the self-review of the
+  `reviewing-prs` skill is done.
 - Review rules: `REVIEW.md`.

@@ -4,7 +4,11 @@
 #
 # The checks read the working tree, not the pushed commit. Thus the hook
 # checks only a pushed commit that is checked out (HEAD), and it warns about
-# uncommitted changes in a checked component. CI checks every pushed commit.
+# uncommitted changes in a checked component. CI checks the pull request.
+#
+# When OPEN_LOCKER_AGENT=1 (set for Claude Code in .claude/settings.json), the
+# hook first stops each pushed branch commit that has no recorded self-review.
+# The reviewing-prs skill records the commit after its self-review.
 #
 # git passes one line per pushed ref on stdin:
 #   <local ref> <local sha> <remote ref> <remote sha>
@@ -27,19 +31,35 @@ if [ -z "$main_ref" ]; then
 fi
 
 head=$(git -C "$root" rev-parse -q --verify HEAD)
+reviewed=$(git -C "$root" rev-parse --path-format=absolute --git-path open-locker-self-review)
+unreviewed=""
 changed=""
 # Select by the remote ref: for `git push origin HEAD` or `<sha>:<branch>`,
 # git passes HEAD or the raw SHA as the local ref.
 while read -r _local_ref local_sha remote_ref _remote_sha; do
   [ "$local_sha" = "$zero" ] && continue          # branch deletion
   case "$remote_ref" in refs/heads/*) ;; *) continue ;; esac  # tags and others
+  if [ "$OPEN_LOCKER_AGENT" = 1 ] && ! grep -qxF "$local_sha" "$reviewed" 2>/dev/null; then
+    unreviewed+=" $remote_ref"
+  fi
   if [ "$local_sha" != "$head" ]; then
-    echo "⚠️  pre-push: $remote_ref is not checked out, so its checks do not run here; CI checks it."
+    echo "⚠️  pre-push: $remote_ref is not checked out, so its checks do not run here." \
+      "CI checks it in the pull request."
     continue
   fi
   base=$(git -C "$root" merge-base "$local_sha" "$main_ref") || continue
   changed+=$(git -C "$root" diff --name-only "$base" "$local_sha")$'\n'
 done
+
+if [ -n "$unreviewed" ]; then
+  {
+    echo "❌ pre-push: self-review the branch before you push:$unreviewed"
+    echo "   Run the reviewing-prs skill in self-review mode. Fix the findings and commit the fixes."
+    echo "   Then record the commit and push again:"
+    echo "   git rev-parse HEAD >> \"$reviewed\""
+  } >&2
+  exit 1
+fi
 
 # Agent instructions and hooks do not affect the components.
 changed=$(printf '%s' "$changed" | sort -u \
@@ -68,12 +88,12 @@ sail_serves_this_checkout() {
   mount=$(sail_mount)
   if [ -z "$mount" ]; then
     echo "⚠️  pre-push: locker-backend: Sail is not running. Start it with" \
-      "'./vendor/bin/sail up -d' in locker-backend/ to check before pushing; CI checks it now."
+      "'./vendor/bin/sail up -d' in locker-backend/ to check before pushing; CI checks it in the pull request."
     return 1
   fi
   if [ "$(cd "$mount" 2>/dev/null && pwd -P)" != "$(cd "$root/locker-backend" && pwd -P)" ]; then
     echo "⚠️  pre-push: locker-backend: the running Sail stack serves $mount, not this" \
-      "checkout. Restart Sail in this checkout to check before pushing; CI checks it now."
+      "checkout. Restart Sail in this checkout to check before pushing; CI checks it in the pull request."
     return 1
   fi
 }
@@ -89,6 +109,7 @@ run() {
     echo "⚠️  pre-push: $component has uncommitted changes. The checks read them, the push does not."
   fi
   echo "🚀 pre-push: $component: $*"
+  ran=1
   [ -n "$PRE_PUSH_DRY_RUN" ] && return 0   # used by .githooks/tests
   (cd "$root/$component" && eval "$*") || {
     echo "❌ pre-push: $component checks failed. Push stopped." >&2
@@ -101,4 +122,6 @@ run mobile-app 'pnpm check && pnpm test:ci'
 run locker-client 'pnpm check && pnpm test'
 run locker-firmware 'python3 scripts/verify.py --skip-target'
 
-echo "✅ pre-push: all checks passed."
+if [ -n "$ran" ]; then
+  echo "✅ pre-push: all checks passed."
+fi

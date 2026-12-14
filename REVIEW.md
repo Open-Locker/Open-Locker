@@ -103,13 +103,25 @@ Report at most five Nits per review. Keep the five that help the most.
 - A Claude Code hook command in `.claude/settings.json` finds project scripts
   through `$CLAUDE_PROJECT_DIR`, not the current directory. The hook runs in
   the session's current directory, which can be another repository.
+- A gate that must stop an agent action goes in a git hook with an env
+  variable from `.claude/settings.json` (as `OPEN_LOCKER_AGENT` in
+  `pre-push`), not in an agent hook that parses the command. git sees every
+  push form; a command parser does not.
 - A Node hook script that runs only as the main module compares real paths.
   Node resolves `import.meta.url` through symlinks but keeps
   `process.argv[1]` as given, so `process.argv[1] === fileURLToPath(...)` is
   false when the project path contains a symlink, and the hook does nothing.
 - Agent hooks stay small: they remind the agent and leave judgment to it.
   Parsing shell commands or git output in a hook to decide what happened
-  breaks on every new command form.
+  breaks on every new command form. A reminder hook must match too much,
+  not too little: a false reminder costs one skipped step, but a missed
+  match skips the review. Test a matcher with quoted values that contain
+  spaces (`git -C "my dir" push`, `VAR="a b" git push`) and with
+  `(git push)` and `time git push`.
+- A doc or hook message that says "CI checks it" must match the workflow
+  triggers. The component CI workflows run on `pull_request` and on a push
+  to `main` only, and they skip `**/*.md`. A pushed branch without a PR gets
+  no CI run.
 - A component pre-commit hook formats every `.md` file that the component's
   `format:check` reads, also under `.agents/`. The component CI workflows
   skip `**/*.md` changes and `pre-push` skips `.agents/`, so a badly formatted
