@@ -13,7 +13,7 @@ and help a human reviewer form and record their own assessment.
 ## Two modes
 
 - **Self-review**: the author's own branch, before a push. The `pre-push`
-  hook stops an agent push (Claude Code, Cursor, Codex) until this review
+  hook stops an agent push (Claude Code, Cursor) until this review
   is recorded. Run steps 1, 3 and 4 with the limits below. Then
   fix each finding you can fix in the branch, commit the fixes, and list the
   rest for the author. Publish nothing. Then run the record command that

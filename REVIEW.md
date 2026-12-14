@@ -106,8 +106,8 @@ Report at most five Nits per review. Keep the five that help the most.
 - A gate that must stop an agent action goes in a git hook with an env
   variable that each agent tool sets (as `OPEN_LOCKER_AGENT` in `pre-push`),
   not in an agent hook that parses the command. git sees every push form; a
-  command parser does not. A change to the gate covers Claude Code, Cursor
-  and Codex.
+  command parser does not. A change to the gate covers Claude Code and
+  Cursor.
 - A Node hook script that runs only as the main module compares real paths.
   Node resolves `import.meta.url` through symlinks but keeps
   `process.argv[1]` as given, so `process.argv[1] === fileURLToPath(...)` is

@@ -367,11 +367,9 @@ describe('pre-push checks the components of the pushed branch', () => {
       assert.equal(agentPush(repo, refs, { OPEN_LOCKER_AGENT: '', CURSOR_AGENT: '1' }).status, 1);
     });
 
-    it('is turned on for Claude Code and Codex, with no after-push hook left', () => {
+    it('is turned on for Claude Code, with no after-push hook left', () => {
       const claude = JSON.parse(readFileSync(join(ROOT, '.claude', 'settings.json'), 'utf8'));
       assert.equal(claude.env.OPEN_LOCKER_AGENT, '1');
-      const codex = readFileSync(join(ROOT, '.codex', 'config.toml'), 'utf8');
-      assert.match(codex, /^\[shell_environment_policy\]\nset = \{ OPEN_LOCKER_AGENT = "1" \}$/m);
       assert.ok(!existsSync(join(ROOT, '.cursor', 'hooks.json')));
     });
 

@@ -7,8 +7,8 @@
 # uncommitted changes in a checked component. CI checks the pull request.
 #
 # In an agent shell, the hook first stops each pushed branch commit that has
-# no recorded self-review. Claude Code (.claude/settings.json) and Codex
-# (.codex/config.toml) set OPEN_LOCKER_AGENT=1; Cursor sets CURSOR_AGENT=1.
+# no recorded self-review. Claude Code sets OPEN_LOCKER_AGENT=1 in
+# .claude/settings.json; Cursor sets CURSOR_AGENT=1 in its agent shells.
 # The reviewing-prs skill records the commit after its self-review.
 #
 # git passes one line per pushed ref on stdin:

@@ -1,7 +1,7 @@
 # AGENTS.md
 
-Guidance for coding agents (Claude Code, Cursor, Codex) in the Open-Locker monorepo.
-`CLAUDE.md` imports this file, and Cursor and Codex read it directly.
+Guidance for coding agents (Claude Code, Cursor) in the Open-Locker monorepo.
+`CLAUDE.md` imports this file, and Cursor reads it directly.
 
 ## Before you change code
 
@@ -79,10 +79,10 @@ Adapted from [andrej-karpathy-skills](https://github.com/forrestchang/andrej-kar
 ## Where agent files live
 
 Write rules, skills and hooks only in `.agents/`, this file and `REVIEW.md`.
-Do not copy their text into the adapters in `.claude/`, `.cursor/`, `.codex/` and the
+Do not copy their text into the adapters in `.claude/`, `.cursor/` and the
 component `CLAUDE.md` files. Change an adapter only to add, move or remove a
 link, a symlink or an `@import`, or to set an env variable in
-`.claude/settings.json` or `.codex/config.toml`.
+`.claude/settings.json`.
 
 - Component rules: `<component>/.agents/rules/*.md`. Cursor reads them
   through `<component>/.cursor/rules/*.mdc` symlinks, Claude through the
@@ -91,7 +91,6 @@ link, a symlink or an `@import`, or to set an env variable in
   `.claude/skills/<name>` symlinks; add one for each new skill.
 - Review gate: the git `pre-push` hook stops an agent push until the
   self-review of the `reviewing-prs` skill is recorded. It knows an agent
-  by `OPEN_LOCKER_AGENT=1`, which `.claude/settings.json` and
-  `.codex/config.toml` set, or by Cursor's `CURSOR_AGENT=1`. Codex reads
-  its file only in a trusted project.
+  by `OPEN_LOCKER_AGENT=1`, which `.claude/settings.json` sets, or by
+  Cursor's `CURSOR_AGENT=1`.
 - Review rules: `REVIEW.md`.
