@@ -71,12 +71,16 @@ Detailed monorepo notes live in the
 (layout, codegen, documentation i18n). Before you push, run the checks for
 the components you touched:
 
-| Component | Command |
-| --- | --- |
-| Backend (`locker-backend/`) | `composer quality` |
-| Mobile app (`mobile-app/`) | `pnpm check` and `pnpm test:ci` |
-| Locker client (`locker-client/`) | `pnpm check` and `pnpm test` |
-| Firmware (`locker-firmware/`) | `python3 scripts/verify.py` (in an ESP-IDF shell; `--skip-target` leaves out the ESP-IDF checks) |
+| Component | Checks | Single test |
+| --- | --- | --- |
+| Backend (`locker-backend/`) | `./vendor/bin/sail composer quality` | `./vendor/bin/sail composer test:filter Name` |
+| Mobile app (`mobile-app/`) | `pnpm check` and `pnpm test:ci` | `pnpm test:ci path` |
+| Locker client (`locker-client/`) | `pnpm check` and `pnpm test` | `pnpm test` |
+| Firmware (`locker-firmware/`) | `python3 scripts/verify.py` (in an ESP-IDF shell; `--skip-target` leaves out the ESP-IDF checks) | see `locker-firmware/docs/testing.md` |
+
+JS projects use `pnpm`. Backend checks run in Docker through Laravel Sail
+against PostgreSQL 17 (`./vendor/bin/sail up -d` first); see
+`locker-backend/.agents/rules/testing-guidelines.md` for the database setup.
 
 Run `just install-hooks` once per clone. The git hooks then format staged
 files on commit, check the commit message, and run these checks before each
@@ -116,7 +120,8 @@ the files in `.agents/`; the files in `.claude/` and `.cursor/` point there.
 
 | Resource | Purpose |
 | --- | --- |
-| [`AGENTS.md`](AGENTS.md) | Architecture, commands, repository rules, when an ADR is needed |
+| [`AGENTS.md`](AGENTS.md) | Rules that always apply, when an ADR is needed, working style |
+| [`docs/Architecture.md`](docs/Architecture.md) | Components, repository structure, contracts |
 | `<component>/.agents/rules/` | Rules for one component |
 | [`REVIEW.md`](REVIEW.md) | What reviews flag, skip and always check |
 | [`writing-commits`](.agents/skills/writing-commits/SKILL.md) | Commit messages and scopes |

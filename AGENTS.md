@@ -3,65 +3,32 @@
 Guidance for coding agents (Claude Code, Cursor) in the Open-Locker monorepo.
 `CLAUDE.md` imports this file, so both tools read the same text.
 
-## Components
+## Before you change code
 
-- **`locker-backend/`**: Laravel 12 REST API and Filament admin panel. Source
-  of truth for data, auth and the OpenAPI document. Uses **event sourcing**.
-- **`mobile-app/`**: React Native (Expo, TypeScript) app. Uses an RTK Query
-  client **generated** from the backend's OpenAPI document.
-- **`locker-client/`**: TypeScript/Node service on a Raspberry Pi (Docker).
-  Bridges MQTT to the **RS485** lock boards.
-- **`locker-firmware/`**: ESP32 firmware that does the same job as
-  `locker-client` on a microcontroller.
-- **`website/`**: static Astro site and user documentation (open-locker.org).
-- Supporting: `hardware/` (KiCad designs), `docs/` (architecture and ADRs).
+- Read [`docs/Architecture.md`](docs/Architecture.md) for the components, the
+  repository structure and the contracts between them. Read it again before a
+  change that touches more than one component.
+- The checks for each component are in the table in
+  [`CONTRIBUTING.md`](CONTRIBUTING.md). Run the checks of each component you
+  change; the `pre-push` hook runs them too. Run `just install-hooks` once per
+  clone.
+- Trust package manifests, routes and current source over older documentation
+  when they disagree.
 
-Trust package manifests, routes and current source over older documentation
-when they disagree.
+## Rules that always apply
 
-## Architecture
-
-`Mobile app → Laravel API → MQTT (Mosquitto) → locker-client or locker-firmware → RS485 → lockers`
-
-- The admin panel (Filament) is the only server-rendered UI. Everything else is
-  API-first.
-- **Event sourcing.** Domain state changes go through
-  `spatie/laravel-event-sourcing` in `locker-backend/app/`: `Aggregates/`
-  record events, `StorableEvents/` are persisted, `Projectors/` build read
-  models, `Reactors/` run side effects such as MQTT publishes. Record the event
-  and let projectors and reactors react; write a read model directly only when
-  no aggregate path exists.
-- **MQTT contract.** The backend publishes through typed publishers in
-  `locker-backend/app/Mqtt/` (ADR-0008). The contract is
-  `docs/asyncapi/mqtt.yaml` with its schemas and examples (ADR-0015). Message id
-  and transaction id are separate (ADR-0002). Mosquitto authenticates clients
-  through the backend's `/api/mosq/*` endpoints.
-- **Hardware stays in the clients.** The backend records an event, a reactor
-  publishes MQTT, and `locker-client` or `locker-firmware` drives the RS485
-  lock board behind `LockerBusPort` (ADR-0089). Serial operations run one at a
-  time, unlocks go ahead of polling, and an unlock is never re-sent
-  automatically. Modbus support was removed; `slaveId` and `modbus_connected`
-  remain only as wire names in the MQTT contract.
-- **Generated API client.** Scramble serves the OpenAPI document live at
-  `/docs/api.json`. After an API change, run `pnpm generate:api` in
-  `mobile-app/` with the backend running, then update the consumers.
-  `mobile-app/src/store/generatedApi.ts` is generated output only.
-
-## Commands
-
-JS projects use `pnpm`. Run the checks of each component you change before you
-push; the `pre-push` hook runs them too.
-
-| Component | Checks | Single test |
-| --- | --- | --- |
-| `locker-backend/` | `composer quality` | `composer test:filter Name` |
-| `mobile-app/` | `pnpm check && pnpm test:ci` | `pnpm test:ci path` |
-| `locker-client/` | `pnpm check && pnpm test` | `pnpm test` |
-| `locker-firmware/` | `python3 scripts/verify.py --skip-target` (without the ESP-IDF checks; the full run needs an ESP-IDF shell) | see `docs/testing.md` |
-
-The backend runs on PostgreSQL in Docker (`php artisan migrate --seed`); its
-tests use SQLite in memory. Run `just install-hooks` once per clone to enable
-the git hooks in `.githooks/`.
+- **Event sourcing.** Record the event and let projectors and reactors react.
+  Write a read model directly only when no aggregate path exists.
+- **MQTT.** Publish only through the typed publishers in
+  `locker-backend/app/Mqtt/` (ADR-0008). Keep message IDs and transaction IDs
+  separate (ADR-0002). Every topic or payload change updates
+  `docs/asyncapi/mqtt.yaml` and its schemas and examples (ADR-0015).
+- **Hardware.** Only `locker-client` and `locker-firmware` talk to the RS485
+  lock boards. Never send an unlock again automatically when it may have
+  reached the board, and let unlocks go ahead of polling.
+- **Generated API client.** After an API change, run `pnpm generate:api` in
+  `mobile-app/` with the backend running. Never edit
+  `mobile-app/src/store/generatedApi.ts` by hand.
 
 ## When an ADR is needed
 
