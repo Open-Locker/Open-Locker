@@ -236,6 +236,16 @@ class PrePushTest(unittest.TestCase):
                     ["locker-backend"],
                 )
 
+    def test_backend_checks_run_through_sail(self):
+        self.git("switch", "-qc", "backend-work")
+        sha = self.commit("locker-backend/a.php", "x")
+        result = subprocess.run(
+            [str(self.repo / ".githooks" / "pre-push"), "origin", "url"], cwd=self.repo,
+            input=f"refs/heads/backend-work {sha} refs/heads/backend-work {'0' * 40}\n",
+            capture_output=True, text=True, env={**os.environ, "PRE_PUSH_DRY_RUN": "1"},
+        )
+        self.assertIn("pre-push: locker-backend: ./vendor/bin/sail composer quality", result.stdout)
+
     def test_a_branch_pushed_as_a_tag_is_not_checked(self):
         self.git("switch", "-qc", "backend-work")
         sha = self.commit("locker-backend/a.php", "x")
