@@ -144,10 +144,10 @@ in `AGENTS.md`, `REVIEW.md` and `.agents/`. The files in `.claude/`,
 
 If you used coding agents to implement a change, run a separate review pass
 before you open the PR, for example with the `reviewing-prs` skill. Claude
-Code does that review before it pushes: the `pre-push` hook stops its push
-until the review is recorded. This needs `just install-hooks`. Cursor gets a
-reminder after a `git push` instead. The review does not replace your own
-understanding.
+Code, Cursor and Codex do that review before they push: the `pre-push` hook
+stops an agent push until the review is recorded. This needs
+`just install-hooks`, and Codex must trust the project. The review does not
+replace your own understanding.
 
 ## Pull request process
 

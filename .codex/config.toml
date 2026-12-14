@@ -1,0 +1,4 @@
+# Codex reads this file only when you trust the project.
+# OPEN_LOCKER_AGENT=1 turns on the self-review gate in .githooks/pre-push.
+[shell_environment_policy]
+set = { OPEN_LOCKER_AGENT = "1" }

@@ -6,8 +6,9 @@
 # checks only a pushed commit that is checked out (HEAD), and it warns about
 # uncommitted changes in a checked component. CI checks the pull request.
 #
-# When OPEN_LOCKER_AGENT=1 (set for Claude Code in .claude/settings.json), the
-# hook first stops each pushed branch commit that has no recorded self-review.
+# In an agent shell, the hook first stops each pushed branch commit that has
+# no recorded self-review. Claude Code (.claude/settings.json) and Codex
+# (.codex/config.toml) set OPEN_LOCKER_AGENT=1; Cursor sets CURSOR_AGENT=1.
 # The reviewing-prs skill records the commit after its self-review.
 #
 # git passes one line per pushed ref on stdin:
@@ -52,7 +53,7 @@ changed=""
 while read -r local_ref local_sha remote_ref _remote_sha; do
   [ "$local_sha" = "$zero" ] && continue          # branch deletion
   case "$remote_ref" in refs/heads/*) ;; *) continue ;; esac  # tags and others
-  if [ "$OPEN_LOCKER_AGENT" = 1 ] && ! grep -qxF "$local_sha" "$reviewed" 2>/dev/null; then
+  if { [ "$OPEN_LOCKER_AGENT" = 1 ] || [ "$CURSOR_AGENT" = 1 ]; } && ! grep -qxF "$local_sha" "$reviewed" 2>/dev/null; then
     unreviewed+="   $remote_ref: review  git diff $(review_base "$local_sha")..$local_sha"$'\n'
     unreviewed+="   then record  git rev-parse $local_ref >> \"$reviewed\""$'\n'
   fi

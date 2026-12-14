@@ -1,9 +1,9 @@
-// Tests for the git hooks in .githooks/ and the agent hook in .agents/hooks/.
+// Tests for the git hooks in .githooks/ and the agent settings that turn on the review gate.
 // Run from the repository root: node --test .githooks/tests/hooks.test.mjs
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -11,7 +11,6 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const COMMIT_MSG = join(ROOT, '.githooks', 'commit-msg');
-const REVIEW_HOOK = join(ROOT, '.agents', 'hooks', 'review-after-push.mjs');
 const FORMAT_LIB = join(ROOT, '.githooks', 'lib', 'format-staged.sh');
 const PRE_PUSH = join(ROOT, '.githooks', 'pre-push');
 const COMMITS_SKILL = join(ROOT, '.agents', 'skills', 'writing-commits', 'SKILL.md');
@@ -53,13 +52,6 @@ function commitMsg(subject, env = {}) {
 }
 
 const prTitle = (title) => commitMsg(title, { COMMIT_MSG_PR_TITLE: '1', COMMIT_MSG_MAX_LENGTH: '64' });
-
-function reviewHook(event) {
-  const result = run('node', [REVIEW_HOOK], { input: JSON.stringify(event) });
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stderr, '');
-  return result.stdout.trim() ? JSON.parse(result.stdout) : null;
-}
 
 describe('commit-msg', () => {
   it('accepts conventional subjects and the subjects git creates', () => {
@@ -110,40 +102,6 @@ describe('PR title check', () => {
     for (const title of ["Merge branch 'main' into x", 'Revert "feat(admin): x"', 'fixup! fix: x']) {
       assert.equal(prTitle(title).status, 1, title);
     }
-  });
-});
-
-describe('review-after-push (Cursor)', () => {
-  const remind = (command) => reviewHook({ hook_event_name: 'postToolUse', tool_input: { command } });
-
-  it('reminds after every form of git push', () => {
-    for (const command of [
-      'git push -u origin feat/x',
-      'cd repo && git -C . push',
-      'git add . && git commit -m x && git push',
-      'git -C "my dir" push',
-      'GIT_SSH_COMMAND="ssh -i k" git push',
-      '(git push)',
-      'time git push',
-      'env FOO=1 git push',
-      'sudo git push',
-      'git --git-dir=.git push',
-    ]) {
-      assert.match(remind(command)?.additional_context ?? '', /reviewing-prs/, command);
-    }
-  });
-
-  it('stays silent for the known false matches, other commands and bad input', () => {
-    for (const command of [
-      'git status && cat .githooks/pre-push',
-      'git diff -- .agents/hooks/review-after-push.mjs',
-      'git stash push -m wip',
-      'git status',
-    ]) {
-      assert.equal(remind(command), null, command);
-    }
-    const result = run('node', [REVIEW_HOOK], { input: 'not json' });
-    assert.deepEqual([result.status, result.stdout], [0, '']);
   });
 });
 
@@ -261,7 +219,7 @@ describe('pre-push checks the components of the pushed branch', () => {
     const result = run(join(repo, '.githooks', 'pre-push'), ['origin', 'url'], {
       cwd: repo,
       input: refs,
-      env: { PRE_PUSH_DRY_RUN: '1', PRE_PUSH_SAIL_MOUNT: sailMount, PRE_PUSH_HOST_PHP: hostPhp, OPEN_LOCKER_AGENT: '' },
+      env: { PRE_PUSH_DRY_RUN: '1', PRE_PUSH_SAIL_MOUNT: sailMount, PRE_PUSH_HOST_PHP: hostPhp, OPEN_LOCKER_AGENT: '', CURSOR_AGENT: '' },
     });
     assert.equal(result.status, 0, result.stderr);
     return result.stdout;
@@ -321,7 +279,7 @@ describe('pre-push checks the components of the pushed branch', () => {
     const result = run(join(repo, '.githooks', 'pre-push'), ['origin', 'url'], {
       cwd: repo,
       input: refs,
-      env: { PATH: `${bin}:${process.env.PATH}`, PRE_PUSH_HOST_PHP: '1', PRE_PUSH_SAIL_MOUNT: '', OPEN_LOCKER_AGENT: '' },
+      env: { PATH: `${bin}:${process.env.PATH}`, PRE_PUSH_HOST_PHP: '1', PRE_PUSH_SAIL_MOUNT: '', OPEN_LOCKER_AGENT: '', CURSOR_AGENT: '' },
     });
     assert.equal(result.status, 1);
     assert.match(result.stderr, /\.\/vendor\/bin\/sail up -d db/);
@@ -352,7 +310,7 @@ describe('pre-push checks the components of the pushed branch', () => {
       run(join(repo, '.githooks', 'pre-push'), ['origin', 'url'], {
         cwd: repo,
         input: refs,
-        env: { PRE_PUSH_DRY_RUN: '1', PRE_PUSH_SAIL_MOUNT: '', OPEN_LOCKER_AGENT: '1', ...env },
+        env: { PRE_PUSH_DRY_RUN: '1', PRE_PUSH_SAIL_MOUNT: '', OPEN_LOCKER_AGENT: '1', CURSOR_AGENT: '', ...env },
       });
     const markReviewed = (repo, sha) => {
       const file = git(repo, 'rev-parse', '--git-path', 'open-locker-self-review').trim();
@@ -402,6 +360,19 @@ describe('pre-push checks the components of the pushed branch', () => {
       assert.ok(message.includes(`git rev-parse refs/heads/backend-work >> "${record}"`), message);
       writeFile(record, `${sha}\n`);
       assert.equal(agentPush(repo, refs, oldGit).status, 0);
+    });
+
+    it('stops a Cursor agent push, which has CURSOR_AGENT=1', () => {
+      const { repo, refs } = backendBranch();
+      assert.equal(agentPush(repo, refs, { OPEN_LOCKER_AGENT: '', CURSOR_AGENT: '1' }).status, 1);
+    });
+
+    it('is turned on for Claude Code and Codex, with no after-push hook left', () => {
+      const claude = JSON.parse(readFileSync(join(ROOT, '.claude', 'settings.json'), 'utf8'));
+      assert.equal(claude.env.OPEN_LOCKER_AGENT, '1');
+      const codex = readFileSync(join(ROOT, '.codex', 'config.toml'), 'utf8');
+      assert.match(codex, /^\[shell_environment_policy\]\nset = \{ OPEN_LOCKER_AGENT = "1" \}$/m);
+      assert.ok(!existsSync(join(ROOT, '.cursor', 'hooks.json')));
     });
 
     it('does not stop people, deletions or tags', () => {

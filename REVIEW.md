@@ -104,9 +104,10 @@ Report at most five Nits per review. Keep the five that help the most.
   through `$CLAUDE_PROJECT_DIR`, not the current directory. The hook runs in
   the session's current directory, which can be another repository.
 - A gate that must stop an agent action goes in a git hook with an env
-  variable from `.claude/settings.json` (as `OPEN_LOCKER_AGENT` in
-  `pre-push`), not in an agent hook that parses the command. git sees every
-  push form; a command parser does not.
+  variable that each agent tool sets (as `OPEN_LOCKER_AGENT` in `pre-push`),
+  not in an agent hook that parses the command. git sees every push form; a
+  command parser does not. A change to the gate covers Claude Code, Cursor
+  and Codex.
 - A Node hook script that runs only as the main module compares real paths.
   Node resolves `import.meta.url` through symlinks but keeps
   `process.argv[1]` as given, so `process.argv[1] === fileURLToPath(...)` is
