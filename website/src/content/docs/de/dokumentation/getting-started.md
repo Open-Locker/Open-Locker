@@ -40,6 +40,11 @@ MQTT-Broker-Konfiguration erzeugen und Stack starten:
 just setup-mqtt          # erzeugt mosquitto.conf aus dem Template
 
 cd locker-backend
+# PHP-Abhängigkeiten einmal installieren. Der App-Container bindet diesen Ordner
+# ein, daher muss vendor/ hier liegen. Dafür ist kein PHP auf dem Rechner nötig:
+docker run --rm -u "$(id -u):$(id -g)" -v "$(pwd):/var/www/html" \
+  -w /var/www/html laravelsail/php84-composer:latest \
+  composer install --ignore-platform-reqs
 docker compose up -d     # Postgres, Mosquitto, Redis, App
 docker compose exec app php artisan migrate --seed
 ```
@@ -53,15 +58,18 @@ docker compose exec app php artisan first-admin:create admin@example.com
 
 Der Admin setzt sein Passwort über „Passwort vergessen“, daher muss der
 Mailversand funktionieren. Das Admin-Panel ist dann unter `<APP_URL>/admin`
-erreichbar. Der primäre Dev-Loop läuft über Composer. Tests und Checks laufen in Docker
-über Laravel Sail gegen PostgreSQL 17:
+erreichbar. Der primäre Dev-Loop läuft über Composer. Tests und Checks laufen im oben
+gestarteten Stack, über Laravel Sail gegen PostgreSQL 17:
 
 ```bash
 composer dev                          # Server + Queue + Logs + Vite parallel
-./vendor/bin/sail up -d               # Sail einmal starten
 ./vendor/bin/sail composer test       # Tests
 ./vendor/bin/sail composer quality    # Format-Check + statische Analyse + Tests
 ```
+
+Gab es das Datenbank-Volume schon vorher, die Test-Datenbank einmal anlegen, wie
+in der [Backend-README](https://github.com/Open-Locker/Open-Locker/tree/main/locker-backend#development)
+beschrieben.
 
 ## Mobile App
 
