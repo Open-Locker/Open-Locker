@@ -128,7 +128,7 @@ MCP server. Both follow the same sequence:
 
 - Dupe check: `gh issue list --search "<keywords>"` (MCP: `search_issues`)
 - Understand existing scope: `gh issue view <number>` (MCP: `issue_read`)
-- Create: `gh issue create --title "<title>" --body-file <draft.md> --label <component>` (MCP: `issue_write`). The body uses the headings of the matching issue form.
+- Create: `gh issue create --title "<title>" --body-file <draft.md> --label <component>` (MCP: `issue_write`). The body uses the headings of the matching issue form. `gh` does not apply the form's type label: add `--label bug` for a bug and `--label enhancement` for a feature. A task gets no type label.
 - Update: `gh issue edit <number> --body "<body>" --add-label <component>` (MCP: `issue_write`)
 - Design discussion / status notes: `gh issue comment <number> --body "<note>"` (MCP: `add_issue_comment`)
 - Sub-issues: create children first, then link them with `gh api` (MCP:

@@ -84,7 +84,14 @@ against PostgreSQL 17 (`./vendor/bin/sail up -d` first); see
 
 Run `just install-hooks` once per clone. The git hooks then format staged
 files on commit, check the commit message, and run these checks before each
-push for the components you changed.
+push for the components you changed. The pre-push hook has these limits:
+
+- It runs the firmware checks with `--skip-target`, so the ESP-IDF build and
+  the IDF host tests do not run.
+- It checks only a branch that is checked out, and it reads the working tree.
+- It skips the backend checks when Sail does not serve this checkout.
+
+CI runs all checks on each push.
 
 Installation and environment setup: [docs/Installation.md](docs/Installation.md)
 and component READMEs.
@@ -115,8 +122,9 @@ ADRs, not in sprawling PR comments.
 
 ## Agent skills and workflows
 
-Claude Code and Cursor read the same agent files. Edit only `AGENTS.md` and
-the files in `.agents/`; the files in `.claude/` and `.cursor/` point there.
+Claude Code and Cursor read the same agent files. Write rules and skills only
+in `AGENTS.md`, `REVIEW.md` and `.agents/`. The files in `.claude/`,
+`.cursor/` and the component `CLAUDE.md` files only link there.
 
 | Resource | Purpose |
 | --- | --- |
@@ -133,8 +141,9 @@ the files in `.agents/`; the files in `.claude/` and `.cursor/` point there.
 
 If you used coding agents to implement a change, run a separate review pass
 before you open the PR, for example with the `reviewing-prs` skill. After a
-push, Claude and Cursor start that self-review by themselves. It does not
-replace your own understanding.
+`git push`, a hook reminds Claude and Cursor to start that self-review. The
+agent decides if a branch was pushed. The review does not replace your own
+understanding.
 
 ## Pull request process
 

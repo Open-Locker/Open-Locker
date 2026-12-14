@@ -125,8 +125,8 @@ follow the new layout if it has landed.
 ### Explaining the architecture
 
 Start from the question most readers bring: what happens when a compartment
-opens? Show one numbered path through the system (app, API, MQTT, client, Modbus,
-door), then the states and what each means. Use a context or container diagram
+opens? Show one numbered path through the system (app, API, MQTT, locker-client
+or locker-firmware, RS485 lock board, door), then the states and what each means. Use a context or container diagram
 only where it adds something, and link ADRs for the reasoning instead of restating
 them.
 

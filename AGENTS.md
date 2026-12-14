@@ -78,8 +78,10 @@ Adapted from [andrej-karpathy-skills](https://github.com/forrestchang/andrej-kar
 
 ## Where agent files live
 
-Edit only the files in `.agents/` and this file. The other locations are
-adapters that point here.
+Write rules, skills and hooks only in `.agents/`, this file and `REVIEW.md`.
+Do not copy their text into the adapters in `.claude/`, `.cursor/` and the
+component `CLAUDE.md` files. Change an adapter only to add, move or remove a
+link, a symlink or an `@import`.
 
 - Component rules: `<component>/.agents/rules/*.md`. Cursor reads them
   through `<component>/.cursor/rules/*.mdc` symlinks, Claude through the

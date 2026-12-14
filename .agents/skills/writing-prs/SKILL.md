@@ -43,7 +43,7 @@ builds the release notes from it.
    approve. Push and open the PR only after that approval.
 5. **Open the PR** as a draft unless the user asks for review:
    `gh pr create --draft --title "<title>" --body-file <file>`. The labeler
-   workflow adds the component labels. Assign the author.
+   workflow adds the component labels and assigns the author.
 
 Done when the PR exists, its title passes the `pr-title` check, and every
 template section is filled or removed on purpose.
