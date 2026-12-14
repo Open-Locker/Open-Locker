@@ -1,0 +1,280 @@
+// Tests for the git hooks in .githooks/ and the agent hook in .agents/hooks/.
+// Run from the repository root: node --test .githooks/tests/
+
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { after, describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const COMMIT_MSG = join(ROOT, '.githooks', 'commit-msg');
+const REVIEW_HOOK = join(ROOT, '.agents', 'hooks', 'review-after-push.mjs');
+const FORMAT_LIB = join(ROOT, '.githooks', 'lib', 'format-staged.sh');
+const PRE_PUSH = join(ROOT, '.githooks', 'pre-push');
+const COMMITS_SKILL = join(ROOT, '.agents', 'skills', 'writing-commits', 'SKILL.md');
+const ZERO = '0'.repeat(40);
+
+const scratch = [];
+after(() => scratch.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
+
+function tempDir() {
+  const dir = mkdtempSync(join(tmpdir(), 'hooks-test-'));
+  scratch.push(dir);
+  return dir;
+}
+
+function run(command, args, { cwd = ROOT, input, env = {} } = {}) {
+  return spawnSync(command, args, { cwd, input, encoding: 'utf8', env: { ...process.env, ...env } });
+}
+
+function git(cwd, ...args) {
+  const result = run('git', args, { cwd });
+  assert.equal(result.status, 0, result.stderr);
+  return result.stdout;
+}
+
+function writeFile(path, text, mode) {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, text);
+  if (mode) chmodSync(path, mode);
+}
+
+function commitMsg(subject, env = {}) {
+  const file = join(tempDir(), 'message.txt');
+  writeFile(file, `${subject}\n\n# git comment line\n`);
+  return run(COMMIT_MSG, [file], { env });
+}
+
+const prTitle = (title) => commitMsg(title, { COMMIT_MSG_PR_TITLE: '1', COMMIT_MSG_MAX_LENGTH: '64' });
+
+function reviewHook(event) {
+  const result = run('node', [REVIEW_HOOK], { input: JSON.stringify(event) });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stderr, '');
+  return result.stdout.trim() ? JSON.parse(result.stdout) : null;
+}
+
+describe('commit-msg', () => {
+  it('accepts conventional subjects and the subjects git creates', () => {
+    for (const subject of [
+      'fix(backend): default locker banks to rs485_lock_board (#398)',
+      'feat(firmware,backend): SoftAP provisioning (#57)',
+      'feat(realtime)!: connect to the advertised Reverb server',
+      'chore: bump tooling',
+      'Revert "feat(admin): show audit history"',
+      "Merge branch 'main' into feature",
+      'fixup! fix(backend): typo',
+    ]) {
+      const result = commitMsg(subject);
+      assert.equal(result.status, 0, `${subject}\n${result.stderr}`);
+    }
+  });
+
+  it('rejects subjects git-cliff would drop or the project does not allow', () => {
+    for (const subject of [
+      'admin: eager-load the relations Filament tables resolve per row (#412)',
+      'adds publiccode.yml',
+      'feat(mobile): unknown scope alias',
+      'fix(backend):missing space',
+      `fix(backend): ${'x'.repeat(70)}`,
+    ]) {
+      assert.equal(commitMsg(subject).status, 1, subject);
+    }
+  });
+
+  it('accepts every writing-commits example as a commit and as a PR title', () => {
+    const block = readFileSync(COMMITS_SKILL, 'utf8').split('## Examples')[1].split('```')[1];
+    const examples = block.split('\n').filter((line) => line.trim());
+    assert.ok(examples.length > 0);
+    for (const subject of examples) {
+      assert.equal(commitMsg(subject).status, 0, subject);
+      assert.equal(prTitle(subject).status, 0, subject);
+    }
+  });
+});
+
+describe('PR title check', () => {
+  it('leaves room for the squash suffix', () => {
+    assert.equal(prTitle('docs(agents): shared agent setup for Claude Code and Cursor').status, 0);
+    assert.equal(prTitle(`fix(backend): ${'x'.repeat(51)}`).status, 1);
+  });
+
+  it('gives PR titles no merge, revert or fixup exception', () => {
+    for (const title of ["Merge branch 'main' into x", 'Revert "feat(admin): x"', 'fixup! fix: x']) {
+      assert.equal(prTitle(title).status, 1, title);
+    }
+  });
+});
+
+describe('review-after-push', () => {
+  it('reminds Claude Code after a push', () => {
+    const answer = reviewHook({ hook_event_name: 'PostToolUse', tool_input: { command: 'git push -u origin feat/x' } });
+    assert.match(answer.hookSpecificOutput.additionalContext, /reviewing-prs/);
+  });
+
+  it('reminds Cursor in its own format', () => {
+    const answer = reviewHook({ hook_event_name: 'postToolUse', tool_input: { command: 'cd repo && git -C . push' } });
+    assert.match(answer.additional_context, /reviewing-prs/);
+  });
+
+  it('stays silent for other commands and bad input', () => {
+    assert.equal(reviewHook({ hook_event_name: 'PostToolUse', tool_input: { command: 'git status' } }), null);
+    const result = run('node', [REVIEW_HOOK], { input: 'not json' });
+    assert.deepEqual([result.status, result.stdout], [0, '']);
+  });
+});
+
+describe('format_staged in a real pre-commit hook', () => {
+  const HOOK = `#!/bin/bash
+cd comp || exit 1
+source ../.githooks/lib/format-staged.sh
+format_staged comp '\\.txt$' sed -i s/bad/good/g
+`;
+
+  function makeRepo() {
+    const base = tempDir();
+    const repo = join(base, 'repo');
+    mkdirSync(repo);
+    git(repo, 'init', '-q', '-b', 'main');
+    git(repo, 'config', 'user.email', 't@example.com');
+    git(repo, 'config', 'user.name', 't');
+    writeFile(join(repo, '.githooks', 'lib', 'format-staged.sh'), readFileSync(FORMAT_LIB, 'utf8'));
+    writeFile(join(repo, '.githooks', 'pre-commit'), HOOK, 0o755);
+    writeFile(join(repo, 'comp', 'a.txt'), 'start\n');
+    git(repo, 'add', '.');
+    git(repo, 'commit', '-qm', 'init');
+    git(repo, 'config', 'core.hooksPath', '.githooks');
+    return { base, repo };
+  }
+
+  function assertFormattedCommit(checkout) {
+    assert.equal(git(checkout, 'show', 'HEAD:comp/a.txt'), 'good\n');
+    assert.equal(git(checkout, 'status', '--porcelain'), '');
+    assert.doesNotMatch(git(checkout, 'ls-tree', '--name-only', 'HEAD'), /a\.txt/);
+  }
+
+  it('formats in the main checkout', () => {
+    const { repo } = makeRepo();
+    writeFile(join(repo, 'comp', 'a.txt'), 'bad\n');
+    git(repo, 'add', 'comp/a.txt');
+    git(repo, 'commit', '-qm', 'change');
+    assertFormattedCommit(repo);
+  });
+
+  it('formats in a linked worktree', () => {
+    const { base, repo } = makeRepo();
+    const tree = join(base, 'tree');
+    git(repo, 'worktree', 'add', '-q', '-b', 'feature', tree);
+    writeFile(join(tree, 'comp', 'a.txt'), 'bad\n');
+    git(tree, 'add', 'comp/a.txt');
+    git(tree, 'commit', '-qm', 'change');
+    assertFormattedCommit(tree);
+  });
+
+  it('skips partly staged files', () => {
+    const { repo } = makeRepo();
+    writeFile(join(repo, 'comp', 'a.txt'), 'bad\n');
+    git(repo, 'add', 'comp/a.txt');
+    writeFile(join(repo, 'comp', 'a.txt'), 'bad unstaged\n');
+    git(repo, 'commit', '-qm', 'change');
+    assert.equal(git(repo, 'show', 'HEAD:comp/a.txt'), 'bad\n');
+    assert.equal(readFileSync(join(repo, 'comp', 'a.txt'), 'utf8'), 'bad unstaged\n');
+  });
+
+  it('leaves files and the index consistent in a partial commit', () => {
+    const { repo } = makeRepo();
+    writeFile(join(repo, 'comp', 'a.txt'), 'bad\n');
+    git(repo, 'commit', '-qm', 'change', '--', 'comp/a.txt');
+    assert.equal(git(repo, 'show', 'HEAD:comp/a.txt'), 'bad\n');
+    assert.equal(git(repo, 'status', '--porcelain'), '');
+  });
+});
+
+describe('pre-push checks the components of the pushed branch', () => {
+  function makeRepo() {
+    const repo = tempDir();
+    git(repo, 'init', '-q', '-b', 'main');
+    git(repo, 'config', 'user.email', 't@example.com');
+    git(repo, 'config', 'user.name', 't');
+    writeFile(join(repo, '.githooks', 'pre-push'), readFileSync(PRE_PUSH, 'utf8'), 0o755);
+    commit(repo, 'mobile-app/a.ts', 'base');
+    git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+    return repo;
+  }
+
+  function commit(repo, path, text) {
+    writeFile(join(repo, path), text);
+    git(repo, 'add', '.');
+    git(repo, 'commit', '-qm', 'c');
+    return git(repo, 'rev-parse', 'HEAD').trim();
+  }
+
+  /** Run the hook in dry-run mode. sailMount is the folder the running Sail
+   *  container mounts; by default this checkout's locker-backend/. */
+  function runPrePush(repo, refs, sailMount = join(repo, 'locker-backend')) {
+    const result = run(join(repo, '.githooks', 'pre-push'), ['origin', 'url'], {
+      cwd: repo,
+      input: refs,
+      env: { PRE_PUSH_DRY_RUN: '1', PRE_PUSH_SAIL_MOUNT: sailMount },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  }
+
+  const checked = (output) => [...output.matchAll(/🚀 pre-push: ([\w-]+):/g)].map((m) => m[1]);
+
+  function backendBranch() {
+    const repo = makeRepo();
+    git(repo, 'switch', '-qc', 'backend-work');
+    const sha = commit(repo, 'locker-backend/a.php', 'x');
+    return { repo, sha, refs: `refs/heads/backend-work ${sha} refs/heads/backend-work ${ZERO}\n` };
+  }
+
+  it('checks the pushed branch, not HEAD', () => {
+    const { repo, refs } = backendBranch();
+    git(repo, 'switch', '-qc', 'client-work', 'main');
+    commit(repo, 'locker-client/a.ts', 'x');
+    assert.deepEqual(checked(runPrePush(repo, refs)), ['locker-backend']);
+  });
+
+  it('checks HEAD and SHA pushes', () => {
+    const { repo, sha } = backendBranch();
+    for (const local of ['HEAD', sha]) {
+      assert.deepEqual(checked(runPrePush(repo, `${local} ${sha} refs/heads/backend-work ${ZERO}\n`)), ['locker-backend']);
+    }
+  });
+
+  it('runs the backend checks through Sail', () => {
+    const { repo, refs } = backendBranch();
+    assert.match(runPrePush(repo, refs), /pre-push: locker-backend: \.\/vendor\/bin\/sail composer quality/);
+  });
+
+  it('skips the backend checks when Sail serves another checkout or does not run', () => {
+    const { repo, refs } = backendBranch();
+    let output = runPrePush(repo, refs, tempDir());
+    assert.doesNotMatch(output, /🚀 pre-push: locker-backend/);
+    assert.match(output, /not this checkout/);
+    output = runPrePush(repo, refs, '');
+    assert.doesNotMatch(output, /🚀 pre-push: locker-backend/);
+    assert.match(output, /Sail is not running/);
+  });
+
+  it('does not check a branch pushed as a tag', () => {
+    const { repo, sha } = backendBranch();
+    assert.deepEqual(checked(runPrePush(repo, `refs/heads/backend-work ${sha} refs/tags/t2 ${ZERO}\n`)), []);
+  });
+
+  it('checks nothing for tags, deletions and agent files', () => {
+    const repo = makeRepo();
+    git(repo, 'switch', '-qc', 'agents-work');
+    const sha = commit(repo, 'mobile-app/.agents/rules/x.md', 'x');
+    const refs =
+      `refs/tags/v1 ${sha} refs/tags/v1 ${ZERO}\n` +
+      `(delete) ${ZERO} refs/heads/old ${sha}\n` +
+      `refs/heads/agents-work ${sha} refs/heads/agents-work ${ZERO}\n`;
+    assert.deepEqual(checked(runPrePush(repo, refs)), []);
+  });
+});

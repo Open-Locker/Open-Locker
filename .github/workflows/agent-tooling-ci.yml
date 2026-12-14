@@ -26,4 +26,4 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Run the hook tests
-        run: python3 -m unittest discover -s .githooks/tests -v
+        run: node --test .githooks/tests/hooks.test.mjs
