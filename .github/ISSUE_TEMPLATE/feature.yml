@@ -1,0 +1,40 @@
+name: Feature request
+description: Suggest new behavior for users, operators or admins.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: In two or three sentences, what should change and for whom.
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      multiple: true
+      options:
+        - locker-backend (API, admin panel)
+        - mobile-app
+        - locker-client (Raspberry Pi)
+        - locker-firmware (ESP32)
+        - website or docs
+        - hardware
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What people cannot do today, or what is hard.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+  - type: textarea
+    id: questions
+    attributes:
+      label: Open questions

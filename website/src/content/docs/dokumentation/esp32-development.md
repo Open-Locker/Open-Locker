@@ -226,7 +226,7 @@ To exercise the broker path without the panel UI, use `scripts/broker_check.py`,
 Updates and token expiry also live in `locker-backend/`. In that folder:
 
 ```bash
-composer test:filter Firmware
+./vendor/bin/sail composer test:filter Firmware
 ```
 
 Use `composer test`, not `composer test:parallel`. Parallel workers share the `ol-test-*` cache paths in `phpunit.xml`, so a parallel run fails.

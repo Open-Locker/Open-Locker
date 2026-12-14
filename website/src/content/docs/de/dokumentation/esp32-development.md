@@ -227,7 +227,7 @@ Um den Broker-Weg ohne Panel-Oberfläche zu testen, gibt es `scripts/broker_chec
 Updates und Token-Ablauf liegen auch in `locker-backend/`. In diesem Ordner:
 
 ```bash
-composer test:filter Firmware
+./vendor/bin/sail composer test:filter Firmware
 ```
 
 `composer test` verwenden, nicht `composer test:parallel`. Parallele Worker teilen sich die `ol-test-*`-Cache-Pfade in `phpunit.xml`, ein paralleler Lauf schlägt

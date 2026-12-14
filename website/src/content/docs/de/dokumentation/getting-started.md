@@ -11,7 +11,7 @@ Produktions-Deployment siehe [Betrieb](/dokumentation/operations/).
 ## Voraussetzungen
 
 - **Docker** & Docker Compose
-- **PHP 8.4+** und **Composer** (Backend)
+- **PHP 8.4+** und **Composer**, optional: nur für `composer dev` auf dem eigenen Rechner
 - **Node.js 22+** und **pnpm** (Mobile App, Locker Client, Website)
 - **just** (Task-Runner, optional aber empfohlen)
 
@@ -40,6 +40,11 @@ MQTT-Broker-Konfiguration erzeugen und Stack starten:
 just setup-mqtt          # erzeugt mosquitto.conf aus dem Template
 
 cd locker-backend
+# PHP-Abhängigkeiten einmal installieren. Der App-Container bindet diesen Ordner
+# ein, daher muss vendor/ hier liegen. Dafür ist kein PHP auf dem Rechner nötig:
+docker run --rm -u "$(id -u):$(id -g)" -v "$(pwd):/var/www/html" \
+  -w /var/www/html -e BROADCAST_CONNECTION=log laravelsail/php84-composer:latest \
+  composer install --ignore-platform-reqs
 docker compose up -d     # Postgres, Mosquitto, Redis, App
 docker compose exec app php artisan migrate --seed
 ```
@@ -53,13 +58,27 @@ docker compose exec app php artisan first-admin:create admin@example.com
 
 Der Admin setzt sein Passwort über „Passwort vergessen“, daher muss der
 Mailversand funktionieren. Das Admin-Panel ist dann unter `<APP_URL>/admin`
-erreichbar. Der primäre Dev-Loop läuft über Composer:
+erreichbar. Tests und Checks laufen gegen PostgreSQL 17. Für einen schnellen Start laufen
+sie über Laravel Sail im oben gestarteten Stack:
 
 ```bash
-composer dev             # Server + Queue + Logs + Vite parallel
-composer test            # Tests
-composer quality         # Format-Check + statische Analyse + Tests
+./vendor/bin/sail composer test       # Tests
+./vendor/bin/sail composer quality    # Format-Check + statische Analyse + Tests
 ```
+
+Für die langfristige Entwicklung PHP 8.4 (mit `pdo_pgsql`) und Composer lokal
+installieren. Befehle starten dann schneller und laufen in jedem Worktree. Die
+App nutzt das Postgres des Stacks über `DB_HOST=127.0.0.1` aus `.env.example`:
+
+```bash
+composer dev                          # Server + Queue + Logs + Vite parallel
+composer test                         # Tests
+composer quality                      # Format-Check + statische Analyse + Tests
+```
+
+Gab es das Datenbank-Volume schon vorher, die Test-Datenbank einmal anlegen, wie
+in der [Backend-README](https://github.com/Open-Locker/Open-Locker/tree/main/locker-backend#development)
+beschrieben.
 
 ## Mobile App
 
