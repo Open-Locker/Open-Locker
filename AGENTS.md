@@ -30,6 +30,14 @@ Guidance for coding agents (Claude Code, Cursor) in the Open-Locker monorepo.
   `mobile-app/` with the backend running. Never edit
   `mobile-app/src/store/generatedApi.ts` by hand.
 
+## Writing
+
+Write text for people (PR and issue bodies, commit bodies, docs, code
+comments, review comments) in ASD-STE100 Simplified Technical English: at
+most 20 words per sentence, active voice, the imperative for instructions,
+one term for one thing, and a pronoun only when its referent is obvious.
+Code, commands, paths and quoted errors stay exact.
+
 ## When an ADR is needed
 
 Ask: if this decision changed later, would other components, deployed devices
