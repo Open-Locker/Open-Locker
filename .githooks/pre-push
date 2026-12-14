@@ -2,6 +2,10 @@
 # Runs the full checks and tests of each component that the pushed commits
 # change. Skip once with: git push --no-verify
 #
+# The checks read the working tree, not the pushed commit. Thus the hook
+# checks only a pushed commit that is checked out (HEAD), and it warns about
+# uncommitted changes in a checked component. CI checks every pushed commit.
+#
 # git passes one line per pushed ref on stdin:
 #   <local ref> <local sha> <remote ref> <remote sha>
 # The base is the newest main the clone knows: upstream/main for a fork,
@@ -22,12 +26,17 @@ if [ -z "$main_ref" ]; then
   exit 0
 fi
 
+head=$(git -C "$root" rev-parse -q --verify HEAD)
 changed=""
 # Select by the remote ref: for `git push origin HEAD` or `<sha>:<branch>`,
 # git passes HEAD or the raw SHA as the local ref.
 while read -r _local_ref local_sha remote_ref _remote_sha; do
   [ "$local_sha" = "$zero" ] && continue          # branch deletion
   case "$remote_ref" in refs/heads/*) ;; *) continue ;; esac  # tags and others
+  if [ "$local_sha" != "$head" ]; then
+    echo "⚠️  pre-push: $remote_ref is not checked out, so its checks do not run here; CI checks it."
+    continue
+  fi
   base=$(git -C "$root" merge-base "$local_sha" "$main_ref") || continue
   changed+=$(git -C "$root" diff --name-only "$base" "$local_sha")$'\n'
 done
@@ -75,6 +84,9 @@ run() {
   printf '%s\n' "$changed" | grep -q "^$component/" || return 0
   if [ "$component" = locker-backend ] && ! sail_serves_this_checkout; then
     return 0
+  fi
+  if [ -n "$(git -C "$root" status --porcelain -- "$component/")" ]; then
+    echo "⚠️  pre-push: $component has uncommitted changes. The checks read them, the push does not."
   fi
   echo "🚀 pre-push: $component: $*"
   [ -n "$PRE_PUSH_DRY_RUN" ] && return 0   # used by .githooks/tests

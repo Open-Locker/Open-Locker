@@ -124,6 +124,29 @@ describe('review-after-push', () => {
     assert.match(answer.additional_context, /reviewing-prs/);
   });
 
+  it('reminds after a push inside a longer command', () => {
+    for (const command of [
+      'git add . && git commit -m x && git push',
+      'git -c push.default=current --no-pager push origin',
+      'GIT_SSH_COMMAND=ssh /usr/bin/git push',
+    ]) {
+      const answer = reviewHook({ hook_event_name: 'PostToolUse', tool_input: { command } });
+      assert.match(answer.hookSpecificOutput.additionalContext, /reviewing-prs/, command);
+    }
+  });
+
+  it('stays silent for commands that only name a push', () => {
+    for (const command of [
+      'git status && cat .githooks/pre-push',
+      'git diff -- .agents/hooks/review-after-push.mjs',
+      'git stash push -m wip',
+      'git log --oneline | grep push',
+      "echo 'Skip once with: git push --no-verify'",
+    ]) {
+      assert.equal(reviewHook({ hook_event_name: 'PostToolUse', tool_input: { command } }), null, command);
+    }
+  });
+
   it('stays silent for other commands and bad input', () => {
     assert.equal(reviewHook({ hook_event_name: 'PostToolUse', tool_input: { command: 'git status' } }), null);
     const result = run('node', [REVIEW_HOOK], { input: 'not json' });
@@ -176,6 +199,29 @@ format_staged comp '\\.txt$' sed -i s/bad/good/g
     git(tree, 'add', 'comp/a.txt');
     git(tree, 'commit', '-qm', 'change');
     assertFormattedCommit(tree);
+  });
+
+  it('formats files whose names git quotes', () => {
+    const { repo } = makeRepo();
+    for (const name of ['café.txt', 'two words.txt']) writeFile(join(repo, 'comp', name), 'bad\n');
+    git(repo, 'add', 'comp');
+    git(repo, 'commit', '-qm', 'change');
+    assert.equal(git(repo, 'show', 'HEAD:comp/café.txt'), 'good\n');
+    assert.equal(git(repo, 'show', 'HEAD:comp/two words.txt'), 'good\n');
+    assert.equal(git(repo, 'status', '--porcelain'), '');
+  });
+
+  it('has_staged finds only matching staged files of the component', () => {
+    const { repo } = makeRepo();
+    const hasStaged = () =>
+      run('bash', ['-c', "cd comp && source ../.githooks/lib/format-staged.sh && has_staged comp '\\.txt$'"], { cwd: repo }).status;
+    writeFile(join(repo, 'comp', 'b.md'), 'x\n');
+    writeFile(join(repo, 'other', 'c.txt'), 'x\n');
+    git(repo, 'add', '.');
+    assert.equal(hasStaged(), 1);
+    writeFile(join(repo, 'comp', 'café.txt'), 'x\n');
+    git(repo, 'add', '.');
+    assert.equal(hasStaged(), 0);
   });
 
   it('skips partly staged files', () => {
@@ -237,11 +283,21 @@ describe('pre-push checks the components of the pushed branch', () => {
     return { repo, sha, refs: `refs/heads/backend-work ${sha} refs/heads/backend-work ${ZERO}\n` };
   }
 
-  it('checks the pushed branch, not HEAD', () => {
+  it('skips a pushed commit that is not checked out, because the checks read the working tree', () => {
     const { repo, refs } = backendBranch();
     git(repo, 'switch', '-qc', 'client-work', 'main');
     commit(repo, 'locker-client/a.ts', 'x');
-    assert.deepEqual(checked(runPrePush(repo, refs)), ['locker-backend']);
+    const output = runPrePush(repo, refs);
+    assert.deepEqual(checked(output), []);
+    assert.match(output, /refs\/heads\/backend-work is not checked out/);
+  });
+
+  it('warns when a checked component has uncommitted changes', () => {
+    const { repo, refs } = backendBranch();
+    writeFile(join(repo, 'locker-backend', 'a.php'), 'fixed only in the working tree');
+    const output = runPrePush(repo, refs);
+    assert.deepEqual(checked(output), ['locker-backend']);
+    assert.match(output, /locker-backend has uncommitted changes/);
   });
 
   it('checks HEAD and SHA pushes', () => {

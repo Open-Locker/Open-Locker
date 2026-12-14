@@ -2,6 +2,7 @@
 # Formats staged files of one component and stages the result again.
 # Source this file from a component pre-commit hook, which runs inside the
 # component folder, then call:
+#   has_staged <component> <extended-regex> || exit 0
 #   format_staged <component> <extended-regex> <formatter command...>
 #
 # Files that also have unstaged changes are skipped, because staging the
@@ -14,14 +15,32 @@
 # worktree, git sets an absolute GIT_DIR, and a plain git command in the
 # component folder would treat that folder as the top of the work tree.
 
+# Prints the staged files of <component> that match <extended-regex>, each
+# followed by a NUL byte. NUL separation keeps names exact: git quotes names
+# with spaces or non-ASCII characters in its newline output.
+#   staged_files <component> <extended-regex>
+staged_files() {
+  local component=$1 pattern=$2 file
+  git -C "$(_repo_root)" diff --cached -z --name-only --diff-filter=ACMR -- "$component/" |
+    while IFS= read -r -d '' file; do
+      [[ $file =~ $pattern ]] && printf '%s\0' "$file"
+    done
+}
+
+# Succeeds when a staged file of <component> matches <extended-regex>.
+#   has_staged <component> <extended-regex>
+has_staged() {
+  [ -n "$(staged_files "$1" "$2" | head -c 1)" ]
+}
+
 format_staged() {
   local component=$1 pattern=$2
   shift 2
-  local root staged partial file
+  local root file
+  local -A unstaged=()
   local fixable=()
-  root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-  staged=$(git -C "$root" diff --cached --name-only --diff-filter=ACMR -- "$component/" | grep -E "$pattern" || true)
-  [ -n "$staged" ] || return 0
+  root=$(_repo_root)
+  has_staged "$component" "$pattern" || return 0
 
   case "$(basename "${GIT_INDEX_FILE:-index}")" in
     next-index-*)
@@ -30,19 +49,26 @@ format_staged() {
       ;;
   esac
 
-  partial=$(git -C "$root" diff --name-only -- "$component/")
-  while IFS= read -r file; do
-    if printf '%s\n' "$partial" | grep -qxF "$file"; then
+  while IFS= read -r -d '' file; do
+    unstaged[$file]=1
+  done < <(git -C "$root" diff -z --name-only -- "$component/")
+
+  while IFS= read -r -d '' file; do
+    if [ -n "${unstaged[$file]+set}" ]; then
       echo "⚠️  $file has unstaged changes and was not formatted."
     else
       fixable+=("$file")
     fi
-  done <<< "$staged"
+  done < <(staged_files "$component" "$pattern")
 
   [ ${#fixable[@]} -gt 0 ] || return 0
   echo "Formatting ${#fixable[@]} staged file(s): $*"
   "$@" "${fixable[@]/#"$component"\//}" || return 1
   git -C "$root" add -- "${fixable[@]}"
+}
+
+_repo_root() {
+  (cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 }
 
 # Fails with a clear message when a component's dependencies are missing.
