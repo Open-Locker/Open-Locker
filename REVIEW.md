@@ -94,7 +94,9 @@ Report at most five Nits per review. Keep the five that help the most.
   `.env.example` values. Its `post-autoload-dump` script boots the app
   (`php artisan package:discover`), and `routes/channels.php` then needs the
   `REVERB_*` values that only `docker-compose.yml` sets. Without them it exits
-  with code 1. Run the command in a clean checkout before you approve.
+  with code 1. Run the command in a clean checkout before you approve. The
+  same applies to every `php artisan` command on the host, `composer dev`
+  included.
 - A `pre-push` hook that reads the refs on stdin selects branches by the
   remote ref, not the local ref. For `git push origin HEAD`, `HEAD:<branch>`
   or `<sha>:<branch>`, git passes `HEAD` or the raw SHA as the local ref.
