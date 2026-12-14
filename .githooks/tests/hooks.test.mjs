@@ -363,6 +363,23 @@ describe('pre-push checks the components of the pushed branch', () => {
       assert.match(result.stderr, new RegExp(`git diff ${sha}\\.\\.${head}`));
     });
 
+    it('prints a record command for the pushed ref, which also works with git before 2.31', () => {
+      const { repo, sha, refs } = backendBranch();
+      // An old git echoes the unknown --path-format option instead of failing.
+      const bin = tempDir();
+      writeFile(
+        join(bin, 'git'),
+        `#!/bin/bash\nfor a in "$@"; do [ "$a" = --path-format=absolute ] && echo "$a"; done\nargs=()\nfor a in "$@"; do [ "$a" != --path-format=absolute ] && args+=("$a"); done\nexec ${run('bash', ['-c', 'command -v git']).stdout.trim()} "\${args[@]}"\n`,
+        0o755,
+      );
+      const oldGit = { PATH: `${bin}:${process.env.PATH}` };
+      const record = join(repo, '.git', 'open-locker-self-review');
+      const message = agentPush(repo, refs, oldGit).stderr;
+      assert.ok(message.includes(`git rev-parse refs/heads/backend-work >> "${record}"`), message);
+      writeFile(record, `${sha}\n`);
+      assert.equal(agentPush(repo, refs, oldGit).status, 0);
+    });
+
     it('does not stop people, deletions or tags', () => {
       const { repo, sha, refs } = backendBranch();
       assert.equal(agentPush(repo, refs, { OPEN_LOCKER_AGENT: '' }).status, 0);

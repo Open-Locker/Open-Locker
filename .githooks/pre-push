@@ -31,7 +31,9 @@ if [ -z "$main_ref" ]; then
 fi
 
 head=$(git -C "$root" rev-parse -q --verify HEAD)
-reviewed=$(git -C "$root" rev-parse --path-format=absolute --git-path open-locker-self-review)
+# Absolute without --path-format, which needs git 2.31 or later.
+reviewed=$(git -C "$root" rev-parse --git-path open-locker-self-review)
+case "$reviewed" in /*) ;; *) reviewed="$root/$reviewed" ;; esac
 unreviewed=""
 # Prints the commit that the self-review of <sha> starts from: the newest
 # reviewed commit in its history, or else its merge base with main. Thus a
@@ -47,11 +49,12 @@ review_base() {
 changed=""
 # Select by the remote ref: for `git push origin HEAD` or `<sha>:<branch>`,
 # git passes HEAD or the raw SHA as the local ref.
-while read -r _local_ref local_sha remote_ref _remote_sha; do
+while read -r local_ref local_sha remote_ref _remote_sha; do
   [ "$local_sha" = "$zero" ] && continue          # branch deletion
   case "$remote_ref" in refs/heads/*) ;; *) continue ;; esac  # tags and others
   if [ "$OPEN_LOCKER_AGENT" = 1 ] && ! grep -qxF "$local_sha" "$reviewed" 2>/dev/null; then
-    unreviewed+="   $remote_ref: git diff $(review_base "$local_sha")..$local_sha"$'\n'
+    unreviewed+="   $remote_ref: review  git diff $(review_base "$local_sha")..$local_sha"$'\n'
+    unreviewed+="   then record  git rev-parse $local_ref >> \"$reviewed\""$'\n'
   fi
   if [ "$local_sha" != "$head" ]; then
     echo "⚠️  pre-push: $remote_ref is not checked out, so its checks do not run here." \
@@ -67,9 +70,7 @@ if [ -n "$unreviewed" ]; then
     echo "❌ pre-push: self-review these changes before you push:"
     printf '%s' "$unreviewed"
     echo "   Run the reviewing-prs skill in self-review mode on that diff only."
-    echo "   Fix the findings and commit the fixes."
-    echo "   Then record the commit and push again:"
-    echo "   git rev-parse HEAD >> \"$reviewed\""
+    echo "   Fix the findings and commit the fixes. Then run the record command and push again."
   } >&2
   exit 1
 fi

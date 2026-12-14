@@ -16,9 +16,8 @@ and help a human reviewer form and record their own assessment.
   hook stops a Claude Code push until this review is recorded; Cursor gets a
   reminder after the push. Run steps 1, 3 and 4 with the limits below. Then
   fix each finding you can fix in the branch, commit the fixes, and list the
-  rest for the author. Publish nothing. Then record the reviewed commit, so
-  that the push can go:
-  `git rev-parse HEAD >> "$(git rev-parse --path-format=absolute --git-path open-locker-self-review)"`.
+  rest for the author. Publish nothing. Then run the record command that
+  the `pre-push` hook prints for each pushed branch, so that the push can go.
   Done when every finding is fixed or listed and the commit is recorded.
 - **Guided review**: someone else's PR, with a human reviewer. Run all steps.
 
