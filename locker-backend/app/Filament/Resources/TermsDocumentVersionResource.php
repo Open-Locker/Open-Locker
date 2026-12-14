@@ -4,21 +4,18 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Enums\LegalDocumentType;
 use App\Enums\Permission;
 use App\Filament\Resources\TermsDocumentVersionResource\Pages;
+use App\Filament\Support\LegalDocumentAdmin;
 use App\Models\TermsDocumentVersion;
 use App\Models\User;
 use App\Services\TermsService;
-use Filament\Actions\Action;
-use Filament\Forms\Components\RichEditor;
-use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Auth;
-use Throwable;
 
 class TermsDocumentVersionResource extends Resource
 {
@@ -36,7 +33,7 @@ class TermsDocumentVersionResource extends Resource
 
     public static function getNavigationLabel(): string
     {
-        return __('Terms & Policies');
+        return __('Terms and conditions');
     }
 
     public static function getNavigationGroup(): ?string
@@ -44,14 +41,19 @@ class TermsDocumentVersionResource extends Resource
         return __('Docs/Legal');
     }
 
+    public static function getBreadcrumb(): string
+    {
+        return LegalDocumentType::Terms->label();
+    }
+
     public static function getModelLabel(): string
     {
-        return __('legal document version');
+        return __('terms and conditions version');
     }
 
     public static function getPluralModelLabel(): string
     {
-        return __('legal document versions');
+        return __('terms and conditions versions');
     }
 
     public static function form(Schema $form): Schema
@@ -64,108 +66,16 @@ class TermsDocumentVersionResource extends Resource
         return $table
             ->modifyQueryUsing(fn (Builder $query) => $query->with(['createdByUser', 'document']))
             ->defaultSort('version', 'desc')
-            ->columns([
-                Tables\Columns\TextColumn::make('version')
-                    ->label(__('Version'))
-                    ->badge()
-                    ->sortable(),
-                Tables\Columns\TextColumn::make('document.name')
-                    ->label(__('Document'))
-                    ->state(fn (TermsDocumentVersion $record): string => (string) ($record->document_name_snapshot ?: $record->document?->name ?: '-'))
-                    ->searchable(),
+            ->columns(LegalDocumentAdmin::columns([
                 Tables\Columns\IconColumn::make('is_active')
                     ->boolean()
                     ->label(__('Active')),
-                Tables\Columns\IconColumn::make('is_published')
-                    ->boolean()
-                    ->label(__('Published')),
-                Tables\Columns\TextColumn::make('created_by_display_name')
-                    ->label(__('Created by'))
-                    ->state(fn (TermsDocumentVersion $record): ?string => $record->createdByUser?->fullName())
-                    ->placeholder('-'),
-                Tables\Columns\TextColumn::make('published_at')
-                    ->label(__('Published at'))
-                    ->dateTime()
-                    ->placeholder('-')
-                    ->sortable(),
-                Tables\Columns\TextColumn::make('created_at')
-                    ->label(__('Created at'))
-                    ->dateTime()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
-            ])
-            ->actions([
-                Action::make('editDraft')
-                    ->label(__('Edit draft'))
-                    ->icon('heroicon-o-pencil-square')
-                    ->visible(fn (TermsDocumentVersion $record): bool => ! $record->is_published)
-                    ->form([
-                        RichEditor::make('content')
-                            ->label(__('Content'))
-                            ->required()
-                            ->columnSpanFull(),
-                    ])
-                    ->fillForm(fn (TermsDocumentVersion $record): array => [
-                        'content' => (string) $record->content,
-                    ])
-                    ->action(function (TermsDocumentVersion $record, array $data): void {
-                        /** @var TermsService $termsService */
-                        $termsService = app(TermsService::class);
-
-                        try {
-                            $termsService->updateUnpublishedVersion(
-                                version: $record,
-                                content: (string) $data['content'],
-                            );
-                        } catch (Throwable $e) {
-                            Notification::make()
-                                ->title(__('Draft update failed'))
-                                ->body($e->getMessage())
-                                ->danger()
-                                ->send();
-
-                            return;
-                        }
-
-                        Notification::make()
-                            ->title(__('Draft updated'))
-                            ->success()
-                            ->send();
-                    }),
-                Action::make('publishDraft')
-                    ->label(__('Publish'))
-                    ->icon('heroicon-o-paper-airplane')
-                    ->color('success')
-                    ->visible(fn (TermsDocumentVersion $record): bool => ! $record->is_published)
-                    ->requiresConfirmation()
-                    ->modalHeading(__('Publish this draft version?'))
-                    ->modalDescription(__('Publishing activates this version and keeps older versions immutable.'))
-                    ->action(function (TermsDocumentVersion $record): void {
-                        /** @var TermsService $termsService */
-                        $termsService = app(TermsService::class);
-                        $actor = Auth::user();
-
-                        try {
-                            $termsService->publishDraftVersion(
-                                draft: $record,
-                                actor: $actor instanceof User ? $actor : null,
-                            );
-                        } catch (Throwable $e) {
-                            Notification::make()
-                                ->title(__('Publish failed'))
-                                ->body($e->getMessage())
-                                ->danger()
-                                ->send();
-
-                            return;
-                        }
-
-                        Notification::make()
-                            ->title(__('Version published'))
-                            ->success()
-                            ->send();
-                    }),
-            ])
+            ]))
+            ->actions(LegalDocumentAdmin::rowActions(
+                updateDraft: fn (TermsDocumentVersion $record, string $content) => app(TermsService::class)->updateUnpublishedVersion($record, $content),
+                publishDraft: fn (TermsDocumentVersion $record, ?User $actor) => app(TermsService::class)->publishDraftVersion($record, $actor),
+                publishDescription: __('Publishing activates this version and keeps older versions immutable.'),
+            ))
             ->bulkActions([]);
     }
 

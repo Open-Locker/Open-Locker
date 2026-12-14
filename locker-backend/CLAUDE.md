@@ -5,6 +5,10 @@ with Cursor (`.cursor/rules/*.mdc` are symlinks to the same files). Edit the
 `.md` files there. A new rule needs a line here and a symlink in
 `.cursor/rules/`.
 
+Backend development and PHPUnit run in Docker through Laravel Sail against
+PostgreSQL 17. There is no SQLite test database. Commands and the one-time
+`CREATE DATABASE testing;` step live in `.agents/rules/testing-guidelines.md`.
+
 @.agents/rules/coding-style.md
 @.agents/rules/hardware-integration.md
 @.agents/rules/laravel-guidelines.md

@@ -23,7 +23,7 @@ class LockerBankFactory extends Factory
         return [
             'name' => $this->faker->company().' Branch',
             'location_description' => $this->faker->address(),
-            'adapter_type' => LockerAdapterType::WaveshareModbus,
+            'adapter_type' => LockerAdapterType::Rs485LockBoard,
             'feedback_type' => LockerFeedbackType::DoorClosing,
         ];
     }

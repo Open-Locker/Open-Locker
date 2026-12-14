@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Aggregates\TermsDocumentAggregate;
+use App\Enums\LegalDocumentType;
 use App\Models\TermsDocument;
 use App\Models\TermsDocumentVersion;
 use App\Models\User;
@@ -78,24 +79,26 @@ class TermsService
     /**
      * Publish a new immutable terms version and activate it.
      */
-    public function publishNewVersion(string $documentName, string $content, ?User $actor = null): TermsDocumentVersion
+    public function publishNewVersion(string $content, ?User $actor = null): TermsDocumentVersion
     {
-        $draft = $this->createDraftVersion($documentName, $content, $actor);
+        $draft = $this->createDraftVersion($content, $actor);
 
         return $this->publishDraftVersion($draft, $actor);
     }
 
-    public function createDraftVersion(string $documentName, string $content, ?User $actor = null): TermsDocumentVersion
+    public function createDraftVersion(string $content, ?User $actor = null): TermsDocumentVersion
     {
-        $draft = DB::transaction(function () use ($documentName, $content, $actor): TermsDocumentVersion {
+        $draft = DB::transaction(function () use ($content, $actor): TermsDocumentVersion {
             $document = TermsDocument::query()
                 ->lockForUpdate()
                 ->oldest('id')
                 ->first();
 
             if (! $document) {
+                // Admins do not name the terms. Clients translate the name
+                // from LegalDocumentType::Terms.
                 $document = TermsDocument::query()->create([
-                    'name' => $documentName,
+                    'name' => LegalDocumentType::Terms->value,
                 ]);
 
                 $this->aggregate($document->id)
@@ -106,8 +109,6 @@ class TermsService
                         createdAt: now(),
                     )
                     ->persist();
-            } elseif ($document->name !== $documentName) {
-                $document->update(['name' => $documentName]);
             }
 
             $drafts = TermsDocumentVersion::query()
@@ -146,7 +147,7 @@ class TermsService
             ]);
         });
 
-        // The document may have just been created, or renamed.
+        // The document may have just been created.
         $this->forgetCurrentDocument();
 
         return $draft;

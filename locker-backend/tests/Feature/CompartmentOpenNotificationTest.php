@@ -61,7 +61,7 @@ class CompartmentOpenNotificationTest extends TestCase
 
         $compartment = Compartment::factory()->create();
 
-        app(TermsService::class)->publishNewVersion('AGB', '<p>Version 1</p>', $admin);
+        app(TermsService::class)->publishNewVersion('<p>Version 1</p>', $admin);
         $this->assertFalse(app(TermsService::class)->hasAcceptedActiveVersion($admin));
 
         MQTT::shouldReceive('connection')

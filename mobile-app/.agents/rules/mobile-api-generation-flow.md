@@ -7,12 +7,12 @@ alwaysApply: false
 # API Generation Flow (Backend -> Mobile)
 
 - Scramble serves the live OpenAPI source at `/docs/api.json`.
-- `openapi-codegen.config.js` builds that URL from
-  `EXPO_PUBLIC_API_BASE_URL` and defines:
-  - `schemaFile`: the live backend URL
-  - `apiFile`: `./src/store/baseApi.ts`
-  - `outputFile`: `./src/store/generatedApi.ts`
-  - `exportName`: `openLockerApi`
+- `openapi-codegen.config.js` defines the schema from either:
+  - `EXPO_PUBLIC_API_BASE_URL` + `/docs/api.json` (normal local regeneration), or
+  - `OPENAPI_SCHEMA_PATH` pointing at a local OpenAPI JSON file (CI drift check)
+- `apiFile`: `./src/store/baseApi.ts`
+- `outputFile`: `./src/store/generatedApi.ts` (override with `OPENAPI_OUTPUT_FILE` for CI)
+- `exportName`: `openLockerApi`
 
 ## Commands
 

@@ -19,6 +19,25 @@ use Illuminate\Support\Str;
 
 class LockerBankAggregate extends TransactionalAggregateRoot
 {
+    /**
+     * LockerBankAggregate holds no in-memory state and declares no event
+     * handlers, so replaying every historical event only served to derive the
+     * latest aggregate version in O(N) time. Reading the latest version directly
+     * preserves optimistic concurrency and sequential aggregate_version numbering
+     * in O(log N) via the unique (aggregate_uuid, aggregate_version) index.
+     *
+     * Remove this override before adding any in-memory state or event handlers.
+     */
+    protected function reconstituteFromEvents(): static
+    {
+        $latestVersion = $this->getStoredEventRepository()->getLatestAggregateVersion($this->uuid());
+
+        $this->aggregateVersion = $latestVersion;
+        $this->aggregateVersionAfterReconstitution = $latestVersion;
+
+        return $this;
+    }
+
     // We will add methods here to handle commands like
     // `registerLockerBank` which will then record events
     // like `LockerBankWasProvisioned`.

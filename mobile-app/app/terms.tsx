@@ -10,10 +10,11 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ActivityIndicator, HelperText, Surface, Text, useTheme } from 'react-native-paper';
+import { ActivityIndicator, HelperText, Text, useTheme } from 'react-native-paper';
 
 import TermsHtml from '@/src/features/terms/TermsHtml';
 import { isOpenableTermsLink } from '@/src/features/terms/termsLink';
+import { legalDocumentNameKey } from '@/src/features/legal/legalDocumentName';
 import { baseApi } from '@/src/store/baseApi';
 import { clearPersistedAuth } from '@/src/store/authStorage';
 import { clearCredentials } from '@/src/store/authSlice';
@@ -118,8 +119,9 @@ export default function TermsScreen() {
     }
   }, [clearSession, logoutCurrentSession]);
 
+  const documentName = t(legalDocumentNameKey(currentTerms?.type ?? 'terms'));
+
   if (isLoadingUser || isLoadingTerms) {
-    const loadingDocumentName = currentTerms?.document_name ?? t('terms.currentDocument');
     return (
       <SafeAreaView
         style={[styles.safe, { backgroundColor: theme.colors.background }]}
@@ -127,9 +129,7 @@ export default function TermsScreen() {
       >
         <View style={styles.loadingWrap}>
           <ActivityIndicator />
-          <Text style={styles.loadingText}>
-            {t('terms.loadingCurrent', { documentName: loadingDocumentName })}
-          </Text>
+          <Text style={styles.loadingText}>{t('terms.loadingCurrent', { documentName })}</Text>
         </View>
       </SafeAreaView>
     );
@@ -138,17 +138,16 @@ export default function TermsScreen() {
   const termsErrorMessage =
     termsError && 'status' in termsError
       ? t('terms.loadFailed', {
-          documentName: currentTerms?.document_name ?? t('terms.currentDocument'),
+          documentName,
           status: String(termsError.status),
         })
       : null;
-  const currentDocumentName = currentTerms?.document_name ?? t('terms.currentDocument');
 
   return (
     <>
       {/* Users can only accept or log out, so the screen has no back action. */}
       <Stack.Screen
-        options={{ title: currentDocumentName, headerBackVisible: false, gestureEnabled: false }}
+        options={{ title: documentName, headerBackVisible: false, gestureEnabled: false }}
       />
       <SafeAreaView
         style={[styles.safe, { backgroundColor: theme.colors.background }]}
@@ -156,10 +155,7 @@ export default function TermsScreen() {
       >
         {/* No ScrollView: Android WebViews keep swipes from a parent ScrollView, so the terms scroll inside the WebView and the buttons stay visible. */}
         <View style={styles.container}>
-          <Surface
-            style={[styles.contentCard, { backgroundColor: theme.colors.surface }]}
-            elevation={1}
-          >
+          <View style={styles.content}>
             <Text variant="bodySmall" style={styles.metaText}>
               {[
                 currentTerms?.version ? t('terms.version', { value: currentTerms.version }) : null,
@@ -175,7 +171,7 @@ export default function TermsScreen() {
             {currentTerms?.content ? (
               <TermsHtml
                 html={currentTerms.content}
-                textColor={theme.colors.onSurface}
+                textColor={theme.colors.onBackground}
                 linkColor={theme.colors.primary}
                 // Android WebViews already scale text with the system font size; iOS WebViews do not.
                 fontScale={Platform.OS === 'ios' ? fontScale : 1}
@@ -188,10 +184,10 @@ export default function TermsScreen() {
               />
             ) : (
               <Text variant="bodyMedium" style={styles.contentText}>
-                {t('terms.noContent', { documentName: currentDocumentName })}
+                {t('terms.noContent', { documentName: documentName })}
               </Text>
             )}
-          </Surface>
+          </View>
 
           {termsErrorMessage ? <HelperText type="error">{termsErrorMessage}</HelperText> : null}
           {submitError ? <HelperText type="error">{submitError}</HelperText> : null}
@@ -223,10 +219,8 @@ const styles = StyleSheet.create({
     paddingBottom: OPEN_LOCKER_DESIGN_TOKENS.spacing.xl,
     gap: OPEN_LOCKER_DESIGN_TOKENS.spacing.sm,
   },
-  contentCard: {
+  content: {
     flex: 1,
-    padding: OPEN_LOCKER_DESIGN_TOKENS.spacing.md,
-    borderRadius: OPEN_LOCKER_DESIGN_TOKENS.radius.md,
     gap: OPEN_LOCKER_DESIGN_TOKENS.spacing.sm,
   },
   metaText: { opacity: 0.7 },

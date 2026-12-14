@@ -177,6 +177,14 @@ export default function SignInScreen() {
         </View>
 
         <View style={[styles.metaBlock, isCompactLayout && styles.metaBlockCompact]}>
+          <AppButton
+            mode="text"
+            onPress={() => router.push('/privacy-policy' as never)}
+            compact
+            style={styles.privacyButton}
+          >
+            {t('navigation.privacyPolicy')}
+          </AppButton>
           <LanguageToggle variant="inline" style={styles.languageToggle} />
           <Text
             variant="bodySmall"
@@ -266,6 +274,7 @@ const styles = StyleSheet.create({
     marginTop: 'auto',
     gap: OPEN_LOCKER_DESIGN_TOKENS.spacing.xs - 2,
   },
+  privacyButton: { alignSelf: 'center' },
   languageToggle: {
     alignSelf: 'center',
     marginBottom: OPEN_LOCKER_DESIGN_TOKENS.spacing.sm,

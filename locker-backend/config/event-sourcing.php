@@ -8,6 +8,7 @@ use App\Projectors\CompartmentProjector;
 use App\Projectors\GroupProjector;
 use App\Projectors\LockerBankProjector;
 use App\Projectors\OrganizationMembershipProjector;
+use App\Projectors\PrivacyPolicyProjector;
 use App\Projectors\TermsProjector;
 use App\Projectors\UserRoleProjector;
 use App\Reactors\CommandResponseReactor;
@@ -61,6 +62,7 @@ return [
         CompartmentOpenRequestProjector::class,
         GroupProjector::class,
         TermsProjector::class,
+        PrivacyPolicyProjector::class,
         UserRoleProjector::class,
         OrganizationMembershipProjector::class,
     ],

@@ -32,7 +32,7 @@ class MqttReactorMessageIdTest extends TestCase
             commandId: '22222222-2222-2222-2222-222222222222',
             configHash: 'abc123',
             heartbeatIntervalSeconds: 15,
-            adapterType: 'waveshare_modbus',
+            adapterType: 'rs485_lock_board',
             feedbackType: 'door_closing',
             compartments: [
                 ['compartment_number' => 1, 'slaveId' => 1, 'address' => 0],

@@ -29,12 +29,35 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: testing
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d testing"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     env:
       APP_CONFIG_CACHE: ${{ github.workspace }}/locker-backend/storage/framework/ci-config.php
       APP_EVENTS_CACHE: ${{ github.workspace }}/locker-backend/storage/framework/ci-events.php
       APP_PACKAGES_CACHE: ${{ github.workspace }}/locker-backend/storage/framework/ci-packages.php
       APP_ROUTES_CACHE: ${{ github.workspace }}/locker-backend/storage/framework/ci-routes.php
       APP_SERVICES_CACHE: ${{ github.workspace }}/locker-backend/storage/framework/ci-services.php
+      # Set before PHPUnit boots. phpunit.xml points at the Sail Postgres service
+      # (`db` / database `testing` / user `sail`) and does not use force="true",
+      # so these values win and CI runs the full suite on PostgreSQL 17.
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: testing
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
     defaults:
       run:
         working-directory: locker-backend
@@ -48,7 +71,7 @@ jobs:
         with:
           php-version: '8.4'
           tools: composer
-          extensions: sqlite3
+          extensions: pdo_pgsql
 
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress

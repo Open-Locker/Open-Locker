@@ -35,12 +35,8 @@ abstract class TestCase extends BaseTestCase
         // Tests should not be blocked by API rate limiting.
         $this->withoutMiddleware(ThrottleRequests::class);
 
-        // Erstellen Sie die SQLite-Datenbankdatei, falls sie nicht existiert
-        if (! file_exists(database_path('test-database.sqlite'))) {
-            touch(database_path('test-database.sqlite'));
-        }
-
-        // Führen Sie die Migrationen aus
+        // RefreshDatabase migrates once and rolls each test back. This still
+        // migrates so tests that do not use that trait have a schema.
         $this->artisan('migrate');
     }
 }

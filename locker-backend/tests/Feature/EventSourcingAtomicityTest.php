@@ -7,7 +7,9 @@ namespace Tests\Feature;
 use App\Aggregates\TransactionalAggregateRoot;
 use App\Support\EventSourcing\StoredEventDispatcher;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Spatie\EventSourcing\EventHandlers\Projectors\Projector;
 use Spatie\EventSourcing\EventHandlers\Reactors\Reactor;
@@ -15,9 +17,24 @@ use Spatie\EventSourcing\Projectionist;
 use Spatie\EventSourcing\StoredEvents\Models\EloquentStoredEvent;
 use Spatie\EventSourcing\StoredEvents\ShouldBeStored;
 use Tests\TestCase;
+use Throwable;
 
 class EventSourcingAtomicityTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->cleanEventSourcingTables();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->cleanEventSourcingTables();
+
+        parent::tearDown();
+    }
+
     public function test_aggregate_event_rolls_back_when_a_synchronous_projector_fails(): void
     {
         app(Projectionist::class)->addProjector(FailingAtomicityProjector::class);
@@ -25,10 +42,13 @@ class EventSourcingAtomicityTest extends TestCase
         $thrown = false;
 
         try {
-            AtomicityTestAggregate::retrieve('aggregate-rollback')
+            AtomicityTestAggregate::retrieve((string) Str::uuid())
                 ->record('aggregate')
                 ->persist();
-        } catch (RuntimeException) {
+        } catch (Throwable $exception) {
+            $this->assertNotInstanceOf(QueryException::class, $exception);
+            $this->assertInstanceOf(RuntimeException::class, $exception);
+            $this->assertSame('Projection failed for aggregate.', $exception->getMessage());
             $thrown = true;
         }
 
@@ -44,7 +64,10 @@ class EventSourcingAtomicityTest extends TestCase
 
         try {
             app(StoredEventDispatcher::class)->dispatch(new AtomicityTestEvent('direct'));
-        } catch (RuntimeException) {
+        } catch (Throwable $exception) {
+            $this->assertNotInstanceOf(QueryException::class, $exception);
+            $this->assertInstanceOf(RuntimeException::class, $exception);
+            $this->assertSame('Projection failed for direct.', $exception->getMessage());
             $thrown = true;
         }
 
@@ -59,7 +82,7 @@ class EventSourcingAtomicityTest extends TestCase
 
         DB::beginTransaction();
 
-        AtomicityTestAggregate::retrieve('aggregate-commit')
+        AtomicityTestAggregate::retrieve((string) Str::uuid())
             ->record('commit')
             ->persist();
 
@@ -87,6 +110,17 @@ class EventSourcingAtomicityTest extends TestCase
 
         $this->assertDatabaseCount('stored_events', 0);
         $this->assertDatabaseCount('jobs', 0);
+    }
+
+    private function cleanEventSourcingTables(): void
+    {
+        while (DB::transactionLevel() > 0) {
+            DB::rollBack();
+        }
+
+        DB::table('snapshots')->delete();
+        DB::table('stored_events')->delete();
+        DB::table('jobs')->delete();
     }
 }
 

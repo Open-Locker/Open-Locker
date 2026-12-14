@@ -35,7 +35,7 @@ return [
         // Listener connection
         'listener' => [
             'host' => env('MQTT_BROKER_HOST', 'mqtt'),
-            'port' => 1883,
+            'port' => (int) env('MQTT_BROKER_PORT', 1883),
             'protocol' => MqttClient::MQTT_3_1_1,
             'client_id' => env('MQTT_LISTENER_CLIENT_ID', 'laravel_backend_listener'), // Must be unique per container
             'clean_session' => false,
@@ -60,7 +60,7 @@ return [
         // Dedicated publisher connection to avoid ClientID clashes with the listener
         'publisher' => [
             'host' => env('MQTT_BROKER_HOST', 'mqtt'),
-            'port' => 1883,
+            'port' => (int) env('MQTT_BROKER_PORT', 1883),
             'protocol' => MqttClient::MQTT_3_1_1,
             'client_id' => env('MQTT_PUBLISHER_CLIENT_ID', 'laravel_backend_publisher'), // Must be unique per container
             'clean_session' => false,
@@ -77,7 +77,7 @@ return [
         // Provisioning connection for testing
         'provisioning' => [
             'host' => env('MQTT_BROKER_HOST', 'mqtt'),
-            'port' => 1883,
+            'port' => (int) env('MQTT_BROKER_PORT', 1883),
             'protocol' => MqttClient::MQTT_3_1_1,
             'client_id' => null, // Provisioning clients will use a randomized client ID per session.
             'clean_session' => false, // Use a persistent session to reliably receive the reply.

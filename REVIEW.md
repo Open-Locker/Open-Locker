@@ -64,8 +64,6 @@ Report at most five Nits per review. Keep the five that help the most.
 - New PHP files start with `declare(strict_types=1);`.
 - An MQTT topic or payload change updates `docs/asyncapi/mqtt.yaml` and its
   schemas and examples, the canonical contract (ADR-0015).
-- SQL or a migration that only PostgreSQL runs. Backend tests use SQLite in
-  memory (`locker-backend/phpunit.xml`), so CI does not catch these problems.
 - New user-facing mobile text uses `t(...)` keys, with both `en` and `de`
   entries in `mobile-app/src/i18n/resources.ts`.
 - When the change makes a website page wrong, the PR fixes that page.

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
-use App\Enums\LockerAdapterType;
 use App\Enums\LockerFeedbackType;
 use App\Enums\Permission;
 use App\Filament\Concerns\InteractsWithOneTimeProvisioningToken;
@@ -81,15 +80,6 @@ class LockerBankResource extends Resource
                     ->tel()
                     ->maxLength(32)
                     ->helperText(__('Shown on the Get help screen in the app, offered after a compartment of this bank fails to open twice.')),
-                Select::make('adapter_type')
-                    ->label(__('Hardware adapter'))
-                    ->options([
-                        LockerAdapterType::WaveshareModbus->value => LockerAdapterType::WaveshareModbus->label(),
-                        LockerAdapterType::Rs485LockBoard->value => LockerAdapterType::Rs485LockBoard->label(),
-                    ])
-                    ->default(LockerAdapterType::WaveshareModbus->value)
-                    ->required()
-                    ->helperText(__('Selects the board protocol and relay pulse implementation used by the locker client.')),
                 Select::make('feedback_type')
                     ->label(__('Lock feedback polarity'))
                     ->options([

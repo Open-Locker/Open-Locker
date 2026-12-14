@@ -18,9 +18,9 @@ use Tests\TestCase;
  * the interleaving that defeats a plain check-then-act: a second request that
  * removes the other administrator between our check and our commit.
  *
- * Real threads cannot be used against the in-memory SQLite test database, so
- * the competing request is replayed at the exact point where it matters — while
- * this request is acquiring the serialization lock.
+ * The competing request is replayed at the exact point where it matters — while
+ * this request is acquiring the serialization lock. LastAdminLockContentionTest
+ * checks that same lock on a second PostgreSQL connection.
  */
 class LastAdminConcurrencyTest extends TestCase
 {

@@ -119,6 +119,27 @@ cd locker-backend
 docker compose up -d
 ```
 
+Local development and PHPUnit use this same PostgreSQL 17 service (`db`).
+Laravel Sail runs commands inside the `app` container, where the database host
+is `db`. There is no SQLite test database. `phpunit.xml` does not force `DB_*`,
+so an environment override (CI uses `DB_HOST=127.0.0.1`) wins.
+
+```bash
+cd locker-backend
+./vendor/bin/sail up -d
+./vendor/bin/sail artisan migrate --seed
+./vendor/bin/sail composer test
+./vendor/bin/sail artisan test
+```
+
+A fresh volume creates the `testing` database from
+`vendor/laravel/sail/database/pgsql/create-testing-database.sql`. An existing
+volume skips init scripts. Create the database once:
+
+```bash
+./vendor/bin/sail exec db psql -U sail -d locker -c "CREATE DATABASE testing;"
+```
+
 Production supports two edge adapters over the same base stack:
 
 - standalone Docker Compose starts the repository-maintained Traefik service;
