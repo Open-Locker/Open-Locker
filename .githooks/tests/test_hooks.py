@@ -206,13 +206,20 @@ class PrePushTest(unittest.TestCase):
         self.git("commit", "-qm", "c")
         return self.git("rev-parse", "HEAD")
 
-    def pre_push(self, refs):
+    def run_pre_push(self, refs, sail_mount=None):
+        """Run the hook in dry-run mode. sail_mount is the folder the running
+        Sail container mounts; by default this checkout's locker-backend/."""
+        env = {**os.environ, "PRE_PUSH_DRY_RUN": "1",
+               "PRE_PUSH_SAIL_MOUNT": str(self.repo / "locker-backend") if sail_mount is None else sail_mount}
         result = subprocess.run(
             [str(self.repo / ".githooks" / "pre-push"), "origin", "url"], cwd=self.repo,
-            input=refs, capture_output=True, text=True, env={**os.environ, "PRE_PUSH_DRY_RUN": "1"},
+            input=refs, capture_output=True, text=True, env=env,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
-        return re.findall(r"pre-push: ([\w-]+):", result.stdout)
+        return result.stdout
+
+    def pre_push(self, refs, sail_mount=None):
+        return re.findall(r"🚀 pre-push: ([\w-]+):", self.run_pre_push(refs, sail_mount))
 
     def test_checks_the_pushed_branch_not_head(self):
         self.git("switch", "-qc", "backend-work")
@@ -239,12 +246,20 @@ class PrePushTest(unittest.TestCase):
     def test_backend_checks_run_through_sail(self):
         self.git("switch", "-qc", "backend-work")
         sha = self.commit("locker-backend/a.php", "x")
-        result = subprocess.run(
-            [str(self.repo / ".githooks" / "pre-push"), "origin", "url"], cwd=self.repo,
-            input=f"refs/heads/backend-work {sha} refs/heads/backend-work {'0' * 40}\n",
-            capture_output=True, text=True, env={**os.environ, "PRE_PUSH_DRY_RUN": "1"},
-        )
-        self.assertIn("pre-push: locker-backend: ./vendor/bin/sail composer quality", result.stdout)
+        out = self.run_pre_push(f"refs/heads/backend-work {sha} refs/heads/backend-work {'0' * 40}\n")
+        self.assertIn("pre-push: locker-backend: ./vendor/bin/sail composer quality", out)
+
+    def test_backend_checks_skip_when_sail_serves_another_checkout(self):
+        self.git("switch", "-qc", "backend-work")
+        sha = self.commit("locker-backend/a.php", "x")
+        refs = f"refs/heads/backend-work {sha} refs/heads/backend-work {'0' * 40}\n"
+        with tempfile.TemporaryDirectory() as other:
+            out = self.run_pre_push(refs, sail_mount=other)
+        self.assertNotIn("🚀 pre-push: locker-backend", out)
+        self.assertIn("not this checkout", out)
+        out = self.run_pre_push(refs, sail_mount="")
+        self.assertNotIn("🚀 pre-push: locker-backend", out)
+        self.assertIn("Sail is not running", out)
 
     def test_a_branch_pushed_as_a_tag_is_not_checked(self):
         self.git("switch", "-qc", "backend-work")

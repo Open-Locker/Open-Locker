@@ -36,10 +36,46 @@ done
 changed=$(printf '%s' "$changed" | sort -u \
   | grep -vE '(^|/)(AGENTS\.md|CLAUDE\.md)$|(^|/)\.(agents|cursor|claude|githooks)/')
 
+# Prints the host folder that the running Sail app container mounts, or
+# nothing when no container runs. Docker Compose names the project after the
+# folder, so every checkout and worktree shares the name "locker-backend",
+# and a running stack can belong to another worktree.
+# PRE_PUSH_SAIL_MOUNT replaces the lookup in .githooks/tests.
+sail_mount() {
+  if [ -n "${PRE_PUSH_SAIL_MOUNT+set}" ]; then
+    printf '%s' "$PRE_PUSH_SAIL_MOUNT"
+    return
+  fi
+  local container
+  container=$(cd "$root/locker-backend" && docker compose ps -q app 2>/dev/null | head -n 1)
+  [ -n "$container" ] || return 0
+  docker inspect -f '{{range .Mounts}}{{if eq .Destination "/var/www/html"}}{{.Source}}{{end}}{{end}}' \
+    "$container" 2>/dev/null
+}
+
+# True when the running Sail stack serves this checkout's locker-backend/.
+sail_serves_this_checkout() {
+  local mount
+  mount=$(sail_mount)
+  if [ -z "$mount" ]; then
+    echo "⚠️  pre-push: locker-backend: Sail is not running. Start it with" \
+      "'./vendor/bin/sail up -d' in locker-backend/ to check before pushing; CI checks it now."
+    return 1
+  fi
+  if [ "$(cd "$mount" 2>/dev/null && pwd -P)" != "$(cd "$root/locker-backend" && pwd -P)" ]; then
+    echo "⚠️  pre-push: locker-backend: the running Sail stack serves $mount, not this" \
+      "checkout. Restart Sail in this checkout to check before pushing; CI checks it now."
+    return 1
+  fi
+}
+
 run() {
   local component=$1
   shift
   printf '%s\n' "$changed" | grep -q "^$component/" || return 0
+  if [ "$component" = locker-backend ] && ! sail_serves_this_checkout; then
+    return 0
+  fi
   echo "🚀 pre-push: $component: $*"
   [ -n "$PRE_PUSH_DRY_RUN" ] && return 0   # used by .githooks/tests
   (cd "$root/$component" && eval "$*") || {
