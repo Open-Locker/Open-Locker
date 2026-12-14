@@ -1,5 +1,5 @@
 // Tests for the git hooks in .githooks/ and the agent hook in .agents/hooks/.
-// Run from the repository root: node --test .githooks/tests/
+// Run from the repository root: node --test .githooks/tests/hooks.test.mjs
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -26,8 +26,12 @@ function tempDir() {
   return dir;
 }
 
+// The scratch repositories ignore the machine's git config, so a global
+// core.hooksPath or commit.gpgsign cannot make the tests fail on one machine.
+const ISOLATED_GIT = { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+
 function run(command, args, { cwd = ROOT, input, env = {} } = {}) {
-  return spawnSync(command, args, { cwd, input, encoding: 'utf8', env: { ...process.env, ...env } });
+  return spawnSync(command, args, { cwd, input, encoding: 'utf8', env: { ...process.env, ...ISOLATED_GIT, ...env } });
 }
 
 function git(cwd, ...args) {
