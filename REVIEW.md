@@ -76,6 +76,11 @@ Report at most five Nits per review. Keep the five that help the most.
   `git -C "$root" …`. In a linked worktree, git gives hooks an absolute
   `GIT_DIR`, so a plain `git add` in a component folder stages the path at the
   repository root. Hook tests must run in a linked worktree.
+- Hook tests that make temporary repositories isolate them from the global
+  git config of the machine, for example with `GIT_CONFIG_GLOBAL=/dev/null`
+  and `GIT_CONFIG_NOSYSTEM=1`. A global `core.hooksPath` or
+  `commit.gpgsign` runs other hooks or signing on each test commit, and the
+  tests fail on that machine only.
 - A hook or script that runs `./vendor/bin/sail` must check the code of its
   own checkout. Docker Compose names the project after the folder
   (`locker-backend`), and `docker-compose.yml` sets no `name:`. In a linked
