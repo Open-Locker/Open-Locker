@@ -17,5 +17,8 @@ class LockerProvisioningTokenIssued extends ShouldBeStored
         public readonly string $provisioningGeneration,
         public readonly int $actorUserId,
         public readonly string $issuedAtIso8601,
+        // ADR-0067 decision 7. Null in events from before banks had an owner:
+        // the projector then keeps the stored organization.
+        public readonly ?int $organizationId = null,
     ) {}
 }

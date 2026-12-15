@@ -15,6 +15,7 @@ use App\StorableEvents\CompartmentOpeningRequested;
 use App\StorableEvents\CompartmentOpenRequested;
 use App\StorableEvents\DeviceEventReceived;
 use App\StorableEvents\LockerConnectionRestored;
+use App\StorableEvents\LockerProvisioningTokenIssued;
 use App\StorableEvents\LockerWasProvisioned;
 use Illuminate\Support\Facades\DB;
 use Spatie\EventSourcing\StoredEvents\Models\EloquentStoredEvent;
@@ -33,6 +34,7 @@ if (! is_array($fixture) || ! is_string($fixture['locker_bank_id'] ?? null) || !
 
 $lockerBankId = $fixture['locker_bank_id'];
 $compartmentId = $fixture['compartment_id'];
+$organizationId = is_int($fixture['organization_id'] ?? null) ? $fixture['organization_id'] : null;
 
 $required = [
     LockerWasProvisioned::class,
@@ -108,6 +110,16 @@ if ($lockerBank === null || $lockerBank->connection_status !== 'online' || $comp
 }
 if ($mqttUser === null) {
     $failures[] = 'mqtt identity';
+}
+$tokenEvent = EloquentStoredEvent::query()
+    ->where('event_class', LockerProvisioningTokenIssued::class)
+    ->where('event_properties->lockerBankUuid', $lockerBankId)
+    ->latest('id')
+    ->first();
+$tokenOrganizationId = is_array($tokenEvent?->event_properties) ? ($tokenEvent->event_properties['organizationId'] ?? null) : null;
+fwrite(STDOUT, 'organization bank='.($lockerBank->organization_id ?? 'missing').' token_event='.($tokenOrganizationId ?? 'missing').' expected='.($organizationId ?? 'missing')."\n");
+if ($organizationId === null || $lockerBank === null || $lockerBank->organization_id !== $organizationId || $tokenOrganizationId !== $organizationId) {
+    $failures[] = 'organization of the locker bank';
 }
 if ($failedJobs !== 0) {
     $failures[] = "failed jobs ({$failedJobs})";

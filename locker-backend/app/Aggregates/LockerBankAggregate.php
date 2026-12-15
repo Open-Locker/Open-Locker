@@ -99,6 +99,7 @@ class LockerBankAggregate extends TransactionalAggregateRoot
         string $provisioningGeneration,
         int $actorUserId,
         CarbonImmutable $issuedAt,
+        ?int $organizationId = null,
     ): self {
         $this->recordThat(new LockerProvisioningTokenIssued(
             lockerBankUuid: (string) $this->uuid(),
@@ -106,6 +107,7 @@ class LockerBankAggregate extends TransactionalAggregateRoot
             provisioningGeneration: $provisioningGeneration,
             actorUserId: $actorUserId,
             issuedAtIso8601: $issuedAt->toIso8601String(),
+            organizationId: $organizationId,
         ));
 
         return $this;
