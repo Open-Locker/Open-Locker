@@ -40,11 +40,12 @@ Generate the MQTT broker configuration and start the stack:
 just setup-mqtt          # generates mosquitto.conf from the template
 
 cd locker-backend
-# Install the PHP dependencies once. The app container mounts this folder,
-# so vendor/ must exist here. This needs no PHP on your machine:
+# Install the PHP dependencies and create APP_KEY in .env once. The app
+# container mounts this folder, so vendor/ must exist here. This needs no PHP
+# on your machine and runs as your user, so it can write .env:
 docker run --rm -u "$(id -u):$(id -g)" -v "$(pwd):/var/www/html" \
-  -w /var/www/html -e BROADCAST_CONNECTION=log laravelsail/php84-composer:latest \
-  composer install --ignore-platform-reqs
+  -w /var/www/html laravelsail/php84-composer:latest \
+  sh -c "composer install --ignore-platform-reqs && (grep -q '^APP_KEY=.' .env || php artisan key:generate)"
 docker compose up -d     # Postgres, Mosquitto, Redis, app
 docker compose exec app php artisan migrate --seed
 ```
