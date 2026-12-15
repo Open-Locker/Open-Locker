@@ -43,10 +43,10 @@ cd locker-backend
 # PHP-Abhängigkeiten installieren und APP_KEY in .env einmal erzeugen. Der
 # App-Container bindet diesen Ordner ein, daher muss vendor/ hier liegen. Dafür
 # ist kein PHP auf dem Rechner nötig. Der Befehl läuft als dein Benutzer und
-# darf daher .env schreiben:
+# kann daher .env schreiben:
 docker run --rm -u "$(id -u):$(id -g)" -v "$(pwd):/var/www/html" \
   -w /var/www/html laravelsail/php84-composer:latest \
-  sh -c 'composer install --ignore-platform-reqs && php artisan key:generate'
+  sh -c "composer install --ignore-platform-reqs && (grep -q '^APP_KEY=.' .env || php artisan key:generate)"
 docker compose up -d     # Postgres, Mosquitto, Redis, App
 docker compose exec app php artisan migrate --seed
 ```

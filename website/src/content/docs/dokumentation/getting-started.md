@@ -45,7 +45,7 @@ cd locker-backend
 # on your machine and runs as your user, so it can write .env:
 docker run --rm -u "$(id -u):$(id -g)" -v "$(pwd):/var/www/html" \
   -w /var/www/html laravelsail/php84-composer:latest \
-  sh -c 'composer install --ignore-platform-reqs && php artisan key:generate'
+  sh -c "composer install --ignore-platform-reqs && (grep -q '^APP_KEY=.' .env || php artisan key:generate)"
 docker compose up -d     # Postgres, Mosquitto, Redis, app
 docker compose exec app php artisan migrate --seed
 ```
