@@ -69,6 +69,11 @@ class LocalSetupTest extends TestCase
             $this->assertNotFalse($start, $language.': no docker compose up step');
             $this->assertLessThan($start, $keyGenerate, $language.': long-running services must start with the key');
             $this->assertStringNotContainsString('BROADCAST_CONNECTION=log', $guide, $language);
+            $this->assertStringNotContainsString(
+                'app php artisan key:generate',
+                $guide,
+                $language.': the app container runs as www-data and cannot write the mounted .env',
+            );
         }
     }
 }
