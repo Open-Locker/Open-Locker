@@ -12,6 +12,8 @@ export const de = {
 		join: 'Mitmachen',
 		pricing: 'Kosten',
 		contact: 'Kontakt',
+		login: 'Login',
+		loginTitle: 'Login für die gehostete Instanz (open-locker.cloud). Selbst gehostete Instanzen haben ihren eigenen Login.',
 		switchLabel: 'Sprache wechseln',
 		themeSwitchLabel: 'Dunkler Modus',
 		githubAriaLabel: 'Open Locker auf GitHub',
@@ -124,6 +126,8 @@ export const de = {
 		title: 'Keine Lust auf selber hosten?',
 		lead: 'Wenn ihr Open Locker nicht selbst betreiben wollt, aber trotzdem von den Vorteilen (Open Source, Anpassbarkeit, Transparenz) profitieren möchtet, hosten wir das zentrale Backend für euch in Deutschland und auf Ökostrom. Damit reduziert ihr Betriebsaufwand und unterstützt direkt die Weiterentwicklung des Projekts.',
 		contact: 'Kontakt aufnehmen',
+		login: 'Zum Login',
+		loginNote: 'Schon Kunde? Der Login führt zur gehosteten Instanz auf open-locker.cloud. Wenn ihr Open Locker selbst betreibt, meldet ihr euch bei eurer eigenen Instanz an.',
 		items: [
 			{ title: 'Zentrales Backend', text: 'Wir hosten das Backend für euch, damit ihr nicht bei null anfangen müsst.' },
 			{
@@ -214,6 +218,7 @@ export const de = {
 		imprint: 'Impressum',
 		privacy: 'Datenschutz',
 		builtWith: 'Gebaut mit Astro · Gehostet auf GitHub Pages',
+		themeLabel: 'Dunkler Modus',
 	},
 	blogPage: {
 		seoTitle: 'Blog — Open Locker',

@@ -1,6 +1,9 @@
 export const LINKS = {
 	githubRepo: 'https://github.com/Open-Locker/Open-Locker',
 	discordInvite: 'https://discord.gg/rZ74RYKN3H',
+	openCode: 'https://gitlab.opencode.de/OC000075481431/open-locker',
+	// Login of the hosted Open Locker instance; self-hosters use their own instance's login.
+	hostedLogin: 'https://open-locker.cloud/admin/login',
 	funders: [
 		{
 			name: 'BMWSB',

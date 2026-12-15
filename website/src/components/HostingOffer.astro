@@ -3,6 +3,7 @@ import Server from '@lucide/astro/icons/server';
 import BadgeCheck from '@lucide/astro/icons/badge-check';
 import Leaf from '@lucide/astro/icons/leaf';
 import MapPin from '@lucide/astro/icons/map-pin';
+import { LINKS } from '../config/links';
 import { getLocaleFromUrl, useTranslations, type Locale } from '../i18n';
 
 type Props = {
@@ -35,7 +36,14 @@ const itemIcons = [Server, MapPin, BadgeCheck, Leaf, BadgeCheck];
 				>
 					{t.contact}
 				</a>
+				<a
+					href={LINKS.hostedLogin}
+					class="rounded-md border border-white/40 px-4 py-2.5 text-sm font-medium text-white hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white"
+				>
+					{t.login}
+				</a>
 			</div>
+			<p class="text-sm text-slate-300">{t.loginNote}</p>
 		</div>
 
 		<ul class="space-y-3 text-sm text-slate-200">
