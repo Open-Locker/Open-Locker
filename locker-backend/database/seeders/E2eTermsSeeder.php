@@ -15,7 +15,6 @@ use RuntimeException;
 /**
  * Test data for the mobile app's Maestro flows (mobile-app/.maestro).
  * Each run publishes a new terms version, so both users must accept again.
- * It also renames the terms document to "Terms of Use", which the flows check.
  */
 class E2eTermsSeeder extends Seeder
 {
@@ -49,7 +48,6 @@ class E2eTermsSeeder extends Seeder
         }
 
         app(TermsService::class)->publishNewVersion(
-            'Terms of Use',
             '<h2>1. Scope</h2><p>These terms apply to all lockers run with Open Locker.</p>'
                 .'<h2>2. Your duties</h2><ul><li>Close the compartment after use.</li><li>Do not store dangerous items.</li></ul>',
         );

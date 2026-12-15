@@ -12,7 +12,7 @@ env:
 - extendedWaitUntil:
     visible: 'Accept and continue'
     timeout: 20000
-- assertVisible: 'Terms of Use'
+- assertVisible: 'Terms and conditions'
 - assertVisible: 'Version \d+ · Published: .+'
 # The terms text is in a WebView, which loads after the native screen.
 - extendedWaitUntil:

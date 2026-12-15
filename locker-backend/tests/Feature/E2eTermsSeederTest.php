@@ -38,13 +38,12 @@ class E2eTermsSeederTest extends TestCase
             $activeVersion = app(TermsService::class)->activeVersion();
             $this->assertNotNull($activeVersion);
             $this->assertNotSame($previousVersionId, $activeVersion->id, 'Each run must publish a new terms version.');
-            $this->assertSame('Terms of Use', $activeVersion->document?->name);
         }
     }
 
     public function test_it_refuses_to_overwrite_an_unpublished_terms_draft(): void
     {
-        $draft = app(TermsService::class)->createDraftVersion('Terms', '<p>Admin draft</p>');
+        $draft = app(TermsService::class)->createDraftVersion('<p>Admin draft</p>');
 
         $this->assertThrows(
             fn () => $this->app->make(E2eTermsSeeder::class)->run(),
