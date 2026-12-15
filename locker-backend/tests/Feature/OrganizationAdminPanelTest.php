@@ -74,6 +74,25 @@ class OrganizationAdminPanelTest extends TestCase
         );
     }
 
+    public function test_an_organization_admin_who_is_a_plain_member_elsewhere_lands_in_the_own_organization(): void
+    {
+        app(OrganizationMembershipService::class)->addMember($this->organizationA, $this->adminB);
+        $panel = Filament::getPanel('admin');
+
+        $this->assertSame([$this->organizationB->id], collect($this->adminB->getTenants($panel))->pluck('id')->all());
+        $this->assertSame($this->organizationB->id, $this->adminB->getDefaultTenant($panel)?->getKey());
+
+        $this->actingAs($this->adminB)
+            ->get('/admin')
+            ->assertRedirect('/admin/stadtwerke');
+        $this->actingAs($this->adminB)
+            ->get('/admin/stadtwerke')
+            ->assertRedirect(LockerBankResource::getUrl('index', tenant: $this->organizationB));
+        $this->actingAs($this->adminB)
+            ->get(LockerBankResource::getUrl('index', tenant: $this->organizationB))
+            ->assertOk();
+    }
+
     public function test_the_permission_follows_the_organization_of_the_bank(): void
     {
         $bankA = LockerBank::factory()->create();

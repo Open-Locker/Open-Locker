@@ -382,9 +382,11 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
     }
 
     /**
-     * Installation admins reach every organization. Installation roles keep
-     * the default organization, as before tenancy, even without a membership
-     * row. Everyone else reaches the organizations they belong to.
+     * Organizations where the user may work in the admin panel. Installation
+     * admins reach every organization. Other installation roles keep the
+     * default organization, as before tenancy. An organization admin reaches
+     * the administered organizations. A plain membership gives no panel
+     * rights, so it does not count.
      *
      * @return Collection<int, Organization>
      */
@@ -396,7 +398,7 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
 
         return Organization::query()
             ->where(function (Builder $query): void {
-                $query->whereIn('id', DB::table('organization_user')->where('user_id', $this->getKey())->select('organization_id'));
+                $query->whereIn('id', $this->administeredOrganizationIds());
 
                 if ($this->hasPermission(Permission::PanelAccess)) {
                     $query->orWhere('slug', Organization::DEFAULT_SLUG);
