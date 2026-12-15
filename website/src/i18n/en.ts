@@ -8,12 +8,13 @@ export const en: Dictionary = {
 		homeAriaLabel: 'Open Locker home page',
 		tagline: 'Open-Source Smart Lockers',
 		navAriaLabel: 'Main menu',
-		start: 'Home',
 		blog: 'Blog',
 		docs: 'Documentation',
 		join: 'Get involved',
 		pricing: 'Pricing',
 		contact: 'Contact',
+		login: 'Log in',
+		loginTitle: 'Log in to the hosted instance (open-locker.cloud). Self-hosted instances have their own login.',
 		switchLabel: 'Switch language to German',
 		themeSwitchLabel: 'Dark mode',
 		githubAriaLabel: 'Open Locker on GitHub',
@@ -126,6 +127,8 @@ export const en: Dictionary = {
 		title: 'Prefer managed hosting?',
 		lead: "If you don't want to operate Open Locker yourself, we can host the central backend for you in Germany using renewable energy. This reduces your operational workload and directly supports the project's continued development.",
 		contact: 'Get in touch',
+		login: 'Log in',
+		loginNote: 'Already a customer? The login takes you to the hosted instance at open-locker.cloud. If you run Open Locker yourself, log in to your own instance.',
 		items: [
 			{ title: 'Central backend', text: "We host the backend for you, so you don't have to start from scratch." },
 			{

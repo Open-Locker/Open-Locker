@@ -1,5 +1,6 @@
 ---
 import { LINKS } from '../config/links';
+import ThemeSwitch from './ThemeSwitch.astro';
 import { getLocaleFromUrl, localizePath, useTranslations, type Locale } from '../i18n';
 
 type Props = {
@@ -7,7 +8,8 @@ type Props = {
 };
 
 const { locale = getLocaleFromUrl(Astro.url) } = Astro.props;
-const t = useTranslations(locale).footer;
+const dict = useTranslations(locale);
+const t = dict.footer;
 
 const blogPath = localizePath('/blog/', locale);
 const imprintPath = localizePath('/imprint/', locale);
@@ -50,6 +52,16 @@ const privacyPath = localizePath('/privacy-policy/', locale);
 						Discord
 					</a>
 				</li>
+				<li>
+					<a
+						class="hover:text-fg underline-offset-4 hover:underline"
+						href={LINKS.openCode}
+						target="_blank"
+						rel="noreferrer"
+					>
+						openCode
+					</a>
+				</li>
 			</ul>
 		</div>
 
@@ -65,9 +77,15 @@ const privacyPath = localizePath('/privacy-policy/', locale);
 	<div class="border-t border-line">
 		<div class="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-sm text-fg-muted md:flex-row md:items-center md:justify-between">
 			<p>© {new Date().getFullYear()} Open Locker</p>
-			<p>
-				{t.builtWith}
-			</p>
+			<div class="flex flex-col gap-2 md:flex-row md:items-center md:gap-6">
+				<p>
+					{t.builtWith}
+				</p>
+				<div class="flex items-center gap-2">
+					<ThemeSwitch />
+					<span aria-hidden="true">{dict.nav.themeSwitchLabel}</span>
+				</div>
+			</div>
 		</div>
 	</div>
 </footer>
