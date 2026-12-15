@@ -60,10 +60,14 @@ class LocalSetupTest extends TestCase
         $this->assertSame('', $this->envExample()['APP_KEY'] ?? null);
     }
 
-    public function test_guides_generate_the_app_key_and_need_no_broadcast_workaround(): void
+    public function test_guides_generate_the_app_key_before_the_stack_starts_and_need_no_broadcast_workaround(): void
     {
         foreach ($this->guides() as $language => $guide) {
-            $this->assertStringContainsString('artisan key:generate', $guide, $language);
+            $keyGenerate = strpos($guide, 'artisan key:generate');
+            $start = strpos($guide, 'docker compose up -d');
+            $this->assertNotFalse($keyGenerate, $language.': no key:generate step');
+            $this->assertNotFalse($start, $language.': no docker compose up step');
+            $this->assertLessThan($start, $keyGenerate, $language.': long-running services must start with the key');
             $this->assertStringNotContainsString('BROADCAST_CONNECTION=log', $guide, $language);
         }
     }

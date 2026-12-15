@@ -45,8 +45,8 @@ cd locker-backend
 docker run --rm -u "$(id -u):$(id -g)" -v "$(pwd):/var/www/html" \
   -w /var/www/html laravelsail/php84-composer:latest \
   composer install --ignore-platform-reqs
+docker compose run --rm --no-deps app php artisan key:generate   # erzeugt APP_KEY in .env
 docker compose up -d     # Postgres, Mosquitto, Redis, App
-docker compose exec app php artisan key:generate   # erzeugt APP_KEY in .env
 docker compose exec app php artisan migrate --seed
 ```
 
