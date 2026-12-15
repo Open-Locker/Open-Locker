@@ -8,7 +8,6 @@ export const en: Dictionary = {
 		homeAriaLabel: 'Open Locker home page',
 		tagline: 'Open-Source Smart Lockers',
 		navAriaLabel: 'Main menu',
-		start: 'Home',
 		blog: 'Blog',
 		docs: 'Documentation',
 		join: 'Get involved',
@@ -220,7 +219,6 @@ export const en: Dictionary = {
 		imprint: 'Imprint',
 		privacy: 'Privacy policy',
 		builtWith: 'Built with Astro · Hosted on GitHub Pages',
-		themeLabel: 'Dark mode',
 	},
 	blogPage: {
 		seoTitle: 'Blog — Open Locker',

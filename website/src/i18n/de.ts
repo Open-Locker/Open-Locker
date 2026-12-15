@@ -6,7 +6,6 @@ export const de = {
 		homeAriaLabel: 'Open Locker Startseite',
 		tagline: 'Smarte Open-Source-Schließfächer',
 		navAriaLabel: 'Hauptmenü',
-		start: 'Start',
 		blog: 'Blog',
 		docs: 'Dokumentation',
 		join: 'Mitmachen',
@@ -218,7 +217,6 @@ export const de = {
 		imprint: 'Impressum',
 		privacy: 'Datenschutz',
 		builtWith: 'Gebaut mit Astro · Gehostet auf GitHub Pages',
-		themeLabel: 'Dunkler Modus',
 	},
 	blogPage: {
 		seoTitle: 'Blog — Open Locker',

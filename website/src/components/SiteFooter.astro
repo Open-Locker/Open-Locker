@@ -8,7 +8,8 @@ type Props = {
 };
 
 const { locale = getLocaleFromUrl(Astro.url) } = Astro.props;
-const t = useTranslations(locale).footer;
+const dict = useTranslations(locale);
+const t = dict.footer;
 
 const blogPath = localizePath('/blog/', locale);
 const imprintPath = localizePath('/imprint/', locale);
@@ -80,10 +81,10 @@ const privacyPath = localizePath('/privacy-policy/', locale);
 				<p>
 					{t.builtWith}
 				</p>
-				<label class="flex items-center gap-2">
+				<div class="flex items-center gap-2">
 					<ThemeSwitch />
-					<span>{t.themeLabel}</span>
-				</label>
+					<span aria-hidden="true">{dict.nav.themeSwitchLabel}</span>
+				</div>
 			</div>
 		</div>
 	</div>
