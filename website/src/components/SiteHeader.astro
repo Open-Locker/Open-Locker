@@ -84,7 +84,7 @@ const switchHref = localizePath(Astro.url.pathname, otherLocale);
 				title={copy.loginTitle}
 				class="ml-2 hidden h-9 items-center whitespace-nowrap rounded-md bg-inverse px-4 text-sm font-medium text-on-inverse hover:bg-inverse-hover focus-visible:ring-2 focus-visible:ring-fg md:inline-flex"
 			>
-				{copy.login}
+				{copy.login}<span class="sr-only"> – {copy.loginTitle}</span>
 			</a>
 			<button
 				type="button"
@@ -140,7 +140,7 @@ const switchHref = localizePath(Astro.url.pathname, otherLocale);
 			</span>
 		</div>
 		<a class="mt-2 rounded-md bg-inverse px-3 py-2 text-center font-medium text-on-inverse hover:bg-inverse-hover" href={LINKS.hostedLogin} title={copy.loginTitle}>
-			{copy.login}
+			{copy.login}<span class="sr-only"> – {copy.loginTitle}</span>
 		</a>
 	</nav>
 </header>

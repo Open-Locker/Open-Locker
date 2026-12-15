@@ -38,12 +38,13 @@ const itemIcons = [Server, MapPin, BadgeCheck, Leaf, BadgeCheck];
 				</a>
 				<a
 					href={LINKS.hostedLogin}
+					aria-describedby={`${id}-login-note`}
 					class="rounded-md border border-white/40 px-4 py-2.5 text-sm font-medium text-white hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white"
 				>
 					{t.login}
 				</a>
 			</div>
-			<p class="text-sm text-slate-300">{t.loginNote}</p>
+			<p id={`${id}-login-note`} class="text-sm text-slate-300">{t.loginNote}</p>
 		</div>
 
 		<ul class="space-y-3 text-sm text-slate-200">
