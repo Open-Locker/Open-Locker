@@ -132,8 +132,8 @@ Der Locker Client läuft als Docker-Container auf einem Raspberry Pi
   `ghcr.io/open-locker/locker-client:client-v1.0.0-beta.1`
 - Benötigt `config/locker-config.yml` und eine `.env` mit
   `PROVISIONING_TOKEN`
-- Verbindet sich per MQTT mit dem Backend und steuert Waveshare-Relais-Boards
-  über serialisiertes Modbus RTU
+- Verbindet sich per MQTT mit dem Backend und steuert die RS485-Schlosspanels
+  über serialisierte Bus-Kommandos
 
 Die Provisionierung im Admin-Panel ausstellen oder neu starten, das Token aus
 dem einmaligen Dialog direkt in die `.env` des Clients kopieren und den Client

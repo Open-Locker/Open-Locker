@@ -6,16 +6,17 @@ Deutsche Version. Die englische Originalfassung ist unter
 Dieses Dokument beschreibt eine vorgeschlagene Stückliste für einen
 Open-Locker-Testschrank.
 
-Es basiert auf der aktuell eingesetzten Raspberry-Pi-Variante und dokumentiert
-zunächst die schrankunabhängigen elektrischen Komponenten. Eine ESP-basierte
-Variante ist geplant, aber noch nicht aufgebaut oder validiert.
+Jeder Aufbau nutzt dieselbe Schlosshardware: ein oder mehrere
+RS485-Schlosspanels, die die Schlösser ansteuern und ihre Türrückmeldung lesen. Nur der
+Controller unterscheidet sich. Der Raspberry-Pi-Controller ist validiert. Der
+ESP32-Controller ist Bench-Firmware und noch nicht für Schränke im Einsatz.
 
 ## Geltungsbereich
 
 Diese Stückliste konzentriert sich auf:
 
 - Controller- und Kommunikationshardware
-- Relais- und Schlossansteuerung
+- Schlosspanel und Schlösser
 - Verkabelung, Steckverbinder und Stromverteilung
 - optionale Teile, die den Aufbau und die Erweiterung vereinfachen
 
@@ -38,147 +39,102 @@ dokumentiert werden, sobald es ein wiederholbares Schrankdesign gibt.
   genannten Anbietern.
 - Für die Beschaffung verwenden wir möglichst neutrale technische
   Bezeichnungen. Marketplace-Titel enthalten oft Marketing-Sprache, die für
-  die Dokumentation wenig hilfreich ist.
-- Das Modbus-Relaisboard muss das unten genannte Waveshare-Board sein, weil die
-  aktuelle Implementierung auf verifiziertem Waveshare-spezifischem Flash- und
-  Digital-Input-Verhalten basiert. Siehe
-  [`docs/adr/0004-waveshare-hardware-flash-and-supported-boards.md`](adr/0004-waveshare-hardware-flash-and-supported-boards.md).
-- Kabellängen hängen von der Schrankgröße und der Kabelführung ab.
-- Die Dimensionierung des Netzteils hängt von der Anzahl der Fächer,
-  Schlösser und Relaisboards im finalen Schrank ab.
-- Diese Stückliste ist ein dokumentiertes Praxisbeispiel für den bisherigen
-  Aufbau. Sie ist keine Garantie für einen bestimmten Lieferanten, Hersteller
-  oder Teile-Stand.
+  eine Dokumentation nicht hilfreich ist.
+- Das Schlosspanel muss das Protokoll sprechen, das die Software umsetzt. Nur
+  das unten genannte `SY-800R` wurde getestet; andere Panels können abweichen.
+  Siehe
+  [`docs/adr/0071-rs485-lock-panel-replies-with-active-feedback.md`](adr/0071-rs485-lock-panel-replies-with-active-feedback.md)
+  und
+  [`docs/adr/0089-rs485-lock-board-behind-a-protocol-neutral-bus-port.md`](adr/0089-rs485-lock-board-behind-a-protocol-neutral-bus-port.md).
+- Das Waveshare-Board `Modbus RTU Relay (D)` wird nicht mehr unterstützt.
+  Frühere Versionen dieser Stückliste haben es vorausgesetzt.
+- Kabellängen hängen von Schrankgröße und Kabelführung ab.
+- Die Dimensionierung des Netzteils hängt von der Anzahl der Fächer und
+  Schlösser im fertigen Schrank ab.
+- Diese Stückliste dokumentiert ein Beispiel dafür, wie das Projekt aufgebaut
+  wurde. Sie ist keine Garantie für einen bestimmten Anbieter, eine Marke oder
+  eine bestimmte Teile-Revision.
 
-## Build-Profile
+## Varianten
 
 ### Raspberry-Pi-Variante
 
-Dies ist die derzeit eingesetzte und validierte Build-Variante.
+Das ist die aktuell genutzte und validierte Variante. Der Pi führt das
+Docker-Image des `locker-client` aus und spricht über einen USB-zu-RS485-Adapter
+mit den Schlosspanels. Mehrere Panels können sich einen Bus teilen und
+zusammen als eine große Schließfachbank arbeiten, jedes mit eigener DIP-Adresse.
 
-### ESP-Variante
+### ESP32-Variante
 
-Diese Build-Variante ist geplant, aber noch nicht aufgebaut oder validiert.
+Der ESP32 führt die `locker-firmware` aus und spricht über einen
+TTL-zu-RS485-Wandler mit einem Schlosspanel. Das ist Bench-Firmware: Probiert
+sie aus und helft, sie fertigzustellen, aber baut sie nicht in einen Schrank
+ein, auf den sich Menschen verlassen. Stand und Grenzen stehen in der
+[Dokumentation zum ESP32-Controller](https://open-locker.org/de/dokumentation/esp32/).
 
-Auf Schrankseite bleiben voraussichtlich weitgehend gleich:
-
-- Schloss-Hardware
-- Relais-Hardware
-- Verkabelung
-- Steckverbinder
-- 12-V-Stromverteilung
-
-Der Controller-Stack wird sich voraussichtlich ändern. Deshalb ist die
-controller-spezifische Stückliste für die ESP-Variante noch `TBD`.
-
-## Empfohlenes Connection Board
-
-Wir empfehlen das Open-Locker-Connection-Board aus dem Repository, um die
-Verkabelung im Schrank einfacher zu machen.
-
-Empfohlene Variante:
-
-- [`hardware/connection-board-cut-out_3_5`](../hardware/connection-board-cut-out_3_5)
-
-Das ist die 3,5-mm-Klemmenvariante. Sie ist einfacher zu verdrahten und zu
-warten als direkte Punkt-zu-Punkt-Verkabelung.
-
-Pro Modbus-Board beziehungsweise Connection Board werden in diesem Design
-typischerweise verwendet:
-
-- 10x 2-polige Leiterplatten-Schraubklemmen
-- 13x 4-polige Leiterplatten-Schraubklemmen
-
-Beispiel für einen passenden Steckverbinder-Satz:
-
-- 3,5-mm-Leiterplatten-Schraubklemmen
-  [Beispiellink](https://de.aliexpress.com/item/1005008051970362.html)
-
-Hinweis zur Leiterplattenfertigung:
-
-- Wir haben unsere PCBs bei [JLCPCB](https://jlcpcb.com/) bestellt.
-
-### Weitere Leiterplatten-Designs im Repository
-
-Alle KiCad-Projekte liegen unter [`hardware/`](../hardware/). Neben der oben
-empfohlenen Variante `connection-board-cut-out_3_5` enthält das Repository
-unter anderem:
-
-- [`hardware/connection-board-cut-out_2_54`](../hardware/connection-board-cut-out_2_54)
-  (2,54-mm-Klemmenraster)
-- [`hardware/mtu-connection-board`](../hardware/mtu-connection-board)
-- [`hardware/mtu-connection-board-large`](../hardware/mtu-connection-board-large)
-
-Die passende Variante hängt von Klemmenraster, Fachanzahl und mechanischen
-Randbedingungen ab.
-
-### 3D-gedruckte Abstandhalter und Adapter
-
-Optionale, druckbare Teile für Schlossmontage und PCB-Abstand sind als
-OpenSCAD-Quellen unter [`hardware/models/`](../hardware/models/) gepflegt,
-u. a. Abstandhalter für FIT0620-ähnliche Schrankschlösser (`spacer1.scad`,
-`spacer2.scad`) sowie ein Adapter für die PCB-Montage (`pcb_mounting_adapter.scad`).
-STL-Dateien können lokal exportiert oder bei Bedarf als fertige Dateien ins
-Repository ergänzt werden. Mengen und Material hängen vom jeweiligen Schrank ab.
-
-Dieselbe mechanische Aufgabe lässt sich auch anders lösen – etwa mit
-zugeschnittenem Holz, Blech oder anderem Werkstatt-Material, je nach Werkzeug
-und Schrank. Die dokumentierten Referenzaufbauten des Projekts nutzen die hier
-beschriebenen 3D-gedruckten Teile.
+Ein Grund für diese Variante ist, dass die Raspberry-Pi-Variante in unseren
+Tests nicht immer zuverlässig lief und gelegentlich ausgefallen ist.
 
 ## Gemeinsame Komponenten
 
-Diese Teile gelten für beide Build-Profile, sofern nicht anders angegeben.
+Diese Teile gelten für beide Varianten.
 
-| Teil | Typische Menge | Hinweise | Beispiellink |
+| Komponente | Typische Menge | Hinweise | Beispiel-Link |
 | --- | --- | --- | --- |
-| 8-Kanal-Modbus-RTU-Relaisboard mit Digitaleingängen | 1 pro bis zu 8 Fächern | Erforderliches Teil. Verwendet das Waveshare `Modbus RTU Relay (D)` Board, weil die aktuelle Software dessen Flash- und Digital-Input-Funktionen nutzt. Pro Fach wird ein Relaisausgang und ein Digitaleingang benötigt. | [Waveshare-Relaisboard](https://www.amazon.de/dp/B0CRKPYVSN) |
-| 12-V-Schrankschloss mit Rückmeldekontakt | 1 pro Fach | Wenn möglich, ein Schloss mit integriertem Status- oder Erkennungsschalter verwenden. Die konkrete Montage hängt vom Schrankmaterial und Türdesign ab. | [Beispiel A](https://www.amazon.de/dp/B07B9WMKG2), [Beispiel B](https://www.amazon.de/dp/B071WBDFZR) |
-| Gleichrichterdiode `1N4007` | 1 pro Schloss | Empfohlen als Freilaufdiode parallel zu induktiven 12-V-Lasten wie Schrankschlössern. | [Beispiel-Dioden](https://www.amazon.de/Doradus-100pcs-1n4007-in4007-Gleichrichterdiode/dp/B01D2UEBSQ?source=ps-sl-shoppingads-lpcontext&ref_=fplfs&psc=1&smid=A32CPP7DOUV3) |
-| 12-V-DC-Netzteil | 1 pro Schrank | Das Netzteil für die maximal gleichzeitig aktiven Schlösser plus Controller- und Relaisboard-Reserve dimensionieren. | [Beispiel-Netzteil](https://www.amazon.de/dp/B07GFFG1BQ) |
-| Interne Schrankverkabelung | nach Bedarf | Die Kabellänge passend zu Schrankgeometrie und Kabelführung wählen. | [Beispielkabel](https://www.amazon.de/dp/B0BHSVC7HP) |
-| Aderendhülsen, 0,34 mm2 | nach Bedarf | Empfohlen für saubere und zuverlässige Anschlüsse an Schraubklemmen. | [Beispiel-Aderendhülsen](https://www.amazon.de/dp/B0DJ759X65) |
-| 2-polige Steckverbinder, 2,5 mm Raster | optional | Optional. Kann auch durch direkt gelötete Verbindungen ersetzt werden. | [Beispiel-Steckverbinder](https://www.amazon.de/dp/B07QM13SRX) |
-| Einbau-DC-Buchse, 5,5 x 2,1 mm | 1 pro Schrank | Sinnvoll, um die externe 12-V-Versorgung von aussen in den Schrank zu führen. | [Beispiel-DC-Buchse](https://www.amazon.de/dp/B0F24DFZHF) |
-| 4-poliger GX16-Steckverbindersatz | optional | Sinnvoll, wenn mehrere Schränke elektrisch miteinander verbunden werden sollen. | [Beispiel-GX16-Steckverbinder](https://www.amazon.de/-/en/Aiqeer-Aviation-Thread-Connector-Female/dp/B09WXZNKXN/) |
-| Connection Board, 3,5-mm-Klemmenvariante | nach Bedarf | Empfohlen, um die Verkabelung im Schrank zu vereinfachen. Verwendet das Design aus `hardware/connection-board-cut-out_3_5`. | [Repository-Design](../hardware/connection-board-cut-out_3_5) |
-| 3,5-mm-Leiterplatten-Schraubklemmen für das Connection Board | 1 Satz pro Connection Board | Typische Bestückung: 10x 2-polig und 13x 4-polig pro Board. | [Beispiel-Klemmensatz](https://de.aliexpress.com/item/1005008051970362.html) |
-| Kurze Kabelstrecken zwischen Connection Board und Relaisboard | nach Bedarf | Lautsprecherkabel oder vergleichbare Litze sind für kurze Strecken geeignet. Für die jeweilige Strecke Kabel für bis zu 12 V / 2 A auslegen. | Kein fester Anbieter |
+| RS485-Schlosspanel mit Türrückmeldung | 1 oder mehr, je nach Kanalzahl | Erforderliches Teil. Verwendet das `SY-800R`; nur dieses Panel-Modell wurde mit der Software getestet. Wählt eine Kanalvariante (`8CH`, `18CH`, `24CH` oder `50CH`): Das Angebot wählt sonst einen Wandler statt des Panels vor. Mehrere Panels können sich einen Bus teilen; stellt pro Panel eine eigene DIP-Adresse ein. Die ESP32-Firmware steuert vorerst ein Panel pro Bus. | [SY-800R-Schlosspanel](https://de.aliexpress.com/item/1005004825186472.html) |
+| 12-V-Schrankschloss mit Rückmeldekontakt | 1 pro Fach | Verwendet eine Schlossvariante mit integriertem Status- oder Erkennungskontakt: Wählt die Variante `4-wire`. Prüft, ob das Schloss für euer Netzteil spezifiziert ist. Die Montage hängt von Schrankmaterial und Türkonstruktion ab. | [12-V-Schloss, 4-Draht](https://de.aliexpress.com/item/1005009353572345.html), [Beispiel B](https://www.amazon.de/dp/B07B9WMKG2), [Beispiel C](https://www.amazon.de/dp/B071WBDFZR) |
+| Schloss-Verlängerungskabel, SM-2,54-Stecker | 1 pro Schloss, optional | Verbindet ein Schloss ohne Schneiden oder Löten mit dem Panel. Wählt die Länge passend zum Schrank (0,5 m bis 5 m). | [Schloss-Verlängerungskabel](https://de.aliexpress.com/item/1005001952315573.html) |
+| 12-V-DC-Netzteil | 1 pro Schrank | Dimensioniert das Netzteil für die maximale Anzahl gleichzeitig aktiver Schlösser plus Reserve für Controller und Panel. | [Beispiel-Netzteil](https://www.amazon.de/dp/B07GFFG1BQ) |
+| Schrankinterne Leitung | nach Bedarf | Die Leitungslänge hängt von Schrankgeometrie und Kabelweg ab. | [Beispiel-Leitung](https://www.amazon.de/dp/B0BHSVC7HP) |
+| Kabelkanal, selbstklebend | optional, empfohlen | Hält die Leitungen zu den Schlössern und zwischen den Panels ordentlich und schützt sie vor Türen und Böden. Wählt die Größe passend zur Kabelanzahl. | Kein fester Anbieter |
+| Verdrillte Zweidrahtleitung für den RS485-Bus | nach Bedarf | Verbindet den Controller mit dem ersten Panel (A, B, GND). | Kein fester Anbieter |
+| Molex-Kabel, 6-polig, `39013063` | 1 pro weiterem Panel, optional | Verbindet Panels untereinander. Wählt `1xfemale to 1xmale` und die Länge. | [Molex-Kabel, 6-polig](https://de.aliexpress.com/item/1005006265790709.html) |
+| Aderendhülsen, 0,34 mm2 | optional | Für saubere und zuverlässige Anschlüsse an Schraubklemmen. | [Beispiel-Aderendhülsen](https://www.amazon.de/dp/B0DJ759X65) |
+| Einbau-DC-Hohlbuchse, 5,5 x 2,1 mm | 1 pro Schrank | Praktisch, um externe 12 V in das Schrankgehäuse zu führen. | [Beispiel-DC-Buchse](https://www.amazon.de/dp/B0F24DFZHF) |
+| 4-poliges GX16-Steckverbinder-Set | optional | Praktisch, um mehrere Schränke elektrisch zu verbinden, zum Beispiel 12 V und den RS485-Bus. | [Beispiel-GX16-Steckverbinder](https://www.amazon.de/-/en/Aiqeer-Aviation-Thread-Connector-Female/dp/B09WXZNKXN/) |
 
 ## Raspberry-Pi-spezifische Komponenten
 
-Diese Teile werden nur für die aktuell genutzte Raspberry-Pi-Variante
-benötigt.
-
-| Teil | Typische Menge | Hinweise | Beispiellink |
+| Komponente | Typische Menge | Hinweise | Beispiel-Link |
 | --- | --- | --- | --- |
 | Raspberry Pi 4 oder 5 | 1 pro Schrank-Controller | Der aktuelle Aufbau verwendet einen Raspberry Pi 4 mit 4 GB RAM. | Kein fester Anbieter |
-| USB-zu-RS485-Adapter | 1 | Verbindet den Raspberry Pi mit dem Modbus-RTU-Relaisboard. | [Waveshare USB-zu-RS485-Adapter](https://www.amazon.de/dp/B0B87D9LNC) |
+| USB-zu-RS485-Adapter | 1 | Verbindet den Raspberry Pi mit dem Bus der Schlosspanels. Konfiguriert ihn über seinen stabilen Pfad `/dev/serial/by-id/...`. | [Beispiel-USB-zu-RS485-Adapter](https://www.amazon.de/dp/B0B87D9LNC) |
 | 12-V-zu-5-V-DC-DC-Wandler | 1 | Versorgt den Raspberry Pi aus der 12-V-Stromversorgung des Schranks. | [Beispiel-DC-DC-Wandler](https://www.amazon.de/dp/B09PFV3SWN) |
 
-## Status der ESP-Variante
+## ESP32-spezifische Komponenten
 
-Die ESP-basierte Variante ist noch nicht finalisiert.
+| Komponente | Typische Menge | Hinweise | Beispiel-Link |
+| --- | --- | --- | --- |
+| ESP32-S3-Entwicklungsboard | 1 pro Schrank-Controller | Der aktuelle Aufbau verwendet das Waveshare `ESP32-S3-DEV-KIT-N8R8` (ESP32-S3-WROOM-Modul, 8 MB Flash, 8 MB PSRAM). Die Firmware wurde zuerst auf einem klassischen ESP32 entwickelt; prüft vor dem Einsatz den [Stand der Portierung](https://open-locker.org/de/dokumentation/esp32-development/#auf-einen-anderen-chip-portieren). | [Waveshare-ESP32-S3-Dev-Kit](https://www.waveshare.com/esp32-s3-dev-kit-n8r8.htm) |
+| TTL-zu-RS485-Wandler, 3,3 V | 1 | Verbindet den UART des ESP32 mit dem Panel-Bus. Versorgung über 3V3 des ESP32. | [TTL-zu-RS485-Wandler](https://www.amazon.de/dp/B0H2L2NRWJ) |
+| 12-V-zu-5-V-DC-DC-Wandler mit USB-Ausgang | 1 | Versorgt das ESP32-Board per USB aus der 12-V-Stromversorgung des Schranks. Wählt 12 V Eingang und den USB-Stecker, der zum Board passt. | [DC-DC-Wandler, 5 V 3 A](https://de.aliexpress.com/item/1005007820939213.html) |
+| Taster, Schließer | 1 | Von GPIO 4 nach GND. Der einzige Weg, einen Production-Build zurückzusetzen. | Kein fester Anbieter |
+| USB-Datenkabel | 1 zum Flashen | Reine Ladekabel funktionieren nicht. | Kein fester Anbieter |
 
-Derzeit können folgende Punkte als stabil betrachtet werden:
+Anforderungen an den Chip und Alternativen stehen unter
+[Chip wählen](https://open-locker.org/de/dokumentation/esp32/parts/#chip-wählen).
 
-- Schloss-Hardware
-- Relaisboard-Anforderung
-- Empfehlung für das Connection Board
-- grundsätzlicher Ansatz für die interne Verkabelung
-- grundsätzliche 12-V-Stromverteilung
+## 3D-gedruckte Teile
 
-Für die folgenden Punkte ist noch eine eigene Design- und Validierungsphase
-nötig:
+Optionale druckbare Teile liegen unter
+[`hardware/models/`](../hardware/models/):
 
-- Auswahl des ESP-Moduls
-- Controller-Träger- oder Interface-Board
-- RS485-Interface-Strategie
-- Stromversorgung und Schutzbeschaltung für den Controller
-- Service- und Update-Workflow
+- Gehäuse für den Controller (`OL Client housing base.3mf`,
+  `OL Client housing cover.3mf`, `OL Client housing raspi holder .3mf`)
+- eine Kappe (`cap.scad`) und ein PCB-Montageadapter (`pcb_mounting_adapter.scad`)
 
-Bis diese Punkte abgeschlossen sind, dokumentiert dieses Dokument nur eine
-validierte Stückliste für die Raspberry-Pi-Variante.
+Für die Montage der Schlösser wählt ihr pro Aufbau eine der beiden Optionen:
+
+- **Schlossgehäuse** (`OL Lock housing base.3mf`,
+  `OL Lock housing cover left.3mf`, `OL Lock housing cover right.3mf`): sieht
+  sauberer aus, braucht aber mehr Platz im Schrank.
+- **Abstandhalter** für Schrankschlösser im FIT0620-Stil (`spacer1.scad`,
+  `spacer2.scad`): parametrische OpenSCAD-Quellen, die sich leichter an den
+  Schrank anpassen lassen.
+
+Menge und Material hängen vom Schranklayout ab. Dieselbe Montage lässt sich
+auch anders lösen, zum Beispiel mit zugeschnittenem Holz, Plattenmaterial oder
+anderen selbst gebauten Halterungen.
 
 ## Nicht abgedeckte schrankabhängige Teile
 

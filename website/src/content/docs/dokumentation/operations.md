@@ -129,8 +129,8 @@ Zero 2 W, Raspberry Pi OS Lite 64-bit):
   `ghcr.io/open-locker/locker-client:client-v1.0.0-beta.1`
 - Requires `config/locker-config.yml` and a `.env` with a
   `PROVISIONING_TOKEN`
-- Connects to the backend via MQTT and drives Waveshare relay boards via
-  serialized Modbus RTU
+- Connects to the backend via MQTT and drives the RS485 lock panels via
+  serialized bus commands
 
 Issue or restart provisioning in the admin panel, copy the token from the
 one-time dialog directly into the client's `.env`, and restart it. The token

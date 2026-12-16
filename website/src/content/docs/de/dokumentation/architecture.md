@@ -67,9 +67,9 @@ Details und Payloads: [App Communication Guide](https://github.com/Open-Locker/O
 - TypeScript/Node-Dienst, läuft als Docker-Container auf einem
   **Raspberry Pi** am Schrank
 - Abonniert Kommandos per MQTT und übersetzt sie in serialisierte
-  **Modbus-RTU**-Signale für Waveshare-Relais-Boards
-- Modbus-Operationen sind serialisiert und tolerieren nicht erreichbare
-  Boards — nur der Client spricht mit der Hardware, das Backend nie direkt
+  **RS485**-Kommandos für die Schlosspanels
+- Bus-Operationen sind serialisiert und tolerieren nicht erreichbare
+  Panels — nur der Client spricht mit der Hardware, das Backend nie direkt
 
 Alternativ kann eine Bank von einem ESP32 mit Bench-Firmware gesteuert werden. Siehe
 [ESP32-Firmware-Interna](/de/dokumentation/esp32-internals/).

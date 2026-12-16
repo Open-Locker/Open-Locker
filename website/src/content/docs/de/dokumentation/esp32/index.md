@@ -25,7 +25,7 @@ WLAN oder VLAN nur für Geräte verbinden. Die Verschlüsselung wird in
 | | Raspberry Pi (`locker-client/`) | ESP32 (`locker-firmware/`) |
 | --- | --- | --- |
 | **Status** | Der [validierte Aufbau](/de/dokumentation/hardware/) | Bench-Firmware |
-| **Schlosshardware** | Waveshare-Modbus-Relaisboard oder RS485-Schlosspanel | Nur RS485-Schlosspanel, ein Panel pro Bus |
+| **Schlosshardware** | RS485-Schlosspanels, mehrere pro Bus | Nur RS485-Schlosspanel, ein Panel pro Bus |
 | **Läuft als** | Docker-Image unter Linux | Firmware auf einem ESP32 mit mindestens 4 MB Flash |
 | **Verbindet sich über** | [Client-Konfiguration und Token](/de/dokumentation/operations/) | Setup-WLAN vom Laptop aus, oder USB bei Bench-Builds |
 | **Updates** | Neues Image-Tag ziehen | Per USB neu flashen. Over-the-Air-Updates sind im Code vorhanden, liefen aber noch auf keinem Board |

@@ -23,7 +23,7 @@ Laptops, Werkzeug oder VR-Headsets.
 | --- | --- |
 | **Backend** | Laravel-API mit Filament-Admin-Panel — Quelle der Wahrheit für Daten, Berechtigungen und Kommandos |
 | **Mobile App** | React-Native-App (Expo) für Endnutzer:innen: Schließfachanlagen ansehen und berechtigte Fächer öffnen |
-| **Locker Client** | TypeScript-Dienst auf einem Raspberry Pi am Schrank: empfängt Kommandos per MQTT und steuert Waveshare-Relais-Boards per Modbus RTU |
+| **Locker Client** | TypeScript-Dienst auf einem Raspberry Pi am Schrank: empfängt Kommandos per MQTT und steuert RS485-Schlosspanels |
 | **Hardware** | Baupläne und Stückliste für die Elektronik (Relais-Boards, Schlösser, Verkabelung) |
 
 Wie die Teile zusammenspielen, beschreibt die [Architektur](/dokumentation/architecture/).
