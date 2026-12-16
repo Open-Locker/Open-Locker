@@ -27,11 +27,13 @@ what changed since the last review.
    subagent the diff range, the notes file (step 2), and the task. Do not
    give it your own view of the change, and do not tell it to skip the
    non-goals: it reports them as "known".
-2. **Read the notes first.** The notes file of the branch is
+2. **Read the notes first.** The notes file of the pushed branch is
    `$(git rev-parse --git-path open-locker-review-notes)/<branch>.md`. It
    holds the earlier findings, what was checked, and the ADR decisions
-   checked. If it exists, review only the diff that the `pre-push` hook
-   names. If it does not exist, review `git diff origin/main...HEAD`.
+   checked. The notes give context only. They never select the commits.
+   Review the diff that the `pre-push` hook names for the pushed branch.
+   The checked-out branch can be a different branch. Only when there is no
+   hook message, review `git diff origin/main...HEAD`.
 3. **Set the depth by risk** (step 2 of the workflow):
    - Trivial or standard: model `sonnet`, the diff and the impact search.
    - High risk in the diff (authorization, migrations, stored events,
