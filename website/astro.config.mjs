@@ -54,7 +54,7 @@ export default defineConfig({
 						{
 							label: 'ESP32 controller',
 							translations: { de: 'ESP32-Controller' },
-							autogenerate: { directory: 'dokumentation/esp32' },
+							items: [{ autogenerate: { directory: 'dokumentation/esp32' } }],
 						},
 						'dokumentation/operations',
 					],

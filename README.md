@@ -23,39 +23,12 @@ lending equipment such as laptops and VR headsets. It is sponsored by
 [Smart City Hameln-Pyrmont](https://mitwirkportal.de/informieren) and developed
 by a community learning together while building useful public infrastructure.
 
-## How the system works
+## Architecture
 
-The React Native mobile app uses the Laravel API to discover accessible
-compartments, update their content notes, and request that a compartment open.
-The backend authorizes and records those operations through event-sourced domain
-workflows. It sends hardware commands over MQTT to a Raspberry Pi running
-`locker-client`; only that client communicates with the relay boards over
-serialized Modbus RTU. Laravel Reverb carries compartment updates; the current
-mobile app applies live door-state and content-note changes.
-
-See [the architecture overview](docs/Architecture.md) for system boundaries,
-[the app communication guide](docs/app_communication.md) for REST and realtime
-behavior, and [the AsyncAPI contract](docs/asyncapi/mqtt.yaml) for MQTT topics
-and payloads.
-
-## Repository structure
-
-```text
-Open-Locker/
-├── locker-backend/  # Laravel 12 API, Filament 5 admin, MQTT, and Reverb
-├── locker-client/   # Raspberry Pi MQTT-to-Modbus RTU bridge and simulator
-├── mobile-app/      # React Native and Expo client
-├── website/         # Astro public website and published documentation
-├── hardware/        # KiCad designs and build references
-├── docs/            # Architecture, contracts, ADRs, and operating guides
-└── Justfile         # Repository task runner
-```
-
-The backend runs on PostgreSQL 17. Local development and PHPUnit run in Docker
-through Laravel Sail (`locker-backend/vendor/bin/sail`) against that same
-engine; there is no SQLite test database. The API exposes a live
-Scramble-generated OpenAPI document at `/docs/api.json`. The mobile app
-generates its RTK Query client from that live contract.
+The mobile app talks to the Laravel backend. The backend sends commands over
+MQTT to an on-site controller (a Raspberry Pi or an ESP32), which drives the
+RS485 lock boards. [The architecture overview](docs/Architecture.md) describes
+the components, the repository structure and the contracts between them.
 
 ## Getting started
 

@@ -3,9 +3,9 @@ import { getCollection } from 'astro:content';
 import BlogPostPage from '../../../components/BlogPostPage.astro';
 
 export async function getStaticPaths() {
-	const posts = (await getCollection('blog')).filter((p) => !p.data.draft && p.slug.startsWith('de/'));
+	const posts = (await getCollection('blog')).filter((p) => !p.data.draft && p.id.startsWith('de/'));
 	return posts.map((post) => ({
-		params: { slug: post.slug.slice('de/'.length) },
+		params: { slug: post.id.slice('de/'.length) },
 		props: { post },
 	}));
 }

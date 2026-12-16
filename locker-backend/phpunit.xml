@@ -35,12 +35,13 @@
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="CACHE_STORE" value="array"/>
         <env name="BROADCAST_CONNECTION" value="log" force="true"/>
-        <!-- Sail Postgres (`db` in docker-compose.yml). No force attribute:
-             CI and any host DB_* override win. Credentials match .env.example.
+        <!-- PostgreSQL database `testing`. No force attribute: CI and any host
+             DB_* override win. Credentials match .env.example. DB_HOST is not
+             set here: Sail containers get `db` from docker-compose.yml, and a
+             local PHP gets 127.0.0.1 (the published Sail port) from .env.
              An empty DB_URL keeps a developer .env URL from replacing these. -->
         <env name="DB_URL" value=""/>
         <env name="DB_CONNECTION" value="pgsql"/>
-        <env name="DB_HOST" value="db"/>
         <env name="DB_PORT" value="5432"/>
         <env name="DB_DATABASE" value="testing"/>
         <env name="DB_USERNAME" value="sail"/>

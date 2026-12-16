@@ -120,9 +120,13 @@ docker compose up -d
 ```
 
 Local development and PHPUnit use this same PostgreSQL 17 service (`db`).
-Laravel Sail runs commands inside the `app` container, where the database host
-is `db`. There is no SQLite test database. `phpunit.xml` does not force `DB_*`,
-so an environment override (CI uses `DB_HOST=127.0.0.1`) wins.
+There is no SQLite test database. Run commands through Laravel Sail for a
+quick start: Sail runs them inside the `app` container, where the database
+host is `db`. For long-term development, a local PHP reaches the same service
+on `127.0.0.1:5432` (`DB_HOST` in `.env.example`). The
+[backend README](../locker-backend/README.md#development) has both setups.
+`phpunit.xml` does not force `DB_*`, so an environment override (CI uses
+`DB_HOST=127.0.0.1`) wins.
 
 ```bash
 cd locker-backend

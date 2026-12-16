@@ -1,0 +1,5 @@
+{
+  "env": {
+    "OPEN_LOCKER_AGENT": "1"
+  }
+}

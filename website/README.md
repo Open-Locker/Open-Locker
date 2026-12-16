@@ -10,7 +10,7 @@ Imported from the former standalone GitLab repository
 
 ## Local development
 
-Requires Node 22+ and pnpm 11 (`corepack enable`).
+Requires Node 22.23.4+ (Astro 7) and pnpm 11 (`corepack enable`).
 
 ```sh
 pnpm install

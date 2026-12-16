@@ -14,6 +14,7 @@ flowchart LR
     DB[("PostgreSQL<br/>events + read models")]
     Broker["MQTT broker<br/>Mosquitto"]
     Client["Locker client<br/>Node.js on Raspberry Pi"]
+    Firmware["Locker firmware<br/>ESP32"]
     Bus["Serialized RS485"]
     Hardware["RS485 lock boards<br/>and compartments"]
 
@@ -23,14 +24,18 @@ flowchart LR
     API -->|commands and configuration| Broker
     Broker -->|responses, events, and state| API
     Broker <--> Client
+    Broker <--> Firmware
     API --> Reverb
     Reverb -->|private channel updates| Mobile
-    Client --> Bus --> Hardware
+    Client --> Bus
+    Firmware --> Bus
+    Bus --> Hardware
 ```
 
 The backend has no hardware dependency and does not connect to lock boards. Its
-hardware boundary is MQTT. `locker-client` owns serial communication, command
-deduplication, local runtime configuration, and hardware state reporting.
+hardware boundary is MQTT. The on-site client, `locker-client` or
+`locker-firmware`, owns serial communication, command deduplication, local
+runtime configuration, and hardware state reporting.
 
 ## Components
 
@@ -52,6 +57,22 @@ deduplication, local runtime configuration, and hardware state reporting.
   documentation.
 - **`hardware/`** — KiCad designs and physical build references.
 
+## Repository structure
+
+```text
+Open-Locker/
+├── locker-backend/   # Laravel 12 API, Filament 5 admin, MQTT, and Reverb
+├── locker-client/    # Raspberry Pi MQTT-to-RS485 bridge and fleet simulator
+├── locker-firmware/  # ESP32 firmware for one RS485 lock panel
+├── mobile-app/       # React Native and Expo client
+├── website/          # Astro public website and published documentation
+├── hardware/         # KiCad designs and build references
+├── e2e/system-mqtt/  # System test: REST to MQTT to the simulated client and back
+├── docs/             # Architecture, contracts, ADRs, and operating guides
+├── .agents/          # Rules and skills for coding agents (see AGENTS.md)
+└── Justfile          # Repository task runner
+```
+
 Deployment and setup belong in [the installation guide](Installation.md).
 Operational details for the on-site bridge belong in the
 [locker-client documentation](../locker-client/README.md).
@@ -69,6 +90,10 @@ loans:
 - **Groups** collect users and reusable access assignments.
 - **Open requests** track authorization, command delivery, acknowledgement, and
   physical door outcomes.
+
+The backend stores events and read models in PostgreSQL 17. Local development
+and PHPUnit run against the same engine, with a local PHP or through Laravel
+Sail; there is no SQLite test database.
 
 State-changing workflows use `spatie/laravel-event-sourcing`. Aggregates record
 domain events; projectors update PostgreSQL read models; reactors perform side
@@ -90,11 +115,17 @@ consume them.
 The detailed client flow and channel contract live in
 [the app communication guide](app_communication.md). Scramble generates the
 OpenAPI document live from the backend at `/docs/api.json`; no exported
-`api.json` is committed as the canonical contract.
+`api.json` is committed as the canonical contract. The mobile app generates its
+RTK Query client from that document with `pnpm generate:api`, and
+`mobile-app/src/store/generatedApi.ts` is never edited by hand. After an API
+change, regenerate the client with the backend running; the OpenAPI mobile
+drift workflow fails when the committed client no longer matches the backend.
 
 ### Backend to locker client
 
-The backend publishes typed commands and configuration over MQTT. The locker
+The backend publishes typed commands and configuration over MQTT, through the
+publishers in `locker-backend/app/Mqtt/` (ADR-0008). Message IDs and transaction
+IDs are separate (ADR-0002). The locker
 client publishes command responses, spontaneous device events, heartbeats,
 connection state, and retained compartment snapshots. Mosquitto asks the
 backend to authenticate clients and evaluate topic ACLs.
@@ -105,14 +136,19 @@ in general architecture documentation.
 
 ### Locker client to hardware
 
-The locker client is the only component that talks to locker hardware. It
-serializes RS485 access to the dedicated lock boards behind a protocol-neutral
-port (ADR-0089); each board times its own unlock pulse. Hardware observations return through MQTT rather
-than through backend-side polling.
+Only the on-site clients talk to locker hardware. `locker-client` serializes
+RS485 access to the dedicated lock boards behind the protocol-neutral
+`LockerBusPort` (ADR-0089); each board times its own unlock pulse. Serial
+operations run one at a time, an unlock goes ahead of polling (ADR-0063), and
+an unlock that may have reached the board is never sent again automatically.
+Hardware observations return through MQTT rather than through backend-side
+polling.
 
-The ESP32 firmware drives the proprietary RS485 lock panel (ADR-0061,
-ADR-0071) instead of Modbus relay boards. It records every command in a flash
-journal before touching the panel (ADR-0070).
+The ESP32 firmware drives the same RS485 lock panel (ADR-0061, ADR-0071). It
+records every command in a flash journal before touching the panel (ADR-0070).
+
+Modbus support was removed. `slaveId` and `modbus_connected` remain only as wire
+names in the MQTT contract.
 
 ## Sources of truth
 

@@ -1,0 +1,163 @@
+#!/bin/bash
+# Runs the full checks and tests of each component that the pushed commits
+# change. Skip once with: git push --no-verify
+#
+# The checks read the working tree, not the pushed commit. Thus the hook
+# checks only a pushed commit that is checked out (HEAD), and it warns about
+# uncommitted changes in a checked component. CI checks the pull request.
+#
+# In an agent shell, the hook first stops each pushed branch commit that has
+# no recorded self-review. Claude Code sets OPEN_LOCKER_AGENT=1 in
+# .claude/settings.json; Cursor sets CURSOR_AGENT=1 in its agent shells.
+# The reviewing-prs skill records the commit after its self-review.
+#
+# git passes one line per pushed ref on stdin:
+#   <local ref> <local sha> <remote ref> <remote sha>
+# The base is the newest main the clone knows: upstream/main for a fork,
+# otherwise origin/main.
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+zero=0000000000000000000000000000000000000000
+
+main_ref=""
+for ref in refs/remotes/upstream/main refs/remotes/origin/main; do
+  if git -C "$root" rev-parse -q --verify "$ref" >/dev/null; then
+    main_ref=$ref
+    break
+  fi
+done
+if [ -z "$main_ref" ]; then
+  echo "⚠️  pre-push: no upstream/main or origin/main. Run 'git fetch' to enable the checks." >&2
+  exit 0
+fi
+
+head=$(git -C "$root" rev-parse -q --verify HEAD)
+# Absolute without --path-format, which needs git 2.31 or later.
+reviewed=$(git -C "$root" rev-parse --git-path open-locker-self-review)
+case "$reviewed" in /*) ;; *) reviewed="$root/$reviewed" ;; esac
+unreviewed=""
+# Prints the commit that the self-review of <sha> starts from: the newest
+# reviewed commit in its history, or else its merge base with main. Thus a
+# fix-up push gets a review of the new commits only.
+review_base() {
+  local sha
+  while read -r sha; do
+    git -C "$root" merge-base --is-ancestor "$sha" "$1" 2>/dev/null && { echo "$sha"; return; }
+  done < <(awk '{ line[NR] = $0 } END { for (i = NR; i > 0; i--) print line[i] }' "$reviewed" 2>/dev/null)
+  git -C "$root" merge-base "$1" "$main_ref"
+}
+
+changed=""
+# Select by the remote ref: for `git push origin HEAD` or `<sha>:<branch>`,
+# git passes HEAD or the raw SHA as the local ref.
+while read -r local_ref local_sha remote_ref _remote_sha; do
+  [ "$local_sha" = "$zero" ] && continue          # branch deletion
+  case "$remote_ref" in refs/heads/*) ;; *) continue ;; esac  # tags and others
+  if { [ "$OPEN_LOCKER_AGENT" = 1 ] || [ "$CURSOR_AGENT" = 1 ]; } && ! grep -qxF "$local_sha" "$reviewed" 2>/dev/null; then
+    unreviewed+="   $remote_ref: review  git diff $(review_base "$local_sha")..$local_sha"$'\n'
+    unreviewed+="   then record  git rev-parse $local_ref >> \"$reviewed\""$'\n'
+  fi
+  if [ "$local_sha" != "$head" ]; then
+    echo "⚠️  pre-push: $remote_ref is not checked out, so its checks do not run here." \
+      "CI checks it in the pull request."
+    continue
+  fi
+  base=$(git -C "$root" merge-base "$local_sha" "$main_ref") || continue
+  changed+=$(git -C "$root" diff --name-only "$base" "$local_sha")$'\n'
+done
+
+if [ -n "$unreviewed" ]; then
+  {
+    echo "❌ pre-push: self-review these changes before you push:"
+    printf '%s' "$unreviewed"
+    echo "   Run the reviewing-prs skill in self-review mode on that diff only."
+    echo "   Fix the findings and commit the fixes. Then run the record command and push again."
+  } >&2
+  exit 1
+fi
+
+# Agent instructions and hooks do not affect the components.
+changed=$(printf '%s' "$changed" | sort -u \
+  | grep -vE '(^|/)(AGENTS\.md|CLAUDE\.md)$|(^|/)\.(agents|cursor|claude|githooks)/')
+
+# Prints the host folder that the running Sail app container mounts, or
+# nothing when no container runs. Docker Compose names the project after the
+# folder, so every checkout and worktree shares the name "locker-backend",
+# and a running stack can belong to another worktree.
+# PRE_PUSH_SAIL_MOUNT replaces the lookup in .githooks/tests.
+sail_mount() {
+  if [ -n "${PRE_PUSH_SAIL_MOUNT+set}" ]; then
+    printf '%s' "$PRE_PUSH_SAIL_MOUNT"
+    return
+  fi
+  local container
+  container=$(cd "$root/locker-backend" && docker compose ps -q app 2>/dev/null | head -n 1)
+  [ -n "$container" ] || return 0
+  docker inspect -f '{{range .Mounts}}{{if eq .Destination "/var/www/html"}}{{.Source}}{{end}}{{end}}' \
+    "$container" 2>/dev/null
+}
+
+# True when the host can run the backend checks itself: PHP, Composer and
+# the installed dependencies. Local PHP is the preferred long-term setup;
+# Sail is the quick start. PRE_PUSH_HOST_PHP=1 or empty replaces the lookup
+# in .githooks/tests.
+host_php_ready() {
+  if [ -n "${PRE_PUSH_HOST_PHP+set}" ]; then
+    [ "$PRE_PUSH_HOST_PHP" = 1 ]
+    return
+  fi
+  command -v php >/dev/null && command -v composer >/dev/null && [ -d "$root/locker-backend/vendor" ]
+}
+
+# True when the running Sail stack serves this checkout's locker-backend/.
+sail_serves_this_checkout() {
+  local mount
+  mount=$(sail_mount)
+  if [ -z "$mount" ]; then
+    echo "⚠️  pre-push: locker-backend: no local PHP and Sail is not running, so the backend checks do not run." \
+      "Install PHP and run 'composer install' in locker-backend/, or run './vendor/bin/sail up -d'." \
+      "CI checks it in the pull request."
+    return 1
+  fi
+  if [ "$(cd "$mount" 2>/dev/null && pwd -P)" != "$(cd "$root/locker-backend" && pwd -P)" ]; then
+    echo "⚠️  pre-push: locker-backend: the running Sail stack serves $mount, not this" \
+      "checkout. Restart Sail in this checkout to check before pushing; CI checks it in the pull request."
+    return 1
+  fi
+}
+
+run() {
+  local component=$1
+  shift
+  printf '%s\n' "$changed" | grep -q "^$component/" || return 0
+  if [ "$component" = locker-backend ]; then
+    if host_php_ready; then
+      set -- 'composer quality'
+    elif ! sail_serves_this_checkout; then
+      return 0
+    fi
+  fi
+  if [ -n "$(git -C "$root" status --porcelain -- "$component/")" ]; then
+    echo "⚠️  pre-push: $component has uncommitted changes. The checks read them, the push does not."
+  fi
+  echo "🚀 pre-push: $component: $*"
+  ran=1
+  [ -n "$PRE_PUSH_DRY_RUN" ] && return 0   # used by .githooks/tests
+  (cd "$root/$component" && eval "$*") || {
+    echo "❌ pre-push: $component checks failed. Push stopped." >&2
+    if [ "$*" = 'composer quality' ]; then
+      echo "   The local PHP needs PHP 8.4 with pdo_pgsql, a .env from .env.example and" \
+        "Postgres: './vendor/bin/sail up -d db'. See locker-backend/README.md (Development)." >&2
+    fi
+    exit 1
+  }
+}
+
+run locker-backend './vendor/bin/sail composer quality'
+run mobile-app 'pnpm check && pnpm test:ci'
+run locker-client 'pnpm check && pnpm test'
+run locker-firmware 'python3 scripts/verify.py --skip-target'
+
+if [ -n "$ran" ]; then
+  echo "✅ pre-push: all checks passed."
+fi

@@ -11,7 +11,7 @@ deployment, see [Operations](/dokumentation/operations/).
 ## Prerequisites
 
 - **Docker** & Docker Compose
-- **PHP 8.4+** and **Composer** (backend)
+- **PHP 8.4+** and **Composer**, optional: only to run `composer dev` on your machine
 - **Node.js 22+** and **pnpm** (mobile app, locker client, website)
 - **just** (task runner, optional but recommended)
 
@@ -40,6 +40,12 @@ Generate the MQTT broker configuration and start the stack:
 just setup-mqtt          # generates mosquitto.conf from the template
 
 cd locker-backend
+# Install the PHP dependencies and create APP_KEY in .env once. The app
+# container mounts this folder, so vendor/ must exist here. This needs no PHP
+# on your machine and runs as your user, so it can write .env:
+docker run --rm -u "$(id -u):$(id -g)" -v "$(pwd):/var/www/html" \
+  -w /var/www/html laravelsail/php84-composer:latest \
+  sh -c "composer install --ignore-platform-reqs && (grep -q '^APP_KEY=.' .env || php artisan key:generate)"
 docker compose up -d     # Postgres, Mosquitto, Redis, app
 docker compose exec app php artisan migrate --seed
 ```
@@ -53,13 +59,27 @@ docker compose exec app php artisan first-admin:create admin@example.com
 
 The administrator sets their password through "forgot password", so mail
 delivery must work. The admin panel is then available at `<APP_URL>/admin`.
-The primary dev loop runs via Composer:
+Tests and checks run against PostgreSQL 17. To start fast, run them through
+Laravel Sail in the stack you started above:
 
 ```bash
-composer dev             # server + queue + logs + Vite concurrently
-composer test            # tests
-composer quality         # format check + static analysis + tests
+./vendor/bin/sail composer test       # tests
+./vendor/bin/sail composer quality    # format check + static analysis + tests
 ```
+
+For long-term development, install PHP 8.4 (with `pdo_pgsql`) and Composer on
+your machine. Commands then start faster and work in every worktree. The app
+uses the Postgres of the stack through `DB_HOST=127.0.0.1` from `.env.example`:
+
+```bash
+composer dev                          # server + queue + logs + Vite concurrently
+composer test                         # tests
+composer quality                      # format check + static analysis + tests
+```
+
+If the database volume existed before, create the test database once, as the
+[backend README](https://github.com/Open-Locker/Open-Locker/tree/main/locker-backend#development)
+describes.
 
 ## Mobile app
 
