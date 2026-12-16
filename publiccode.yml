@@ -56,8 +56,8 @@ description:
     features:
       - Mobile App für Fächer, Notizen und Öffnungsanfragen
       - Event-sourced Laravel-API mit MQTT und Admin-Panel
-      - Raspberry-Pi-Client für MQTT und Modbus RTU
-      - KiCad-Hardware und Simulator für Entwicklung ohne Gerät
+      - Raspberry-Pi-Client für MQTT und RS485-Schlosspanels
+      - 3D-Modelle für den Schrank und Simulator für Entwicklung ohne Gerät
       - Dokumentation, ADRs und live OpenAPI-Vertrag
     documentation: "https://open-locker.org/"
   en:
@@ -87,8 +87,8 @@ description:
     features:
       - Mobile app for compartments, notes, and open requests
       - Event-sourced Laravel API with MQTT and admin panel
-      - Raspberry Pi client for MQTT and Modbus RTU
-      - KiCad hardware designs and a hardware-free simulator
+      - Raspberry Pi client for MQTT and RS485 lock panels
+      - 3D models for the cabinet and a hardware-free simulator
       - Documentation, ADRs, and a live OpenAPI contract
     documentation: "https://open-locker.org/"
 legal:
