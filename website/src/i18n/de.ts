@@ -27,10 +27,10 @@ export const de = {
 		seoTitle: 'Open Locker — Open Source Software und Bauanleitungen für Schließfächer',
 		seoDescription:
 			'Open Locker ist ein Open Source Projekt für Software und Hardwarebaupläne von öffentlichen Schließfächern zum Lagern und Teilen von Gegenständen.',
-		kicker: 'Ein Mitwirkprojekt der Smart City Hameln-Pyrmont',
-		heroTitle: 'Der smarte Schrank für alle.',
+		kicker: 'Open-Source-Schließfachsystem',
+		heroTitle: 'Smarte Schließfächer. Offen und bezahlbar.',
 		heroLead:
-			'Eine Open Source Toolbox, um kostengünstige, digitale Schließfachsysteme selbst zu bauen, zu teilen und zu verwalten.',
+			'Software und Hardware sind Open Source. Ihr rüstet vorhandene Schränke um und betreibt alles selbst oder lasst es von uns hosten.',
 		learnMore: 'Mehr erfahren',
 		startBuilding: 'Losbauen',
 		asideTitle: 'Das ist drin:',

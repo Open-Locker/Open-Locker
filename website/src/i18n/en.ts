@@ -29,10 +29,10 @@ export const en: Dictionary = {
 		seoTitle: 'Open Locker — Open-source software and build guides for locker systems',
 		seoDescription:
 			'Open Locker is an open-source project providing software and open hardware designs for public locker systems used to store and share items.',
-		kicker: 'A community project by Smart City Hameln-Pyrmont',
-		heroTitle: 'The smart locker for everyone.',
+		kicker: 'Open-source locker system',
+		heroTitle: 'Smart lockers. Open and affordable.',
 		heroLead:
-			'An open-source toolkit for building and operating affordable digital locker systems.',
+			'Software and hardware are open source. Retrofit the cabinets you have, then run it yourself or let us host it.',
 		learnMore: 'Learn more',
 		startBuilding: 'Start building',
 		asideTitle: "What's inside:",
