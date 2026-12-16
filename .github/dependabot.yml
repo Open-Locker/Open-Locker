@@ -62,9 +62,15 @@ updates:
         patterns: ['*']
         update-types: [minor, patch]
 
+  # Only the Dockerfiles of the published images. locker-backend/Dockerfile is
+  # not used by CI, and utils/modbus-cli is the retired Waveshare tool.
   - package-ecosystem: docker
     directories:
       - /locker-backend/docker/8.4
       - /locker-client
     schedule:
       interval: weekly
+    groups:
+      docker-images:
+        patterns: ['*']
+        update-types: [minor, patch]
