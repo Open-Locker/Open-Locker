@@ -11,6 +11,7 @@ use App\Projectors\OrganizationMembershipProjector;
 use App\StorableEvents\UserAddedToOrganization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\EventSourcing\Facades\Projectionist;
 use Spatie\EventSourcing\StoredEvents\Models\EloquentStoredEvent;
 use Tests\TestCase;
@@ -75,6 +76,36 @@ class OrganizationCreateCommandTest extends TestCase
             ->assertFailed();
 
         $this->assertSame(1, Organization::query()->count());
+    }
+
+    /**
+     * The admin panel serves /admin/{slug}. A slug equal to a panel page, such
+     * as /admin/login, would open that page instead of the organization.
+     */
+    #[DataProvider('panelRouteSlugs')]
+    public function test_it_rejects_a_slug_that_a_panel_page_uses(string $slug): void
+    {
+        config()->set('organizations.multi_organization', true);
+        User::factory()->create(['email' => 'admin-b@example.com']);
+
+        $this->artisan('organizations:create', ['name' => 'Copy', '--slug' => $slug, '--admin' => 'admin-b@example.com'])
+            ->assertFailed();
+
+        $this->assertSame(1, Organization::query()->count());
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function panelRouteSlugs(): array
+    {
+        return [
+            'login' => ['login'],
+            'logout' => ['logout'],
+            'profile' => ['profile'],
+            'password reset' => ['password-reset'],
+            'email verification' => ['email-verification'],
+        ];
     }
 
     public function test_replay_restores_roles_and_reads_old_events_as_members(): void

@@ -8,8 +8,11 @@ use App\Enums\OrganizationRole;
 use App\Models\Organization;
 use App\Models\User;
 use App\Services\OrganizationMembershipService;
+use Filament\Facades\Filament;
 use Illuminate\Console\Command;
+use Illuminate\Routing\Route as PanelRoute;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 
 /**
@@ -45,6 +48,12 @@ class CreateOrganization extends Command
             return self::FAILURE;
         }
 
+        if ($this->isUsedByAPanelPage($slug)) {
+            $this->error(sprintf('The slug "%s" is the name of an admin panel page. Choose another slug.', $slug));
+
+            return self::FAILURE;
+        }
+
         if (Organization::query()->where('slug', $slug)->exists()) {
             $this->error(sprintf('The slug "%s" is already used.', $slug));
 
@@ -69,5 +78,17 @@ class CreateOrganization extends Command
         $this->info(sprintf('Created organization "%s" (%s) with admin %s.', $organization->name, $organization->slug, $admin->email));
 
         return self::SUCCESS;
+    }
+
+    /**
+     * The panel serves an organization at /admin/{slug}. A page such as
+     * /admin/login matches first, so its first path segment cannot be a slug.
+     */
+    private function isUsedByAPanelPage(string $slug): bool
+    {
+        $pagePrefix = trim((Filament::getPanel('admin')?->getPath() ?? 'admin'), '/').'/'.$slug.'/';
+
+        return collect(Route::getRoutes()->getRoutes())
+            ->contains(fn (PanelRoute $route): bool => str_starts_with($route->uri().'/', $pagePrefix));
     }
 }
