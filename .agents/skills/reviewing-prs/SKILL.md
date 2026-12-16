@@ -32,14 +32,15 @@ what changed since the last review.
    holds the earlier findings, what was checked, and the ADR decisions
    checked. The notes give context only. They never select the commits.
    Review the diff that the `pre-push` hook names for the pushed branch.
-   The checked-out branch can be a different branch. Only when there is no
-   hook message, review `git diff origin/main...HEAD`.
+   The checked-out branch can be a different branch. Before the first push
+   there is no hook message. Then review the branch from its merge base
+   with `upstream/main`, or with `origin/main` if there is no upstream.
 3. **Set the depth by risk** (step 2 of the workflow):
    - Trivial or standard: model `sonnet`, the diff and the impact search.
    - High risk in the diff (authorization, migrations, stored events,
      routes, MQTT): model `opus`, the diff and the impact search.
-   - First review of a high-risk branch (no notes file): model `opus`, the
-     whole branch, and the ADR check.
+   - First review of a high-risk branch (the range starts at the merge
+     base): model `opus`, the whole branch, and the ADR check.
    - Only Markdown or other text: skip the security and code-quality lanes.
      Check facts, paths, commands and links against the repository.
 4. **Do the impact search.** For each rule, table, model, event or route
