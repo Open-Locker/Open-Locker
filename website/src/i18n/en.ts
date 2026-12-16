@@ -74,6 +74,12 @@ export const en: Dictionary = {
 		openDiscordAria: 'Open Discord',
 		openGithubAria: 'Open GitHub',
 	},
+	app: {
+		title: 'The Open Locker app',
+		lead: 'Open compartments right from your phone, on iOS and Android. The app works with the hosted instance and with your own: you switch the server in the app.',
+		appStoreAlt: 'Download on the App Store',
+		googlePlayAlt: 'Get it on Google Play',
+	},
 	projectOverview: {
 		title: 'What is Open Locker?',
 		badge: 'In development',
@@ -215,6 +221,7 @@ export const en: Dictionary = {
 		tagline: 'Open-source software and open hardware designs for locker systems.',
 		projectLabel: 'Project',
 		legalLabel: 'Legal',
+		appLabel: 'App',
 		blog: 'Blog',
 		imprint: 'Imprint',
 		privacy: 'Privacy policy',

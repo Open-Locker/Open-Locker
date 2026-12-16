@@ -72,6 +72,12 @@ export const de = {
 		openDiscordAria: 'Discord öffnen',
 		openGithubAria: 'GitHub öffnen',
 	},
+	app: {
+		title: 'Die Open Locker App',
+		lead: 'Fächer direkt vom Smartphone öffnen, für iOS und Android. Die App funktioniert mit der gehosteten Instanz und mit eurer eigenen: Den Server stellt ihr in der App um.',
+		appStoreAlt: 'Laden im App Store',
+		googlePlayAlt: 'Jetzt bei Google Play',
+	},
 	projectOverview: {
 		title: 'Was ist Open Locker?',
 		badge: 'In Entwicklung',
@@ -213,6 +219,7 @@ export const de = {
 		tagline: 'Open Source Software und Hardwarebaupläne für Schließfächer.',
 		projectLabel: 'Projekt',
 		legalLabel: 'Rechtliches',
+		appLabel: 'App',
 		blog: 'Blog',
 		imprint: 'Impressum',
 		privacy: 'Datenschutz',
