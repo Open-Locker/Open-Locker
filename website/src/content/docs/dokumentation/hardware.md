@@ -9,7 +9,7 @@ This document lists a suggested Bill of Materials (BOM) for an Open-Locker
 test cabinet build.
 
 Every build uses the same lock hardware: one or more RS485 lock panels that
-drive the locks and reads their door feedback. Only the controller differs.
+drive the locks and read their door feedback. Only the controller differs.
 The Raspberry Pi controller is the validated one. The ESP32 controller is bench
 firmware and not yet for cabinets in the field.
 

@@ -15,7 +15,7 @@ hardware is driven exclusively by the locker client.
 When a user opens a compartment in the app:
 
 ```
-App → Backend (HTTPS/REST) → MQTT broker → Locker client → Modbus → Lock
+App → Backend (HTTPS/REST) → MQTT broker → Locker client → RS485 → Lock
 ```
 
 Status updates (e.g. "door opened") travel the same path back and are pushed

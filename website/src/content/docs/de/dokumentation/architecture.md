@@ -15,7 +15,7 @@ der Wahrheit; die Hardware wird ausschließlich vom Locker Client angesteuert.
 Wenn ein:e Nutzer:in in der App ein Fach öffnet:
 
 ```
-App → Backend (HTTPS/REST) → MQTT-Broker → Locker Client → Modbus → Schloss
+App → Backend (HTTPS/REST) → MQTT-Broker → Locker Client → RS485 → Schloss
 ```
 
 Statusmeldungen (z.B. „Tür geöffnet") laufen denselben Weg zurück und werden
