@@ -1,6 +1,8 @@
 # Dependency and security updates.
 # Security updates are raised as soon as an advisory is published; regular
 # version updates are grouped weekly to keep the PR volume manageable.
+# Each update sets the prefix "chore(deps)". Without it, Dependabot writes
+# "chore(deps-dev)" for dev dependencies, and the PR title check refuses it.
 version: 2
 
 updates:
@@ -8,6 +10,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
     groups:
       github-actions:
         patterns: ['*']
@@ -16,6 +20,8 @@ updates:
     directory: /locker-backend
     schedule:
       interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
     groups:
       backend-composer:
         patterns: ['*']
@@ -25,6 +31,8 @@ updates:
     directory: /locker-backend
     schedule:
       interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
     groups:
       backend-npm:
         patterns: ['*']
@@ -34,6 +42,8 @@ updates:
     directory: /locker-client
     schedule:
       interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
     groups:
       client-npm:
         patterns: ['*']
@@ -43,6 +53,8 @@ updates:
     directory: /mobile-app
     schedule:
       interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
     # Expo pins its SDK-compatible versions; only take patch updates here.
     # Upgrade the SDK deliberately: `pnpm add expo@^<sdk>.0.0`, then
     # `npx expo install --fix` to align the other packages with it.
@@ -58,6 +70,8 @@ updates:
     directory: /website
     schedule:
       interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
     groups:
       website-npm:
         patterns: ['*']
@@ -71,6 +85,8 @@ updates:
       - /locker-client
     schedule:
       interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
     groups:
       docker-images:
         patterns: ['*']

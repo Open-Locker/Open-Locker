@@ -103,6 +103,26 @@ describe('PR title check', () => {
       assert.equal(prTitle(title).status, 1, title);
     }
   });
+
+  it('accepts the titles Dependabot writes and keeps the limit for people', () => {
+    const config = readFileSync(join(ROOT, '.github', 'dependabot.yml'), 'utf8');
+    const ecosystems = config.match(/package-ecosystem:/g).length;
+    const prefixes = config.match(/^ {6}prefix: "chore\(deps\)"$/gm) ?? [];
+    assert.equal(prefixes.length, ecosystems, 'each update needs commit-message prefix "chore(deps)"');
+    assert.doesNotMatch(config, /prefix-development|include: scope/, 'these bring back the deps-dev scope');
+
+    const workflow = readFileSync(join(ROOT, '.github', 'workflows', 'pr-title.yml'), 'utf8');
+    const limits = workflow.match(/user\.login == 'dependabot\[bot\]' && '(\d+)' \|\| '64'/);
+    assert.ok(limits, 'pr-title.yml needs a separate length limit for dependabot[bot]');
+    const botTitle = (title) =>
+      commitMsg(title, { COMMIT_MSG_PR_TITLE: '1', COMMIT_MSG_MAX_LENGTH: limits[1] });
+
+    const title = 'chore(deps): bump serversideup/php from 8.4.27-fpm-nginx to 8.5.12-fpm-nginx '
+      + 'in /locker-backend/docker/8.4 in the docker-images group across 1 directory';
+    assert.equal(botTitle(title).status, 0, botTitle(title).stderr);
+    assert.equal(botTitle('chore(deps-dev): bump x from 1 to 2').status, 1);
+    assert.equal(prTitle('chore(deps): bump @opentelemetry/sdk-logs from 0.222.0 to 0.223.2').status, 1);
+  });
 });
 
 describe('format_staged in a real pre-commit hook', () => {
