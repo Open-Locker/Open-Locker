@@ -26,9 +26,9 @@ export const en: Dictionary = {
 		discordAriaLabel: 'Open Discord',
 	},
 	home: {
-		seoTitle: 'Open Locker — Open-source software and build guides for locker systems',
+		seoTitle: 'Open Locker — Smart lockers, open and affordable',
 		seoDescription:
-			'Open Locker is an open-source project providing software and open hardware designs for public locker systems used to store and share items.',
+			'Open-source software and open hardware for smart lockers: retrofit the cabinets you have and run them yourself, or let us host them in Germany.',
 		kicker: 'Open-source locker system',
 		heroTitle: 'Smart lockers. Open and affordable.',
 		heroLead:

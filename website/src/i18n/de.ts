@@ -24,9 +24,9 @@ export const de = {
 		discordAriaLabel: 'Discord öffnen',
 	},
 	home: {
-		seoTitle: 'Open Locker — Open Source Software und Bauanleitungen für Schließfächer',
+		seoTitle: 'Open Locker — Smarte Schließfächer, offen und bezahlbar',
 		seoDescription:
-			'Open Locker ist ein Open Source Projekt für Software und Hardwarebaupläne von öffentlichen Schließfächern zum Lagern und Teilen von Gegenständen.',
+			'Open-Source-Software und offene Hardware für smarte Schließfächer: Vorhandene Schränke umrüsten und selbst betreiben oder von uns in Deutschland hosten lassen.',
 		kicker: 'Open-Source-Schließfachsystem',
 		heroTitle: 'Smarte Schließfächer. Offen und bezahlbar.',
 		heroLead:
