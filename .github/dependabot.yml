@@ -43,8 +43,9 @@ updates:
     directory: /mobile-app
     schedule:
       interval: weekly
-    # Expo pins its SDK-compatible versions; only take patch updates here and
-    # upgrade the SDK deliberately with `npx expo install --fix`.
+    # Expo pins its SDK-compatible versions; only take patch updates here.
+    # Upgrade the SDK deliberately: `pnpm add expo@^<sdk>.0.0`, then
+    # `npx expo install --fix` to align the other packages with it.
     groups:
       mobile-npm:
         patterns: ['*']
