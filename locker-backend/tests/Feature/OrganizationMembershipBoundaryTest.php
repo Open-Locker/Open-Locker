@@ -9,6 +9,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Mqtt\Publishers\OpenCompartmentCommandPublisher;
 use App\Services\CompartmentAccessService;
+use App\Services\CompartmentStatusBroadcastService;
 use App\Services\GroupAccessService;
 use App\Services\OrganizationMembershipService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -81,5 +82,10 @@ class OrganizationMembershipBoundaryTest extends TestCase
         $this->actingAs($this->memberB)
             ->postJson(route('compartments.open', $this->compartmentOfA->id))
             ->assertForbidden();
+
+        // Realtime notes and status must not reach the member of B either.
+        $broadcasts = app(CompartmentStatusBroadcastService::class);
+        $this->assertNotContains($this->memberB->id, $broadcasts->recipientUserIdsForCompartment($this->compartmentOfA));
+        $this->assertNotContains($this->memberB->id, $broadcasts->recipientUserIdsForLockerBank($this->compartmentOfA->lockerBank));
     }
 }
