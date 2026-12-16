@@ -151,6 +151,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -192,6 +194,7 @@ jobs:
           fi
 
       - name: Build and push Docker image
+        id: push
         uses: docker/build-push-action@v6
         with:
           context: ./locker-backend
@@ -202,6 +205,30 @@ jobs:
           platforms: linux/amd64
           cache-from: type=gha,scope=locker-backend
           cache-to: type=gha,mode=max,scope=locker-backend
+
+      - name: Generate SBOM for published image
+        uses: anchore/sbom-action@v0
+        with:
+          image: ghcr.io/open-locker/locker-backend@${{ steps.push.outputs.digest }}
+          format: spdx-json
+          output-file: sbom.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Attest SBOM
+        uses: actions/attest-sbom@v2
+        with:
+          subject-name: ghcr.io/open-locker/locker-backend
+          subject-digest: ${{ steps.push.outputs.digest }}
+          sbom-path: sbom.spdx.json
+          push-to-registry: true
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ghcr.io/open-locker/locker-backend
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
 
   release:
     name: Create backend release

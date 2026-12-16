@@ -1,0 +1,77 @@
+# Dependency and security updates.
+# Security updates are raised as soon as an advisory is published; regular
+# version updates are grouped weekly to keep the PR volume manageable.
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ['*']
+
+  - package-ecosystem: composer
+    directory: /locker-backend
+    schedule:
+      interval: weekly
+    groups:
+      backend-composer:
+        patterns: ['*']
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /locker-backend
+    schedule:
+      interval: weekly
+    groups:
+      backend-npm:
+        patterns: ['*']
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /locker-client
+    schedule:
+      interval: weekly
+    groups:
+      client-npm:
+        patterns: ['*']
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /mobile-app
+    schedule:
+      interval: weekly
+    # Expo pins its SDK-compatible versions; only take patch updates here.
+    # Upgrade the SDK deliberately: `pnpm add expo@^<sdk>.0.0`, then
+    # `npx expo install --fix` to align the other packages with it.
+    groups:
+      mobile-npm:
+        patterns: ['*']
+        update-types: [patch]
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+
+  - package-ecosystem: npm
+    directory: /website
+    schedule:
+      interval: weekly
+    groups:
+      website-npm:
+        patterns: ['*']
+        update-types: [minor, patch]
+
+  # Only the Dockerfiles of the published images. locker-backend/Dockerfile is
+  # not used by CI, and utils/modbus-cli is the retired Waveshare tool.
+  - package-ecosystem: docker
+    directories:
+      - /locker-backend/docker/8.4
+      - /locker-client
+    schedule:
+      interval: weekly
+    groups:
+      docker-images:
+        patterns: ['*']
+        update-types: [minor, patch]
