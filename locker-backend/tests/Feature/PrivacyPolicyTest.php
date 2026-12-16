@@ -196,7 +196,7 @@ class PrivacyPolicyTest extends TestCase
 
     public function test_replay_keeps_a_version_whose_publisher_was_deleted(): void
     {
-        $publisher = User::factory()->create();
+        $publisher = User::factory()->withoutOrganization()->create();
         $version = self::publishPrivacyPolicy('<p>Text</p>', $publisher);
         $publisher->delete();
 
@@ -231,8 +231,8 @@ class PrivacyPolicyTest extends TestCase
 
     public function test_replay_of_the_privacy_policy_aggregate_alone_keeps_author_and_created_at(): void
     {
-        $author = User::factory()->create();
-        $publisher = User::factory()->create();
+        $author = User::factory()->withoutOrganization()->create();
+        $publisher = User::factory()->withoutOrganization()->create();
         $service = app(PrivacyPolicyService::class);
 
         $this->travelTo('2026-12-01 10:00:00');

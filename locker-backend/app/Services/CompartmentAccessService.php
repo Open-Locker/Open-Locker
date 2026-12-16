@@ -82,7 +82,8 @@ class CompartmentAccessService
             ->where('user_id', $user->id)
             ->where('compartment_id', $compartment->id)
             ->active()
-            ->exists();
+            ->exists()
+            && $this->isInOrganizationOf($user, $compartment);
     }
 
     public function hasActiveGroupAccess(User $user, Compartment $compartment): bool
@@ -91,6 +92,18 @@ class CompartmentAccessService
             ->where('user_id', $user->id)
             ->where('compartment_id', $compartment->id)
             ->active()
+            ->exists()
+            && $this->isInOrganizationOf($user, $compartment);
+    }
+
+    /**
+     * ADR-0067 decision 4: a grant counts only in an organization the user
+     * belongs to.
+     */
+    private function isInOrganizationOf(User $user, Compartment $compartment): bool
+    {
+        return $user->organizations()
+            ->whereKey($compartment->lockerBank()->value('organization_id'))
             ->exists();
     }
 
@@ -98,9 +111,9 @@ class CompartmentAccessService
      * Locker banks (with their compartments) accessible to the given user.
      *
      * Admins see every bank and all compartments. Other users see only banks
-     * containing at least one compartment they can reach directly or via a
-     * group, with compartments filtered to those same ones. Results
-     * are ordered by bank name then compartment number.
+     * of their organizations that contain at least one compartment they can
+     * reach directly or via a group, with compartments filtered to those same
+     * ones. Results are ordered by bank name then compartment number.
      *
      * @return Collection<int, LockerBank>
      */
@@ -130,6 +143,7 @@ class CompartmentAccessService
         };
 
         $lockerBanksQuery
+            ->whereIn('organization_id', $user->organizations()->pluck('organizations.id'))
             ->whereHas('compartments', $accessibleToUser)
             ->with([
                 'compartments' => fn ($query) => $query

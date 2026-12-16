@@ -49,7 +49,7 @@ class OrganizationWalkingSkeletonTest extends TestCase
         $organizationA = Organization::query()->where('slug', Organization::DEFAULT_SLUG)->firstOrFail();
         $installationAdmin = User::factory()->create();
         $installationAdmin->makeAdmin();
-        $adminA = User::factory()->create();
+        $adminA = User::factory()->withoutOrganization()->create();
         app(OrganizationMembershipService::class)->addMember($organizationA, $adminA, null, OrganizationRole::Admin);
         $adminB = User::factory()->create(['email' => 'admin-b@example.com']);
         $memberB = User::factory()->create();

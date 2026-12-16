@@ -146,7 +146,7 @@ class OrganizationMembershipTest extends TestCase
     {
         Notification::fake();
         $admin = $this->admin();
-        $existing = User::factory()->create([
+        $existing = User::factory()->withoutOrganization()->create([
             'first_name' => 'Grace',
             'last_name' => 'Hopper',
             'email' => 'grace@example.test',
