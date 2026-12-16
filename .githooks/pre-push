@@ -70,7 +70,8 @@ if [ -n "$unreviewed" ]; then
   {
     echo "❌ pre-push: self-review these changes before you push:"
     printf '%s' "$unreviewed"
-    echo "   Run the reviewing-prs skill in self-review mode on that diff only."
+    echo "   Run the reviewing-prs skill in self-review mode on that diff."
+    echo "   Its notes are in $(git -C "$root" rev-parse --git-path open-locker-review-notes)/<branch>.md."
     echo "   Fix the findings and commit the fixes. Then run the record command and push again."
   } >&2
   exit 1

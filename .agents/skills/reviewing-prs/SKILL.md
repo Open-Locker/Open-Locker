@@ -2,7 +2,7 @@
 name: reviewing-prs
 description: Reviews Open-Locker pull requests and branches against REVIEW.md with severity-ranked findings, and guides a human reviewer through context, code and manual tests. Use for PR reviews, merge assessments, reviewer test preparation, or the self-review before a push.
 metadata:
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 # Reviewing PRs
@@ -14,29 +14,58 @@ and help a human reviewer form and record their own assessment.
 
 - **Self-review**: the author's own branch, before a push. The `pre-push`
   hook stops an agent push (Claude Code, Cursor) until this review
-  is recorded. Run steps 1, 3 and 4 with the limits below. Then
-  fix each finding you can fix in the branch, commit the fixes, and list the
-  rest for the author. Publish nothing. Then run the record command that
-  the `pre-push` hook prints for each pushed branch, so that the push can go.
-  Done when every finding is fixed or listed and the commit is recorded.
+  is recorded. Follow "Self-review" below. Publish nothing.
 - **Guided review**: someone else's PR, with a human reviewer. Run all steps.
 
-## Limits for a self-review
+## Self-review
 
-A self-review runs often, so keep it small:
+The goal: find what a reader of the whole branch would find, but read only
+what changed since the last review.
 
-- Review only the diff that the `pre-push` hook names: the commits after the
-  last recorded self-review. Without that message, use
-  `git diff origin/main...HEAD`.
-- Run the four lanes of step 3 in one agent. Do not start a subagent for
-  each lane.
-- In a subagent, use the `sonnet` model. Use `opus` only for the first
-  review of a branch that step 2 classifies as high risk.
-- Read `REVIEW.md` and the rules of the components in the diff. Read other
-  files only to confirm or reject a finding.
-- When the diff changes only Markdown or other text, skip the security and
-  code-quality lanes. Check facts, paths, commands and links against the
-  repository.
+1. **Run it in a fresh subagent.** Never review in the context that wrote
+   the code: the author's picture of the code hides the gaps. Give the
+   subagent the diff range, the notes file (step 2), and the task. Do not
+   give it your own view of the change, and do not tell it to skip the
+   non-goals: it reports them as "known".
+2. **Read the notes first.** The notes file of the branch is
+   `$(git rev-parse --git-path open-locker-review-notes)/<branch>.md`. It
+   holds the earlier findings, what was checked, and the ADR decisions
+   checked. If it exists, review only the diff that the `pre-push` hook
+   names. If it does not exist, review `git diff origin/main...HEAD`.
+3. **Set the depth by risk** (step 2 of the workflow):
+   - Trivial or standard: model `sonnet`, the diff and the impact search.
+   - High risk in the diff (authorization, migrations, stored events,
+     routes, MQTT): model `opus`, the diff and the impact search.
+   - First review of a high-risk branch (no notes file): model `opus`, the
+     whole branch, and the ADR check.
+   - Only Markdown or other text: skip the security and code-quality lanes.
+     Check facts, paths, commands and links against the repository.
+4. **Do the impact search.** For each rule, table, model, event or route
+   that the diff changes, search the whole repository for its other readers,
+   not only for the callers of the changed function. Read only the matches.
+   A reader that applies its own copy of a changed rule is a finding.
+5. **Ask the life-cycle questions.** For a new role, permission or owner:
+   who can give it, change it, remove it, or delete its holder? What happens
+   to the last holder? For a new mode or flag: what happens when it is
+   turned off again?
+6. **Check the ADR.** When the branch implements an ADR, go through each
+   numbered decision once per branch. Mark it followed, partly followed, or
+   not in this PR, and write the result in the notes. Later reviews check
+   again only the decisions that the new diff touches.
+7. **Check the run-only risks with tests.** A reader cannot see every bug.
+   When the diff adds or changes one of these, a test must cover it. A
+   missing test is a finding:
+   - a migration: the upgrade test migrates from the oldest supported
+     release with data in the database;
+   - a route or a slug: the route test proves that no slug matches a fixed
+     route.
+8. **Fix and record.** Fix each finding you can fix, and commit the fixes.
+   List the rest for the author. Then update the notes file: findings and
+   their state, files and searches checked, and ADR decisions checked. Keep
+   it under 2 kB. Run the record command that the `pre-push` hook prints.
+
+Done when every finding is fixed or listed, the notes are updated, and the
+commit is recorded.
 
 ## REVIEW.md
 

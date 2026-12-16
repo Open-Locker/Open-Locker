@@ -56,6 +56,18 @@ Report at most five Nits per review. Keep the five that help the most.
 ## Always check
 
 - A bug fix has a regression test that fails without the fix.
+- A change to an access rule (who may see, open or receive what) applies at
+  every place that reads the same data, also outside the diff. Search for
+  each reader of the tables or models behind the rule, not only for the
+  callers of the changed function. Readers include broadcasts, alerts,
+  Filament resources and API resources. In a self-review, this search is
+  part of the review.
+- A new role, permission or owner has an answer for its whole life cycle:
+  who can give, change and remove it, and what happens to its last holder.
+- A new or changed migration still runs when you upgrade from the oldest
+  supported release with data. A test covers it.
+- A new route parameter, such as an organization slug, cannot match a fixed
+  route. A test covers it.
 - Backend tests mock the MQTT boundary. No test needs a running
   `locker-client` or lock board.
 - A new or changed endpoint uses a Form Request, a JSON Resource and a Policy,
