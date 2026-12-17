@@ -10,6 +10,7 @@ on:
       - ".github/dependabot.yml"
       - ".github/workflows/pr-title.yml"
       - ".github/workflows/mobile-app-build.yml"
+      - ".github/workflows/mobile-app-ci.yml"
       - ".github/workflows/pr-labeler.yml"
       - ".github/workflows/agent-tooling-ci.yml"
   push:
@@ -22,6 +23,7 @@ on:
       - ".github/dependabot.yml"
       - ".github/workflows/pr-title.yml"
       - ".github/workflows/mobile-app-build.yml"
+      - ".github/workflows/mobile-app-ci.yml"
       - ".github/workflows/pr-labeler.yml"
       - ".github/workflows/agent-tooling-ci.yml"
 

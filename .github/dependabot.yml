@@ -56,8 +56,8 @@ updates:
     commit-message:
       prefix: "chore(deps)"
     # Expo pins its SDK-compatible versions; only take patch updates here.
-    # Upgrade the SDK deliberately: `pnpm add expo@^<sdk>.0.0`, then
-    # `npx expo install --fix` to align the other packages with it.
+    # Upgrade the SDK deliberately, also for an Expo patch:
+    # `pnpm add expo@^<sdk>.0.0`, then `npx expo install --fix`.
     groups:
       mobile-npm:
         patterns: ['*']
@@ -65,9 +65,12 @@ updates:
     ignore:
       - dependency-name: '*'
         update-types: ['version-update:semver-major', 'version-update:semver-minor']
-      # Expo pins the exact version of these packages, so `expo install --check`
-      # refuses any other version. Update the list at each SDK upgrade from
+      # Expo pins the version of these packages, so `expo install --check`
+      # refuses any other version. An `expo` update changes the pinned
+      # versions, so update all of them together with `npx expo install --fix`.
+      # Update the list at each SDK upgrade from
       # node_modules/expo/bundledNativeModules.json.
+      - dependency-name: 'expo'
       - dependency-name: 'expo-*'
       - dependency-name: '@expo/*'
       - dependency-name: '@react-native-community/netinfo'

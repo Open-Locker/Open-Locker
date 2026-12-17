@@ -138,9 +138,17 @@ describe('CI on Dependabot PRs', () => {
 
   it('does not bump the packages Expo pins', () => {
     const mobile = read('dependabot.yml').split('directory: /mobile-app')[1].split('package-ecosystem')[0];
-    // The versions Expo refused in #473.
-    for (const name of ['react', 'react-dom', 'react-native-reanimated', 'react-native-svg', 'react-native-worklets']) {
+    // The versions Expo refused in #473, and expo, which changes the pins.
+    for (const name of ['expo', 'react', 'react-dom', 'react-native-reanimated', 'react-native-svg', 'react-native-worklets']) {
       assert.match(mobile, new RegExp(`dependency-name: '${name}'\\n`), name);
+    }
+  });
+
+  it('checks Expo versions against the installed SDK, not online data', () => {
+    const workflow = read('workflows', 'mobile-app-ci.yml');
+    for (const command of ['expo install --check', 'expo-doctor']) {
+      const step = workflow.split('\n      - name: ').find((text) => text.includes(command));
+      assert.match(step, /EXPO_OFFLINE: '1'/, command);
     }
   });
 
