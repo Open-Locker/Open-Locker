@@ -65,6 +65,24 @@ updates:
     ignore:
       - dependency-name: '*'
         update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      # Expo pins the exact version of these packages, so `expo install --check`
+      # refuses any other version. Update the list at each SDK upgrade from
+      # node_modules/expo/bundledNativeModules.json.
+      - dependency-name: 'expo-*'
+      - dependency-name: '@expo/*'
+      - dependency-name: '@react-native-community/netinfo'
+      - dependency-name: 'eslint-config-expo'
+      - dependency-name: 'jest-expo'
+      - dependency-name: 'react'
+      - dependency-name: 'react-dom'
+      - dependency-name: 'react-native'
+      - dependency-name: 'react-native-gesture-handler'
+      - dependency-name: 'react-native-reanimated'
+      - dependency-name: 'react-native-safe-area-context'
+      - dependency-name: 'react-native-screens'
+      - dependency-name: 'react-native-svg'
+      - dependency-name: 'react-native-web'
+      - dependency-name: 'react-native-worklets'
 
   - package-ecosystem: npm
     directory: /website
