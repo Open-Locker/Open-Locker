@@ -1,7 +1,10 @@
 name: PR labeler
 
+# GitHub blocks pull_request_target by default since December 2026, and every
+# run ended in startup_failure. On pull_request, fork PRs get a read-only
+# token, so the job runs only for branches of this repository.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
 permissions:
@@ -11,6 +14,7 @@ permissions:
 jobs:
   label:
     name: Component labels and assignee
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/labeler@v6

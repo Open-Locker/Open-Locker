@@ -125,6 +125,39 @@ describe('PR title check', () => {
   });
 });
 
+describe('CI on Dependabot PRs', () => {
+  const read = (...path) => readFileSync(join(ROOT, '.github', ...path), 'utf8');
+
+  it('skips the EAS builds, which need EXPO_TOKEN', () => {
+    const workflow = read('workflows', 'mobile-app-build.yml');
+    for (const job of ['android', 'ios']) {
+      const condition = workflow.split(`\n  ${job}:\n`)[1].split('\n    needs:')[0];
+      assert.match(condition, /github\.event\.pull_request\.user\.login != 'dependabot\[bot\]'/, job);
+    }
+  });
+
+  it('does not bump the packages Expo pins', () => {
+    const mobile = read('dependabot.yml').split('directory: /mobile-app')[1].split('package-ecosystem')[0];
+    // The versions Expo refused in #473, and expo, which changes the pins.
+    for (const name of ['expo', 'react', 'react-dom', 'react-native-reanimated', 'react-native-svg', 'react-native-worklets']) {
+      assert.match(mobile, new RegExp(`dependency-name: '${name}'\\n`), name);
+    }
+  });
+
+  it('checks Expo versions against the installed SDK, not online data', () => {
+    const workflow = read('workflows', 'mobile-app-ci.yml');
+    for (const command of ['expo install --check', 'expo-doctor']) {
+      const step = workflow.split('\n      - name: ').find((text) => text.includes(command));
+      assert.match(step, /EXPO_OFFLINE: '1'/, command);
+    }
+  });
+
+  it('labels PRs without pull_request_target, which GitHub blocks', () => {
+    const workflow = read('workflows', 'pr-labeler.yml');
+    assert.doesNotMatch(workflow.replace(/^#.*$/gm, ''), /pull_request_target/);
+  });
+});
+
 describe('format_staged in a real pre-commit hook', () => {
   const HOOK = `#!/bin/bash
 cd comp || exit 1

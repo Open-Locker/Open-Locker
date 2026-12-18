@@ -32,6 +32,8 @@ env:
   EAS_CLI_VERSION: '21.8.0'
   EAS_BUILD_NO_EXPO_GO_WARNING: 'true'
 
+# Dependabot runs get no EXPO_TOKEN, so the Android and iOS builds skip
+# Dependabot PRs. The quality checks in mobile-app-ci.yml still run on them.
 jobs:
   release-gate:
     name: Verify release tag is on main
@@ -68,6 +70,7 @@ jobs:
     name: Build Android
     if: >-
       always() &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
       (needs.release-gate.result == 'success' || needs.release-gate.result == 'skipped') &&
       (needs.release-quality.result == 'success' || needs.release-quality.result == 'skipped')
     needs:
@@ -190,6 +193,7 @@ jobs:
     name: Build iOS
     if: >-
       always() &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
       (needs.release-gate.result == 'success' || needs.release-gate.result == 'skipped') &&
       (needs.release-quality.result == 'success' || needs.release-quality.result == 'skipped')
     needs:
