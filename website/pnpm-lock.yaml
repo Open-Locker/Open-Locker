@@ -12,8 +12,8 @@ importers:
         specifier: ^0.43.3
         version: 0.43.3(astro@7.5.1(@types/node@25.2.0)(jiti@2.7.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@5.9.3)
       '@lucide/astro':
-        specifier: ^1.91.0
-        version: 1.91.0(astro@7.5.1(@types/node@25.2.0)(jiti@2.7.0)(yaml@2.9.1))
+        specifier: ^1.92.0
+        version: 1.92.0(astro@7.5.1(@types/node@25.2.0)(jiti@2.7.0)(yaml@2.9.1))
       astro:
         specifier: ^7.5.1
         version: 7.5.1(@types/node@25.2.0)(jiti@2.7.0)(yaml@2.9.1)
@@ -552,8 +552,8 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@lucide/astro@1.91.0':
-    resolution: {integrity: sha512-tF+WT5zzxNi6xDiSdyl4c4I3NvQpGH6XL3VhNmZsnXTnbmSYeRVy5qhXDgtGn3bHFwf2IY4tvrx3TmRd7Yg7oA==}
+  '@lucide/astro@1.92.0':
+    resolution: {integrity: sha512-acLNx2dhP+7hIm58G5EYTTi3rVYVfkVUlszGqHLeky+FcoYRJIp0ULsQhe78QdpVzxvQF+T43N0cwl7zs60CJg==}
     peerDependencies:
       astro: ^4 || ^5 || ^6 || ^7
 
@@ -2796,7 +2796,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@lucide/astro@1.91.0(astro@7.5.1(@types/node@25.2.0)(jiti@2.7.0)(yaml@2.9.1))':
+  '@lucide/astro@1.92.0(astro@7.5.1(@types/node@25.2.0)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
       astro: 7.5.1(@types/node@25.2.0)(jiti@2.7.0)(yaml@2.9.1)
 
