@@ -34,8 +34,9 @@ firmware. A bank is driven by one controller, never by both.
 | Image tag | Lock hardware | Use it? |
 | --- | --- | --- |
 | `client-v1.0.0-beta.1` | Waveshare relay board only | Only for an existing Waveshare cabinet |
-| `latest` | RS485 lock panel | Yes, until a release tag with the panel exists. It follows `main` |
-| `sha-<commit>` | The state of that `main` commit | Yes, to pin one build that does not change |
+| `client-v1.0.0-beta.2` | RS485 lock panel | Yes, for a beta or production bank |
+| `latest` | RS485 lock panel | For testing. It follows `main` |
+| `sha-<commit>` | The state of that `main` commit | Only to test one commit. A release build can publish it again |
 
 ## The path through these pages
 

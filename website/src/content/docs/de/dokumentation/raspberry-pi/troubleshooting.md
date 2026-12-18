@@ -29,9 +29,9 @@ Ob der Container ständig neu startet, zeigt `docker compose ps`.
 | Beobachtung | Ursache | Lösung |
 | --- | --- | --- |
 | **Hardware** zeigt nicht erreichbar, und das Log zeigt `Board read failed, reporting its doors as unknown until it recovers` | Panel ohne Strom, falsche Verkabelung oder eine **Slave-ID**, die nicht der DIP-Adresse entspricht | Panelversorgung, A an A und B an B sowie die DIP-Adresse prüfen |
-| `Serial reconnect gave up after final attempt` | Der Adapter ist 5-mal im Abstand von 5 Sekunden ausgefallen. Der Client wartet 60 Sekunden und versucht es dann erneut | Prüfen, ob der Adapter steckt. Nach dem Wiedereinstecken `docker compose restart locker-client` ausführen |
+| `Serial reconnect gave up after final attempt` | Der Adapter ist 5-mal im Abstand von 5 Sekunden ausgefallen. Der Client wartet 60 Sekunden und versucht es dann erneut | Prüfen, ob der Adapter steckt. Nach dem Wiedereinstecken `docker compose up -d --force-recreate locker-client` ausführen. Ein Neustart behält das alte Gerät. Hat der Adapter unter `/dev` einen neuen Namen, zuerst `devices` in `docker-compose.yml` anpassen |
 | Ein Kommando scheitert mit `RUNTIME_CONFIG_NOT_APPLIED` | Das Backend hat die Zuordnung noch nicht gesendet | Am Schrank **Konfiguration an Client senden** wählen |
-| Ein Kommando scheitert mit `HARDWARE_ERROR` | Die Antwort des Panels auf die Entriegelung ging verloren. Das Schloss hat sich vielleicht bewegt | Schloss ansehen. Der Client sendet diese Entriegelung nie von selbst erneut |
+| Ein Kommando scheitert mit `HARDWARE_ERROR` | Der serielle Port ließ sich nicht öffnen, die Entriegelung wurde also nicht gesendet. Oder die Antwort des Panels auf die Entriegelung ging verloren, und das Schloss hat sich vielleicht bewegt | Schloss ansehen, dann Adapter und Verkabelung prüfen. Der Client sendet diese Entriegelung nie von selbst erneut |
 | Jeder Türzustand ist das Gegenteil der echten Tür | Falsche **Polarität der Schlossrückmeldung** | Sie ändern und **Konfiguration an Client senden** wählen |
 | Die falsche Tür öffnet | **Adresse** oder **Slave-ID** des Fachs ist falsch. **Adresse** ist der Kanal minus 1 | Das Fach korrigieren und **Konfiguration an Client senden** wählen |
 

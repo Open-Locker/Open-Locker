@@ -14,7 +14,7 @@ USB-RS485-Adapter zeigt. Gestartet wird der Client auf der
 
 1. **Raspberry Pi OS Lite (64-bit)** mit dem
    [Raspberry Pi Imager](https://www.raspberrypi.com/software/) auf die Karte schreiben. Ein
-   32-Bit-System funktioniert nicht, weil es das Client-Image nur für `arm64` gibt.
+   32-Bit-System funktioniert nicht, weil kein 32-Bit-ARM-Client-Image veröffentlicht wird.
 2. In den Einstellungen des Imagers einen Benutzer anlegen, SSH einschalten und, ohne Ethernet, das
    WLAN eintragen.
 3. Den Pi starten und sich per SSH verbinden.
@@ -88,8 +88,11 @@ anwenden.
 
 - `latest` folgt `main`. Der Watchtower-Container aus der Compose-Datei prüft alle 5 Minuten auf ein
   neues `latest` und aktualisiert den Client ohne Rückfrage.
-- Ein `sha-<commit>`-Tag legt einen Build fest. Watchtower ändert ihn dann nie. Die Tags stehen auf
-  der [Paketseite](https://github.com/orgs/Open-Locker/packages/container/package/locker-client).
+- Ein Release-Tag wie `client-v1.0.0-beta.2` legt ein Release fest. Für einen Beta- oder
+  Produktionsschrank einen solchen Tag verwenden. Die Tags stehen auf der
+  [Paketseite](https://github.com/orgs/Open-Locker/packages/container/package/locker-client).
+- Ein `sha-<commit>`-Tag folgt einem Commit. Ein Release-Build dieses Commits veröffentlicht den Tag
+  erneut, sein Image kann sich also ändern, und Watchtower aktualisiert dann den Client.
 
 `client-v1.0.0-beta.1` nicht mit dem Schlosspanel verwenden. Dieses Release steuert nur das
 Waveshare-Relaisboard.

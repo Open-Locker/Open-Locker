@@ -36,8 +36,9 @@ ESP32-Firmware. Ein Schrank wird von einem Controller gesteuert, nie von beiden.
 | Image-Tag | Schlosshardware | Verwenden? |
 | --- | --- | --- |
 | `client-v1.0.0-beta.1` | Nur Waveshare-Relaisboard | Nur für einen bestehenden Waveshare-Schrank |
-| `latest` | RS485-Schlosspanel | Ja, bis es einen Release-Tag mit dem Panel gibt. Folgt `main` |
-| `sha-<commit>` | Der Stand dieses `main`-Commits | Ja, um einen Build festzulegen, der sich nicht ändert |
+| `client-v1.0.0-beta.2` | RS485-Schlosspanel | Ja, für einen Beta- oder Produktionsschrank |
+| `latest` | RS485-Schlosspanel | Zum Testen. Folgt `main` |
+| `sha-<commit>` | Der Stand dieses `main`-Commits | Nur, um einen Commit zu testen. Ein Release-Build kann ihn erneut veröffentlichen |
 
 ## Der Weg durch diese Seiten
 

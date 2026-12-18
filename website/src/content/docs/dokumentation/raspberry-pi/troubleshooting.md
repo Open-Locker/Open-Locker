@@ -29,9 +29,9 @@ To see whether the container keeps restarting, run `docker compose ps`.
 | What you see | Cause | Fix |
 | --- | --- | --- |
 | **Hardware** shows unreachable, and the log shows `Board read failed, reporting its doors as unknown until it recovers` | Panel without power, wrong wiring, or a **Slave ID** that is not the panel's DIP address | Check the panel supply, A to A and B to B, and the DIP address |
-| `Serial reconnect gave up after final attempt` | The adapter failed 5 times, 5 seconds apart. The client waits 60 seconds, then tries again | Check that the adapter is plugged in. After you plug it back in, run `docker compose restart locker-client` |
+| `Serial reconnect gave up after final attempt` | The adapter failed 5 times, 5 seconds apart. The client waits 60 seconds, then tries again | Check that the adapter is plugged in. After you plug it back in, run `docker compose up -d --force-recreate locker-client`. A restart keeps the old device. If the adapter has a new name under `/dev`, first update `devices` in `docker-compose.yml` |
 | A command fails with `RUNTIME_CONFIG_NOT_APPLIED` | The backend has not sent the mapping yet | Choose **Send config to client** on the bank |
-| A command fails with `HARDWARE_ERROR` | The panel's reply to the unlock was lost. The lock may have moved | Look at the lock. The client never sends that unlock again on its own |
+| A command fails with `HARDWARE_ERROR` | The serial port could not open, so the unlock was not sent. Or the panel's reply to the unlock was lost, and the lock may have moved | Look at the lock, then check the adapter and the wiring. The client never sends that unlock again on its own |
 | Every door state is the opposite of the real door | Wrong **Lock feedback polarity** | Change it and choose **Send config to client** |
 | The wrong door opens | **Address** or **Slave ID** of the compartment is wrong. **Address** is the channel minus 1 | Correct the compartment and choose **Send config to client** |
 

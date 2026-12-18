@@ -13,7 +13,7 @@ because it needs a token that is valid for 24 hours only.
 
 1. Write **Raspberry Pi OS Lite (64-bit)** to the card with
    [Raspberry Pi Imager](https://www.raspberrypi.com/software/). A 32-bit OS does not work, because
-   the client image is `arm64` only.
+   no 32-bit ARM client image is published.
 2. In the Imager's settings, set a user, enable SSH, and set the Wi-Fi if you do not use Ethernet.
 3. Start the Pi and connect to it with SSH.
 4. Update the system:
@@ -85,8 +85,11 @@ Set `LOCKER_CLIENT_IMAGE_TAG` in `.env`:
 
 - `latest` follows `main`. The Watchtower container in the Compose file checks for a new
   `latest` every 5 minutes and updates the client without asking.
-- A `sha-<commit>` tag pins one build. Watchtower then never changes it. Find the tags on the
+- A release tag such as `client-v1.0.0-beta.2` pins one release. Use one for a beta or production
+  bank. Find the tags on the
   [package page](https://github.com/orgs/Open-Locker/packages/container/package/locker-client).
+- A `sha-<commit>` tag follows one commit. A release build of that commit publishes the tag again,
+  so its image can change and Watchtower then updates the client.
 
 Do not use `client-v1.0.0-beta.1` with the lock panel. That release drives only the Waveshare
 relay board.

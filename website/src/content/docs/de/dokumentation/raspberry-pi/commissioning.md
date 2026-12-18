@@ -6,8 +6,8 @@ sidebar:
 ---
 
 Bei der Inbetriebnahme bekommt der Client die Broker-Adresse und ein einmaliges Token. Danach
-registriert er sich, speichert seinen eigenen MQTT-Login und bekommt die Fachzuordnung vom Backend.
-Anschließend erscheint der Schrank im Admin-Panel als online.
+registriert er sich, speichert seinen eigenen MQTT-Login, und der Schrank erscheint im Admin-Panel als
+online. Anschließend die Fachzuordnung aus dem Admin-Panel an den Client senden.
 
 ## Vorbereitung
 
@@ -26,9 +26,8 @@ Anschließend erscheint der Schrank im Admin-Panel als online.
 Von diesen Schritten gibt es noch keine Screenshots. Die Bezeichnungen stammen aus dem Quellcode des
 Panels.
 
-1. Unter **Schließfachschränke** einen Schrank anlegen. **Hardware-Adapter** auf
-   **RS485-Schließfachboard** setzen. **Polarität der Schlossrückmeldung** passend zu den Schlössern
-   setzen. Ist sie unbekannt, **Aktives Signal bedeutet: Tür schließt** wählen und ändern, wenn der
+1. Unter **Schließfachschränke** einen Schrank anlegen. Ein neuer Schrank nutzt das
+   RS485-Schlosspanel. **Polarität der Schlossrückmeldung** passend zu den Schlössern setzen. Ist sie unbekannt, **Aktives Signal bedeutet: Tür schließt** wählen und ändern, wenn der
    [Türzustand umgekehrt ist](/de/dokumentation/raspberry-pi/verify/#türereignisse-erreichen-die-app).
 2. Die Fächer hinzufügen. Für jedes **Nummer**, **Slave-ID** (die DIP-Adresse des Panels) und
    **Adresse** (der Kanal minus 1, Kanal 1 ist also `0`) setzen.
@@ -58,6 +57,8 @@ Panels.
    Registrierung fehl, zeigt das Log
    `Fatal startup error`, und der Container startet neu. Siehe
    [Fehlerbehebung](/de/dokumentation/raspberry-pi/troubleshooting/#registrierung).
+4. Wenn der Schrank im Admin-Panel online ist, am Schrank **Konfiguration an Client senden** wählen.
+   Nur damit bekommt der Client die Fachzuordnung.
 
 Der Client liest das Token nur, solange er keinen eigenen Login in `data/` hat. Danach wird das Token
 in `.env` nicht mehr genutzt.
@@ -68,8 +69,9 @@ Am Schrank im Admin-Panel:
 
 - **Status des Bereitstellungstokens** zeigt **Verbraucht**, und **Bereitgestellt am** hat eine Zeit.
 - **Status** in der Liste zeigt online.
-- **Konfigurationsstatus** zeigt **Sauber (vom Client bestätigt)**: Das Backend hat die Zuordnung
-  gesendet, und der Client hat sie bestätigt. Sonst **Konfiguration an Client senden** wählen.
+- **Konfigurationsstatus** zeigt **Sauber (vom Client bestätigt)**: Der Client hat die Zuordnung
+  bestätigt. Zeigt er **Ausstehend (noch nicht vom Client bestätigt)**, **Konfiguration an Client
+  senden** erneut wählen.
 
 Danach [den Schrank End-to-End prüfen](/de/dokumentation/raspberry-pi/verify/).
 

@@ -9,7 +9,7 @@ Jeden Befehl auf dieser Seite im Ordner `locker-client` auf dem Pi ausführen.
 
 ## Client aktualisieren
 
-Mit `latest` aktualisiert Watchtower den Client selbst. Mit einem festen `sha-<commit>`-Tag:
+Mit `latest` aktualisiert Watchtower den Client selbst. Mit einem Release-Tag wie `client-v1.0.0-beta.2`:
 
 1. Den neuen Tag als `LOCKER_CLIENT_IMAGE_TAG` in `.env` setzen.
 2. Laden und neu starten:
