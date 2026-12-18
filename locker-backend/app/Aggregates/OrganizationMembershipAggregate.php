@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Aggregates;
 
+use App\Enums\OrganizationRole;
 use App\StorableEvents\UserAddedToOrganization;
 use App\StorableEvents\UserRemovedFromOrganization;
 use Carbon\CarbonInterface;
@@ -23,8 +24,13 @@ class OrganizationMembershipAggregate extends TransactionalAggregateRoot
         return Uuid::uuid5(Uuid::NAMESPACE_URL, "organization-membership:{$organizationId}:{$userId}")->toString();
     }
 
-    public function addMember(int $organizationId, int $userId, ?int $actorUserId, CarbonInterface $joinedAt): self
-    {
+    public function addMember(
+        int $organizationId,
+        int $userId,
+        ?int $actorUserId,
+        CarbonInterface $joinedAt,
+        OrganizationRole $role = OrganizationRole::Member,
+    ): self {
         if ($this->isMember) {
             return $this; // idempotent: already a member
         }
@@ -34,6 +40,7 @@ class OrganizationMembershipAggregate extends TransactionalAggregateRoot
             userId: $userId,
             actorUserId: $actorUserId,
             joinedAt: $joinedAt->toIso8601String(),
+            role: $role->value,
         ));
 
         return $this;

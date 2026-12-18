@@ -62,7 +62,13 @@ class LockerBankProjector extends Projector
             'provisioning_token_hmac' => $event->provisioningTokenHmac,
             'provisioning_token_issued_at' => Carbon::parse($event->issuedAtIso8601),
             'provisioning_generation' => $event->provisioningGeneration,
-        ])->save();
+        ]);
+
+        if ($event->organizationId !== null) {
+            $lockerBank->forceFill(['organization_id' => $event->organizationId]);
+        }
+
+        $lockerBank->save();
     }
 
     /**

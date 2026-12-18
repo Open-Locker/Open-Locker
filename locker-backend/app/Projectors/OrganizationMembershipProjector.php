@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Projectors;
 
+use App\Enums\OrganizationRole;
 use App\StorableEvents\UserAddedToOrganization;
 use App\StorableEvents\UserRemovedFromOrganization;
 use Illuminate\Support\Carbon;
@@ -38,6 +39,7 @@ class OrganizationMembershipProjector extends Projector
             [
                 'added_by_user_id' => $event->actorUserId,
                 'joined_at' => Carbon::parse($event->joinedAt),
+                'role' => $event->role ?? OrganizationRole::Member->value,
             ]
         );
     }

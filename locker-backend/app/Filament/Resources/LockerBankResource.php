@@ -26,6 +26,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Log;
 
 class LockerBankResource extends Resource
@@ -54,6 +55,24 @@ class LockerBankResource extends Resource
     public static function getPluralModelLabel(): string
     {
         return __('Locker banks');
+    }
+
+    /**
+     * ADR-0067 decision 17: only the banks of the current tenant. A bank of
+     * another organization is not found, so its URLs return 404.
+     *
+     * @return Builder<LockerBank>
+     */
+    public static function getEloquentQuery(): Builder
+    {
+        $query = LockerBank::query();
+        $tenant = Filament::getTenant();
+
+        if ($tenant !== null) {
+            $query->where('organization_id', $tenant->getKey());
+        }
+
+        return $query;
     }
 
     public static function canAccess(): bool

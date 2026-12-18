@@ -1,0 +1,26 @@
+# A member of organization B sees the locker bank of B. The member also has a
+# grant on a compartment of organization A, but the app must not show it.
+# Before the first run: `php artisan db:seed --class=E2eOrganizationSeeder` in
+# locker-backend. The flow changes no data, so it can run again.
+appId: com.openlocker.mobileapp.dev
+name: Organization boundary
+env:
+  EMAIL: e2e-org-member@example.com
+  PASSWORD: password
+---
+- runFlow: subflows/start-signed-out.yaml
+- runFlow: subflows/sign-in.yaml
+- extendedWaitUntil:
+    visible: 'Compartments|Accept and continue'
+    timeout: 20000
+# A new terms version (for example from E2eTermsSeeder) asks for acceptance first.
+- runFlow:
+    when:
+      visible: 'Accept and continue'
+    commands:
+      - runFlow: subflows/close-dev-warnings.yaml
+      - tapOn: 'Accept and continue'
+- extendedWaitUntil:
+    visible: 'E2E Bank Organization B'
+    timeout: 15000
+- assertNotVisible: 'E2E Bank Organization A'

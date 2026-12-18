@@ -34,7 +34,7 @@ class LockerProvisioningService
     public function restart(LockerBank $lockerBank, User $actor): string
     {
         throw_unless(
-            $actor->can(Permission::LockerBankConfigure->value),
+            $actor->can(Permission::LockerBankConfigure->value, $lockerBank),
             AuthorizationException::class,
             'You are not allowed to restart locker bank provisioning.',
         );
@@ -58,6 +58,7 @@ class LockerProvisioningService
                     $generation,
                     $actor->id,
                     $issuedAt,
+                    (int) $lockedLockerBank->organization_id,
                 )
                 ->persist();
 

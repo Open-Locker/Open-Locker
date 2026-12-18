@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\OrganizationRole;
 use App\Enums\Permission;
 use App\Enums\Role;
 use App\Models\Concerns\HasPermissions;
@@ -14,17 +15,22 @@ use App\Support\CaseInsensitiveUserProvider;
 use Carbon\CarbonImmutable;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
+use Filament\Models\Contracts\HasDefaultTenant;
 use Filament\Models\Contracts\HasName;
+use Filament\Models\Contracts\HasTenants;
 use Filament\Panel;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
@@ -32,7 +38,7 @@ use Laravel\Sanctum\HasApiTokens;
 /**
  * @property CarbonImmutable|null $email_verified_at
  */
-class User extends Authenticatable implements FilamentUser, HasName, MustVerifyEmail
+class User extends Authenticatable implements FilamentUser, HasDefaultTenant, HasName, HasTenants, MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, HasPermissions, Notifiable;
@@ -109,7 +115,31 @@ class User extends Authenticatable implements FilamentUser, HasName, MustVerifyE
     public function organizations(): BelongsToMany
     {
         return $this->belongsToMany(Organization::class, 'organization_user')
-            ->withPivot(['added_by_user_id', 'joined_at']);
+            ->withPivot(['added_by_user_id', 'joined_at', 'role']);
+    }
+
+    /**
+     * Whether this user holds the admin role of that organization
+     * (ADR-0067 decision 9). Installation admins are not included.
+     */
+    public function isAdminOfOrganization(int $organizationId): bool
+    {
+        return in_array($organizationId, $this->administeredOrganizationIds(), true);
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function administeredOrganizationIds(): array
+    {
+        return array_values(array_map(
+            static fn (mixed $id): int => (int) $id,
+            DB::table('organization_user')
+                ->where('user_id', $this->getKey())
+                ->where('role', OrganizationRole::Admin->value)
+                ->pluck('organization_id')
+                ->all(),
+        ));
     }
 
     /**
@@ -323,7 +353,59 @@ class User extends Authenticatable implements FilamentUser, HasName, MustVerifyE
 
     public function canAccessPanel(Panel $panel): bool
     {
-        return $this->can(Permission::PanelAccess->value);
+        // An organization admin needs no installation role (ADR-0067 decision 9).
+        return $this->can(Permission::PanelAccess->value)
+            || $this->administeredOrganizationIds() !== [];
+    }
+
+    /**
+     * Organizations in the admin panel switcher (ADR-0067 decision 16).
+     *
+     * @return Collection<int, Organization>
+     */
+    public function getTenants(Panel $panel): Collection
+    {
+        return $this->accessibleOrganizations();
+    }
+
+    public function canAccessTenant(Model $tenant): bool
+    {
+        return $tenant instanceof Organization
+            && $this->accessibleOrganizations()->contains('id', $tenant->getKey());
+    }
+
+    public function getDefaultTenant(Panel $panel): ?Model
+    {
+        $tenants = $this->accessibleOrganizations();
+
+        return $tenants->firstWhere('slug', Organization::DEFAULT_SLUG) ?? $tenants->first();
+    }
+
+    /**
+     * Organizations where the user may work in the admin panel. Installation
+     * admins reach every organization. Other installation roles keep the
+     * default organization, as before tenancy. An organization admin reaches
+     * the administered organizations. A plain membership gives no panel
+     * rights, so it does not count.
+     *
+     * @return Collection<int, Organization>
+     */
+    private function accessibleOrganizations(): Collection
+    {
+        if ($this->isAdmin()) {
+            return Organization::query()->orderBy('id')->get();
+        }
+
+        return Organization::query()
+            ->where(function (Builder $query): void {
+                $query->whereIn('id', $this->administeredOrganizationIds());
+
+                if ($this->hasPermission(Permission::PanelAccess)) {
+                    $query->orWhere('slug', Organization::DEFAULT_SLUG);
+                }
+            })
+            ->orderBy('id')
+            ->get();
     }
 
     protected static function booted()

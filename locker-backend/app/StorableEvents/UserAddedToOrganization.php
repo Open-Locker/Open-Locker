@@ -16,5 +16,7 @@ class UserAddedToOrganization extends ShouldBeStored
         public readonly int $userId,
         public readonly ?int $actorUserId,
         public readonly string $joinedAt,
+        // Null in events recorded before memberships had a role: read as member.
+        public readonly ?string $role = null,
     ) {}
 }
