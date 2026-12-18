@@ -3,12 +3,12 @@ import type { CompartmentOpenStatus } from '@/src/store/generatedApi';
 import { applyOpenStatus } from './applyOpenStatus';
 import type { CompartmentOpenStatusUpdatedPayload } from './echo';
 
-function seedStatus(state: string): CompartmentOpenStatus {
+function seedStatus(state: CompartmentOpenStatus['state']): CompartmentOpenStatus {
   return { status: true, command_id: 'cmd-1', state, error_code: null, error_message: null };
 }
 
 function event(
-  status: string,
+  status: CompartmentOpenStatus['state'],
   overrides: Partial<CompartmentOpenStatusUpdatedPayload> = {},
 ): CompartmentOpenStatusUpdatedPayload {
   return {

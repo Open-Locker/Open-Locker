@@ -502,7 +502,7 @@ export type AccessibleCompartments = {
     compartments: {
       id: string;
       number: number;
-      door_state: string;
+      door_state: "open" | "closed" | "unknown";
       door_state_changed_at?: string | null;
       content_note?: string | null;
       content_note_updated_at?: string | null;
@@ -533,7 +533,16 @@ export type CompartmentOpenStatus = {
   command_id: string;
   /** `opened` now means the door was observed open, not that the unlock
     pulse was sent — that is `acknowledged`. */
-  state: string;
+  state:
+    | "requested"
+    | "accepted"
+    | "denied"
+    | "sent"
+    | "acknowledged"
+    | "opened"
+    | "already_open"
+    | "door_jammed"
+    | "failed";
   compartment_id?: string | null;
   authorization_type?: string | null;
   error_code?: string | null;
