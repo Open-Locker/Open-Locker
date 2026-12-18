@@ -46,8 +46,8 @@ is **Address** `0` in the admin panel, channel 2 is `1`, and so on.
   12 V directly to the Pi. A Pi 4 needs 5 V at 3 A; check the
   [power supply table](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#power-supply)
   for your model. How the converter connects to the Pi is not documented for this build yet.
-- **Flyback diodes:** the [hardware list](/dokumentation/hardware/#common-components)
-  recommends a 1N4007 across each 12 V lock. Whether this panel needs them has not been tested.
+- **Flyback diodes:** whether this panel needs a 1N4007 across each 12 V lock has not been
+  tested. The [hardware list](/dokumentation/hardware/) does not include them.
 
 ## Before you power on
 

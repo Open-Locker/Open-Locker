@@ -48,7 +48,7 @@ type(scope): what changes, in the imperative
   | `locker-client` | `locker-client/` |
   | `simulator` | the locker simulator |
   | `firmware` | `locker-firmware/` |
-  | `hardware` | `hardware/` KiCad designs |
+  | `hardware` | `hardware/` 3D models |
   | `website` | `website/` |
   | `adr` | `docs/adr/` |
   | `agents` | `AGENTS.md`, `.agents/`, `REVIEW.md`, agent hooks |

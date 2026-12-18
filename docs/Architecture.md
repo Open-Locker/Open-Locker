@@ -55,7 +55,7 @@ runtime configuration, and hardware state reporting.
   delegated to backend endpoints.
 - **`website/`** — Astro site for the public project presence and published
   documentation.
-- **`hardware/`** — KiCad designs and physical build references.
+- **`hardware/`** — 3D models and physical build references.
 
 ## Repository structure
 
@@ -66,7 +66,7 @@ Open-Locker/
 ├── locker-firmware/  # ESP32 firmware for one RS485 lock panel
 ├── mobile-app/       # React Native and Expo client
 ├── website/          # Astro public website and published documentation
-├── hardware/         # KiCad designs and build references
+├── hardware/         # 3D models and build references
 ├── e2e/system-mqtt/  # System test: REST to MQTT to the simulated client and back
 ├── docs/             # Architecture, contracts, ADRs, and operating guides
 ├── .agents/          # Rules and skills for coding agents (see AGENTS.md)

@@ -24,7 +24,7 @@ only. Encryption is tracked in [#387](https://github.com/Open-Locker/Open-Locker
 | | Raspberry Pi (`locker-client/`) | ESP32 (`locker-firmware/`) |
 | --- | --- | --- |
 | **Status** | [Recommended](/dokumentation/raspberry-pi/). Validated with the Waveshare relay board; the RS485 lock panel is not validated on hardware yet | Bench firmware |
-| **Lock hardware** | RS485 lock panel only, one panel per bus | RS485 lock panel only, one panel per bus |
+| **Lock hardware** | RS485 lock panel, one panel per bus for now | RS485 lock panel only, one panel per bus |
 | **Runs as** | Docker image on Linux | Firmware flashed to an ESP32 with at least 4 MB of flash |
 | **Connects with** | [Client configuration and a token](/dokumentation/raspberry-pi/commissioning/) | Setup Wi-Fi from a laptop, or USB on bench builds |
 | **Updates** | Pull a new image tag | Reflash over USB. Over-the-air updates exist in the code but have not run on a board |

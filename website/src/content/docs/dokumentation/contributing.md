@@ -18,7 +18,7 @@ CET).
 | `locker-backend/` | Laravel API + Filament admin (event sourcing) |
 | `mobile-app/` | React Native app (Expo, TypeScript) |
 | `locker-client/` | IoT client for the Raspberry Pi |
-| `hardware/` | KiCad designs |
+| `hardware/` | 3D models for the cabinet |
 | `website/` | This website including documentation (Astro + Starlight) |
 | `docs/` | Internal docs and architecture decision records (ADRs) |
 

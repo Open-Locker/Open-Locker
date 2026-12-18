@@ -63,9 +63,8 @@ The build refuses strapping, flash, input-only, console and RS485 pins.
   the ESP32 during those steps. Check your board's documentation before you connect USB and
   the power converter at the same time.
 - **RS485 converter:** the ESP32's 3V3 powers the XY-485.
-- **Flyback diodes:** the [hardware list](/dokumentation/hardware/#common-components)
-  recommends a 1N4007 across each 12 V lock on the Raspberry Pi build. Whether this panel
-  needs them has not been tested.
+- **Flyback diodes:** whether this panel needs a 1N4007 across each 12 V lock has not been
+  tested. The [hardware list](/dokumentation/hardware/) does not include them.
 
 ## Before you power on
 
