@@ -1,4 +1,4 @@
-FROM node:22 AS builder
+FROM node:25 AS builder
 
 WORKDIR /app
 
@@ -8,7 +8,7 @@ RUN npm install --global pnpm@9 && pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm build
 
-FROM node:22-slim
+FROM node:25-slim
 
 WORKDIR /app
 
