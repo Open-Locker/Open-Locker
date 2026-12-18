@@ -1,4 +1,4 @@
-FROM serversideup/php:8.5.12-fpm-nginx
+FROM serversideup/php:8.6.0-fpm-nginx
 
 LABEL maintainer="Open Locker"
 
