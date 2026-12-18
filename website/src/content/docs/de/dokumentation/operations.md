@@ -125,25 +125,10 @@ Das Admin-Panel ist unter `https://<deine-domain>/admin` erreichbar.
 
 ## Locker Client am Standort
 
-Der Locker Client läuft als Docker-Container auf einem Raspberry Pi
-(3/4/5 oder Zero 2 W, Raspberry Pi OS Lite 64-bit):
-
-- Image: einen unveränderlichen Release pinnen, zum Beispiel
-  `ghcr.io/open-locker/locker-client:client-v1.0.0-beta.1`
-- Benötigt `config/locker-config.yml` und eine `.env` mit
-  `PROVISIONING_TOKEN`
-- Verbindet sich per MQTT mit dem Backend und steuert Waveshare-Relais-Boards
-  über serialisiertes Modbus RTU
-
-Die Provisionierung im Admin-Panel ausstellen oder neu starten, das Token aus
-dem einmaligen Dialog direkt in die `.env` des Clients kopieren und den Client
-neu starten. Das Token kann nicht erneut angezeigt werden; bei Verlust muss ein
-neues ausgestellt werden. Persistierte Identität, Zugangsdaten,
-Runtime-Konfiguration oder Deduplizierungszustand nicht als routinemäßige
-Wiederherstellungsmaßnahme löschen.
-
-Empfohlene Hardware: siehe
-[Stückliste](https://github.com/Open-Locker/Open-Locker/blob/main/docs/Bill-of-Materials.de.md).
+Der Locker Client läuft als Docker-Container auf einem Raspberry Pi und steuert
+ein RS485-Schlosspanel. Teile, Verkabelung, Installation, Inbetriebnahme,
+Updates und Fehlerbehebung stehen im Abschnitt
+[Raspberry-Pi-Controller](/de/dokumentation/raspberry-pi/).
 
 ## Hosting-Optionen
 

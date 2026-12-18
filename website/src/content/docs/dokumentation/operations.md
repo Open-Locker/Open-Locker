@@ -122,24 +122,10 @@ panel is available at `https://<your-domain>/admin`.
 
 ## Locker client on site
 
-The locker client runs as a Docker container on a Raspberry Pi (3/4/5 or
-Zero 2 W, Raspberry Pi OS Lite 64-bit):
-
-- Image: pin an immutable release such as
-  `ghcr.io/open-locker/locker-client:client-v1.0.0-beta.1`
-- Requires `config/locker-config.yml` and a `.env` with a
-  `PROVISIONING_TOKEN`
-- Connects to the backend via MQTT and drives Waveshare relay boards via
-  serialized Modbus RTU
-
-Issue or restart provisioning in the admin panel, copy the token from the
-one-time dialog directly into the client's `.env`, and restart it. The token
-cannot be viewed again; issue a new one if it is lost. Do not delete persisted
-identity, credentials, runtime configuration, or deduplication state as a
-routine recovery step.
-
-Recommended hardware: see the
-[Bill of Materials](https://github.com/Open-Locker/Open-Locker/blob/main/docs/Bill-of-Materials.md).
+The locker client runs as a Docker container on a Raspberry Pi and drives an
+RS485 lock panel. Parts, wiring, installation, commissioning, updates and
+troubleshooting are in the [Raspberry Pi controller](/dokumentation/raspberry-pi/)
+section.
 
 ## Hosting options
 
