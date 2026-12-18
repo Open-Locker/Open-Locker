@@ -18,7 +18,6 @@ import {
   SpanKind,
   SpanStatusCode,
   trace,
-  type Attributes,
   type Context,
   type Span,
   type Tracer,
@@ -27,6 +26,7 @@ import { noopLogger, type LoggerPort } from '../../ports/logging.port';
 import type {
   ActiveSpan,
   LogShippingPort,
+  SpanAttributeValue,
   SpanAttributes,
   SpanOptions,
   TelemetryLogRecord,
@@ -302,13 +302,18 @@ function wrapSpan(span: Span): ActiveSpan {
   };
 }
 
-/** Drops undefined values so absent facts do not become empty attributes. */
-function toOtelAttributes(attributes?: SpanAttributes): Attributes {
+type PresentAttributes = Record<string, Exclude<SpanAttributeValue, undefined>>;
+
+/**
+ * Drops undefined values so absent facts do not become empty attributes. The
+ * result fits both span `Attributes` and log record `AnyValueMap`.
+ */
+function toOtelAttributes(attributes?: SpanAttributes): PresentAttributes {
   if (!attributes) {
     return {};
   }
 
-  const result: Attributes = {};
+  const result: PresentAttributes = {};
 
   for (const [key, value] of Object.entries(attributes)) {
     if (value !== undefined) {

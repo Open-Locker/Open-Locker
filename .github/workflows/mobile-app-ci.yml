@@ -40,7 +40,7 @@ jobs:
           version: 9
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -61,9 +61,16 @@ jobs:
       - name: Unit tests
         run: pnpm run test:ci
 
+      # EXPO_OFFLINE compares against the versions that the installed SDK
+      # pins. Online, Expo compares against its newest data, so the check
+      # failed whenever Expo published a patch.
       - name: Expo dependency check
+        env:
+          EXPO_OFFLINE: '1'
         run: pnpm exec expo install --check
 
       - name: Expo doctor (non-blocking)
         continue-on-error: true
+        env:
+          EXPO_OFFLINE: '1'
         run: pnpm exec expo-doctor

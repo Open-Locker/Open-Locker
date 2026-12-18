@@ -10,7 +10,8 @@ test cabinet build.
 
 Every build uses the same lock hardware: one or more RS485 lock panels that
 drive the locks and read their door feedback. Only the controller differs.
-The Raspberry Pi controller is the validated one. The ESP32 controller is bench
+The Raspberry Pi controller is the recommended one.
+The RS485 lock panel is not validated with it on hardware yet. The ESP32 controller is bench
 firmware and not yet for cabinets in the field.
 
 ## Scope
@@ -46,7 +47,8 @@ separately once there is a repeatable cabinet design.
   and
   [`docs/adr/0089-rs485-lock-board-behind-a-protocol-neutral-bus-port.md`](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0089-rs485-lock-board-behind-a-protocol-neutral-bus-port.md).
 - The Waveshare `Modbus RTU Relay (D)` board is no longer supported. Earlier
-  versions of this BOM required it.
+  versions of this BOM required it. Only the legacy client image
+  `client-v1.0.0-beta.1` drives it.
 - Cable lengths depend on cabinet size and wire routing.
 - Power supply sizing depends on the number of compartments and locks in the
   final cabinet.
@@ -57,10 +59,13 @@ separately once there is a repeatable cabinet design.
 
 ### Raspberry Pi Based Build
 
-This is the currently used and validated build profile. The Pi runs the
+This is the recommended build profile. The RS485 lock panel is not
+validated with it on hardware yet. The Pi runs the
 `locker-client` Docker image and talks to the lock panels through a USB to
 RS485 adapter. Several panels can share one bus and work together as one large
-locker bank, each with its own DIP address.
+locker bank, each with its own DIP address. The
+[Raspberry Pi controller](/dokumentation/raspberry-pi/) section describes the wiring,
+installation and commissioning.
 
 ### ESP32 Based Build
 

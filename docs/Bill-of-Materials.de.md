@@ -8,7 +8,8 @@ Open-Locker-Testschrank.
 
 Jeder Aufbau nutzt dieselbe Schlosshardware: ein oder mehrere
 RS485-Schlosspanels, die die Schlösser ansteuern und ihre Türrückmeldung lesen. Nur der
-Controller unterscheidet sich. Der Raspberry-Pi-Controller ist validiert. Der
+Controller unterscheidet sich. Der Raspberry-Pi-Controller ist empfohlen.
+Das RS485-Schlosspanel ist damit noch nicht auf Hardware validiert. Der
 ESP32-Controller ist Bench-Firmware und noch nicht für Schränke im Einsatz.
 
 ## Geltungsbereich
@@ -47,6 +48,7 @@ dokumentiert werden, sobald es ein wiederholbares Schrankdesign gibt.
   und
   [`docs/adr/0089-rs485-lock-board-behind-a-protocol-neutral-bus-port.md`](adr/0089-rs485-lock-board-behind-a-protocol-neutral-bus-port.md).
 - Das Waveshare-Board `Modbus RTU Relay (D)` wird nicht mehr unterstützt.
+  Nur das Legacy-Client-Image `client-v1.0.0-beta.1` steuert es.
   Frühere Versionen dieser Stückliste haben es vorausgesetzt.
 - Kabellängen hängen von Schrankgröße und Kabelführung ab.
 - Die Dimensionierung des Netzteils hängt von der Anzahl der Fächer und
@@ -59,10 +61,13 @@ dokumentiert werden, sobald es ein wiederholbares Schrankdesign gibt.
 
 ### Raspberry-Pi-Variante
 
-Das ist die aktuell genutzte und validierte Variante. Der Pi führt das
+Das ist die empfohlene Variante. Das RS485-Schlosspanel ist damit noch
+nicht auf Hardware validiert. Der Pi führt das
 Docker-Image des `locker-client` aus und spricht über einen USB-zu-RS485-Adapter
 mit den Schlosspanels. Mehrere Panels können sich einen Bus teilen und
-zusammen als eine große Schließfachbank arbeiten, jedes mit eigener DIP-Adresse.
+zusammen als eine große Schließfachbank arbeiten, jedes mit eigener DIP-Adresse. Der
+Abschnitt [Raspberry-Pi-Controller](https://open-locker.org/de/dokumentation/raspberry-pi/) beschreibt Verkabelung,
+Installation und Inbetriebnahme.
 
 ### ESP32-Variante
 

@@ -7,6 +7,7 @@ import MeetingPolaroids from './MeetingPolaroids.astro';
 import ProjectOverview from './ProjectOverview.astro';
 import Pricing from './Pricing.astro';
 import LockerDemo from './LockerDemo.astro';
+import AppDownload from './AppDownload.astro';
 import discordWordmark from '../assets/Discord-Logo-White.svg';
 import githubLockup from '../assets/GitHub_Lockup_Black.svg';
 import githubMark from '../assets/GitHub_Invertocat_Black.svg';
@@ -58,10 +59,9 @@ const lockerCompartments = [
 			<div class="space-y-6">
 				<p class="text-sm font-semibold tracking-wide text-fg-muted">{t.kicker}</p>
 				<h1 class="text-4xl font-semibold tracking-tight text-fg md:text-5xl">
-					<span class="block">Open Locker</span>
-					<span class="mt-2 block">{t.heroTitle}</span>
+					{t.heroTitle}
 				</h1>
-				<p class="max-w-xl text-lg leading-relaxed text-fg-soft min-[768px]:max-[1119px]:hidden">
+				<p class="max-w-xl text-lg leading-relaxed text-fg-soft">
 					{t.heroLead}
 				</p>
 
@@ -84,6 +84,8 @@ const lockerCompartments = [
 			</div>
 		</LockerDemo>
 	</section>
+
+	<AppDownload locale={locale} />
 
 	<ProjectOverview />
 
