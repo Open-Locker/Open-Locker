@@ -22,7 +22,7 @@ links are examples only, and we have no affiliate relationship with any supplier
 
 | Part | Quantity | Requirement |
 | --- | --- | --- |
-| RS485 lock panel | 1 or more | SY-800R with 8, 18, 24 or 50 channels, DIP-switch address, door feedback. The protocol is in [ADR-0071](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0071-rs485-lock-panel-replies-with-active-feedback.md). Other panels may differ. Several panels can share one bus, each with its own DIP address |
+| RS485 lock panel | 1 or more | SY-800R with 8, 18, 24 or 50 channels, DIP-switch address, door feedback. The protocol is in [ADR-0071](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0071-rs485-lock-panel-replies-with-active-feedback.md). Other panels may differ. One panel per bus is supported. The client accepts several DIP addresses, but several panels on one bus are not measured on hardware yet |
 | Lock with door feedback | 1 per compartment | The panel times the release pulse; the client only sends commands |
 | 12 V DC power supply | 1 per cabinet | Size it for the locks that can release at the same time, plus the panel and the Pi |
 

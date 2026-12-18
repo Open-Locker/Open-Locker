@@ -63,7 +63,9 @@ This is the recommended build profile. The RS485 lock panel is not
 validated with it on hardware yet. The Pi runs the
 `locker-client` Docker image and talks to the lock panels through a USB to
 RS485 adapter. Several panels can share one bus and work together as one large
-locker bank, each with its own DIP address. The
+locker bank, each with its own DIP address. The client accepts several addresses, but
+supports one panel per bus until a poll cycle with several panels is measured
+on hardware. The
 [Raspberry Pi controller](/dokumentation/raspberry-pi/) section describes the wiring,
 installation and commissioning.
 
@@ -84,13 +86,13 @@ These parts are shared by both build profiles.
 
 | Item | Typical quantity | Notes | Example link |
 | --- | --- | --- | --- |
-| RS485 lock panel with door feedback | 1 or more, by channel count | Required part. Use the `SY-800R`; it is the only panel model tested with the software. Select a channel variant (`8CH`, `18CH`, `24CH` or `50CH`): the listing preselects a converter, not the panel. Several panels can share one bus; set a unique DIP address per panel. The ESP32 firmware drives one panel per bus for now. | [SY-800R lock panel](https://de.aliexpress.com/item/1005004825186472.html) |
+| RS485 lock panel with door feedback | 1 or more, by channel count | Required part. Use the `SY-800R`; it is the only panel model tested with the software. Select a channel variant (`8CH`, `18CH`, `24CH` or `50CH`): the listing preselects a converter, not the panel. For more compartments, select a larger variant. Several panels can share one bus with a unique DIP address each, but the client supports one panel per bus until this is measured on hardware. The ESP32 firmware drives one panel per bus. | [SY-800R lock panel](https://de.aliexpress.com/item/1005004825186472.html) |
 | 12 V cabinet lock with feedback switch | 1 per compartment | Use a lock variant with an integrated status or detection switch: select the `4-wire` variant. Check that the lock is rated for your supply. Exact mounting depends on the cabinet material and door design. | [12 V lock, 4-wire](https://de.aliexpress.com/item/1005009353572345.html), [Example B](https://www.amazon.de/dp/B07B9WMKG2), [Example C](https://www.amazon.de/dp/B071WBDFZR) |
 | Lock extension cable, SM 2.54 connector | 1 per lock, optional | Connects a lock to the panel without cutting or soldering. Select the length for your cabinet (0.5 m to 5 m). | [Lock extension cable](https://de.aliexpress.com/item/1005001952315573.html) |
 | 12 V DC power supply | 1 per cabinet | Size the power supply for the maximum number of simultaneously active locks plus controller and panel overhead. | [Example PSU](https://www.amazon.de/dp/B07GFFG1BQ) |
 | Internal cabinet wire | as needed | Choose the wire length based on cabinet geometry and routing paths. | [Example wire](https://www.amazon.de/dp/B0BHSVC7HP) |
 | Cable duct, self-adhesive | optional, recommended | Keeps the wires to the locks and between panels tidy and protects them from doors and shelves. Select the size for your cable count. | No fixed supplier |
-| Twisted-pair cable for the RS485 bus | as needed | Connects the controller to the first panel (A, B, GND). | No fixed supplier |
+| RS485 bus cable, twisted pair plus ground | as needed | Use a twisted pair for A and B and one more conductor for GND, for example a 2-pair cable. Connects the controller to the first panel. | No fixed supplier |
 | Molex 6-pin cable, `39013063` | 1 per additional panel, optional | Links panels to each other. Select `1xfemale to 1xmale` and the length. | [Molex 6-pin cable](https://de.aliexpress.com/item/1005006265790709.html) |
 | Ferrules, 0.34 mm2 | optional | Give clean and reliable terminations on screw terminals. | [Example ferrules](https://www.amazon.de/dp/B0DJ759X65) |
 | Panel-mount DC barrel jack, 5.5 x 2.1 mm | 1 per cabinet | Useful for bringing external 12 V power into the cabinet enclosure. | [Example DC jack](https://www.amazon.de/dp/B0F24DFZHF) |
@@ -108,8 +110,8 @@ These parts are shared by both build profiles.
 
 | Item | Typical quantity | Notes | Example link |
 | --- | --- | --- | --- |
-| ESP32-S3 development board | 1 per cabinet controller | The current build uses the Waveshare `ESP32-S3-DEV-KIT-N8R8` (ESP32-S3-WROOM module, 8 MB flash, 8 MB PSRAM). The firmware was first developed on a classic ESP32; check the [porting status](/dokumentation/esp32-development/#port-to-another-chip) before use. | [Waveshare ESP32-S3 dev kit](https://www.waveshare.com/esp32-s3-dev-kit-n8r8.htm) |
-| TTL to RS485 converter, 3.3 V | 1 | Connects the ESP32 UART to the panel bus. Power it from the ESP32's 3V3. | [TTL to RS485 converter](https://www.amazon.de/dp/B0H2L2NRWJ) |
+| ESP32-S3 development board | 1 per cabinet controller | The current build uses the Waveshare `ESP32-S3-DEV-KIT-N8R8` (ESP32-S3-WROOM module, 8 MB flash, 8 MB PSRAM). The firmware was first developed on a classic ESP32. Until the port is done ([#455](https://github.com/Open-Locker/Open-Locker/issues/455)), the documented flashing steps need a classic ESP32 with at least 4 MB flash. Check the [porting status](/dokumentation/esp32-development/#port-to-another-chip) before use. | [Waveshare ESP32-S3 dev kit](https://www.waveshare.com/esp32-s3-dev-kit-n8r8.htm) |
+| TTL to RS485 converter, 3.3 V, automatic direction | 1 | Connects the ESP32 UART to the panel bus. It must switch direction automatically, because the firmware drives no DE/RE pin. Check this in the listing before you buy. Power it from the ESP32's 3V3. | [TTL to RS485 converter](https://www.amazon.de/dp/B0H2L2NRWJ) |
 | 12 V to 5 V DC-DC converter, USB output | 1 | Powers the ESP32 board over USB from the cabinet's 12 V supply. Select the 12 V input and the USB connector that fits the board. | [DC-DC converter, 5 V 3 A](https://de.aliexpress.com/item/1005007820939213.html) |
 | Push button, normally open | 1 | From GPIO 4 to GND. The only way to reset a production build. | No fixed supplier |
 | USB data cable | 1 for flashing | Charge-only cables do not work. | No fixed supplier |

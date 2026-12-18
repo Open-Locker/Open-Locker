@@ -45,7 +45,8 @@ description:
       Nutzerinnen und Nutzer sehen zugängliche Fächer, pflegen Inhaltsnotizen und
       können Öffnungen anfordern. Das Backend autorisiert Vorgänge, protokolliert
       sie per Event Sourcing und steuert die Hardware über MQTT. Nur der
-      locker-client am Standort spricht per RS485 mit den Schlosspanels.
+      locker-client am Standort, oder auf Bench-Aufbauten die ESP32-Firmware,
+      spricht per RS485 mit den Schlosspanels.
       Live-Updates zu Türstatus und Notizen erreichen die App über Laravel Reverb.
 
       Das Projekt entstand im Landkreis Hameln-Pyrmont zum Ausleihen von
@@ -75,8 +76,8 @@ description:
 
       People discover accessible compartments, maintain content notes, and request
       opens. The backend authorizes operations, records them with event sourcing,
-      and sends hardware commands over MQTT. Only the locker-client on site talks
-      to the RS485 lock panels. Live door state and note updates reach the app
+      and sends hardware commands over MQTT. Only the locker-client on site, or the
+      ESP32 firmware on bench builds, talks to the RS485 lock panels. Live door state and note updates reach the app
       through Laravel Reverb.
 
       The project started in Hameln-Pyrmont county for lending equipment such as

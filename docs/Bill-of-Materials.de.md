@@ -65,7 +65,9 @@ Das ist die empfohlene Variante. Das RS485-Schlosspanel ist damit noch
 nicht auf Hardware validiert. Der Pi führt das
 Docker-Image des `locker-client` aus und spricht über einen USB-zu-RS485-Adapter
 mit den Schlosspanels. Mehrere Panels können sich einen Bus teilen und
-zusammen als eine große Schließfachbank arbeiten, jedes mit eigener DIP-Adresse. Der
+zusammen als eine große Schließfachbank arbeiten, jedes mit eigener DIP-Adresse. Der Client akzeptiert mehrere Adressen,
+unterstützt aber ein Panel pro Bus, bis ein Abfragezyklus mit mehreren Panels
+auf Hardware gemessen ist. Der
 Abschnitt [Raspberry-Pi-Controller](https://open-locker.org/de/dokumentation/raspberry-pi/) beschreibt Verkabelung,
 Installation und Inbetriebnahme.
 
@@ -86,13 +88,13 @@ Diese Teile gelten für beide Varianten.
 
 | Komponente | Typische Menge | Hinweise | Beispiel-Link |
 | --- | --- | --- | --- |
-| RS485-Schlosspanel mit Türrückmeldung | 1 oder mehr, je nach Kanalzahl | Erforderliches Teil. Verwendet das `SY-800R`; nur dieses Panel-Modell wurde mit der Software getestet. Wählt eine Kanalvariante (`8CH`, `18CH`, `24CH` oder `50CH`): Das Angebot wählt sonst einen Wandler statt des Panels vor. Mehrere Panels können sich einen Bus teilen; stellt pro Panel eine eigene DIP-Adresse ein. Die ESP32-Firmware steuert vorerst ein Panel pro Bus. | [SY-800R-Schlosspanel](https://de.aliexpress.com/item/1005004825186472.html) |
+| RS485-Schlosspanel mit Türrückmeldung | 1 oder mehr, je nach Kanalzahl | Erforderliches Teil. Verwendet das `SY-800R`; nur dieses Panel-Modell wurde mit der Software getestet. Wählt eine Kanalvariante (`8CH`, `18CH`, `24CH` oder `50CH`): Das Angebot wählt sonst einen Wandler statt des Panels vor. Für mehr Fächer wählt eine größere Variante. Mehrere Panels können sich mit je eigener DIP-Adresse einen Bus teilen, aber der Client unterstützt ein Panel pro Bus, bis das auf Hardware gemessen ist. Die ESP32-Firmware steuert ein Panel pro Bus. | [SY-800R-Schlosspanel](https://de.aliexpress.com/item/1005004825186472.html) |
 | 12-V-Schrankschloss mit Rückmeldekontakt | 1 pro Fach | Verwendet eine Schlossvariante mit integriertem Status- oder Erkennungskontakt: Wählt die Variante `4-wire`. Prüft, ob das Schloss für euer Netzteil spezifiziert ist. Die Montage hängt von Schrankmaterial und Türkonstruktion ab. | [12-V-Schloss, 4-Draht](https://de.aliexpress.com/item/1005009353572345.html), [Beispiel B](https://www.amazon.de/dp/B07B9WMKG2), [Beispiel C](https://www.amazon.de/dp/B071WBDFZR) |
 | Schloss-Verlängerungskabel, SM-2,54-Stecker | 1 pro Schloss, optional | Verbindet ein Schloss ohne Schneiden oder Löten mit dem Panel. Wählt die Länge passend zum Schrank (0,5 m bis 5 m). | [Schloss-Verlängerungskabel](https://de.aliexpress.com/item/1005001952315573.html) |
 | 12-V-DC-Netzteil | 1 pro Schrank | Dimensioniert das Netzteil für die maximale Anzahl gleichzeitig aktiver Schlösser plus Reserve für Controller und Panel. | [Beispiel-Netzteil](https://www.amazon.de/dp/B07GFFG1BQ) |
 | Schrankinterne Leitung | nach Bedarf | Die Leitungslänge hängt von Schrankgeometrie und Kabelweg ab. | [Beispiel-Leitung](https://www.amazon.de/dp/B0BHSVC7HP) |
 | Kabelkanal, selbstklebend | optional, empfohlen | Hält die Leitungen zu den Schlössern und zwischen den Panels ordentlich und schützt sie vor Türen und Böden. Wählt die Größe passend zur Kabelanzahl. | Kein fester Anbieter |
-| Verdrillte Zweidrahtleitung für den RS485-Bus | nach Bedarf | Verbindet den Controller mit dem ersten Panel (A, B, GND). | Kein fester Anbieter |
+| RS485-Busleitung, verdrilltes Paar plus Masse | nach Bedarf | Verwendet ein verdrilltes Paar für A und B und eine weitere Ader für GND, zum Beispiel eine zweipaarige Leitung. Verbindet den Controller mit dem ersten Panel. | Kein fester Anbieter |
 | Molex-Kabel, 6-polig, `39013063` | 1 pro weiterem Panel, optional | Verbindet Panels untereinander. Wählt `1xfemale to 1xmale` und die Länge. | [Molex-Kabel, 6-polig](https://de.aliexpress.com/item/1005006265790709.html) |
 | Aderendhülsen, 0,34 mm2 | optional | Für saubere und zuverlässige Anschlüsse an Schraubklemmen. | [Beispiel-Aderendhülsen](https://www.amazon.de/dp/B0DJ759X65) |
 | Einbau-DC-Hohlbuchse, 5,5 x 2,1 mm | 1 pro Schrank | Praktisch, um externe 12 V in das Schrankgehäuse zu führen. | [Beispiel-DC-Buchse](https://www.amazon.de/dp/B0F24DFZHF) |
@@ -110,8 +112,8 @@ Diese Teile gelten für beide Varianten.
 
 | Komponente | Typische Menge | Hinweise | Beispiel-Link |
 | --- | --- | --- | --- |
-| ESP32-S3-Entwicklungsboard | 1 pro Schrank-Controller | Der aktuelle Aufbau verwendet das Waveshare `ESP32-S3-DEV-KIT-N8R8` (ESP32-S3-WROOM-Modul, 8 MB Flash, 8 MB PSRAM). Die Firmware wurde zuerst auf einem klassischen ESP32 entwickelt; prüft vor dem Einsatz den [Stand der Portierung](https://open-locker.org/de/dokumentation/esp32-development/#auf-einen-anderen-chip-portieren). | [Waveshare-ESP32-S3-Dev-Kit](https://www.waveshare.com/esp32-s3-dev-kit-n8r8.htm) |
-| TTL-zu-RS485-Wandler, 3,3 V | 1 | Verbindet den UART des ESP32 mit dem Panel-Bus. Versorgung über 3V3 des ESP32. | [TTL-zu-RS485-Wandler](https://www.amazon.de/dp/B0H2L2NRWJ) |
+| ESP32-S3-Entwicklungsboard | 1 pro Schrank-Controller | Der aktuelle Aufbau verwendet das Waveshare `ESP32-S3-DEV-KIT-N8R8` (ESP32-S3-WROOM-Modul, 8 MB Flash, 8 MB PSRAM). Die Firmware wurde zuerst auf einem klassischen ESP32 entwickelt. Bis die Portierung fertig ist ([#455](https://github.com/Open-Locker/Open-Locker/issues/455)), brauchen die dokumentierten Flash-Schritte einen klassischen ESP32 mit mindestens 4 MB Flash. Prüft vor dem Einsatz den [Stand der Portierung](https://open-locker.org/de/dokumentation/esp32-development/#auf-einen-anderen-chip-portieren). | [Waveshare-ESP32-S3-Dev-Kit](https://www.waveshare.com/esp32-s3-dev-kit-n8r8.htm) |
+| TTL-zu-RS485-Wandler, 3,3 V, automatische Richtungsumschaltung | 1 | Verbindet den UART des ESP32 mit dem Panel-Bus. Er muss die Richtung automatisch umschalten, weil die Firmware keinen DE/RE-Pin ansteuert. Prüft das vor dem Kauf im Angebot. Versorgung über 3V3 des ESP32. | [TTL-zu-RS485-Wandler](https://www.amazon.de/dp/B0H2L2NRWJ) |
 | 12-V-zu-5-V-DC-DC-Wandler mit USB-Ausgang | 1 | Versorgt das ESP32-Board per USB aus der 12-V-Stromversorgung des Schranks. Wählt 12 V Eingang und den USB-Stecker, der zum Board passt. | [DC-DC-Wandler, 5 V 3 A](https://de.aliexpress.com/item/1005007820939213.html) |
 | Taster, Schließer | 1 | Von GPIO 4 nach GND. Der einzige Weg, einen Production-Build zurückzusetzen. | Kein fester Anbieter |
 | USB-Datenkabel | 1 zum Flashen | Reine Ladekabel funktionieren nicht. | Kein fester Anbieter |

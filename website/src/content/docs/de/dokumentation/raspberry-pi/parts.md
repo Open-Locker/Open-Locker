@@ -22,7 +22,7 @@ Händler-Links sind nur Beispiele, und mit keinem Händler besteht eine Affiliat
 
 | Teil | Anzahl | Anforderung |
 | --- | --- | --- |
-| RS485-Schlosspanel | 1 oder mehr | SY-800R mit 8, 18, 24 oder 50 Kanälen, Adresse per DIP-Schalter, Türrückmeldung. Das Protokoll steht in [ADR-0071](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0071-rs485-lock-panel-replies-with-active-feedback.md). Andere Panels können abweichen. Mehrere Panels können sich einen Bus teilen, jedes mit eigener DIP-Adresse |
+| RS485-Schlosspanel | 1 oder mehr | SY-800R mit 8, 18, 24 oder 50 Kanälen, Adresse per DIP-Schalter, Türrückmeldung. Das Protokoll steht in [ADR-0071](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0071-rs485-lock-panel-replies-with-active-feedback.md). Andere Panels können abweichen. Unterstützt ist ein Panel pro Bus. Der Client akzeptiert mehrere DIP-Adressen, aber mehrere Panels an einem Bus sind noch nicht auf Hardware gemessen |
 | Schloss mit Türrückmeldung | 1 pro Fach | Das Panel taktet den Freigabeimpuls; der Client sendet nur Kommandos |
 | 12-V-Netzteil | 1 pro Schrank | Für die Schlösser auslegen, die gleichzeitig freigeben können, plus Panel und Pi |
 
