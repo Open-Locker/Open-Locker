@@ -14,17 +14,6 @@ Closes #398. Completes ADR-0089 rollout step 5 for the backend.
 The locker client (#312) and the ESP32 firmware accept only `rs485_lock_board`.
 The backend now uses only that adapter type.
 
-```diff
- locker_banks.adapter_type
--  default 'waveshare_modbus'
-+  default 'rs485_lock_board'
-+  migration: waveshare_modbus rows -> rs485_lock_board
-
- LockerService::applyConfig
--  if adapter is RS485: require slave_id 1-31
-+  require slave_id 1-31
-```
-
 `adapter_type` is a plain column that the admin form writes. It has no domain
 event or aggregate path, so the migration updates the rows directly.
 
@@ -64,11 +53,6 @@ Refs #89
 Adds a root `REVIEW.md` with review-only rules: what counts as Important in
 Open-Locker, a cap of five nits, what CI already enforces, and what every PR
 must have.
-
-```diff
- AGENTS.md          # project rules, unchanged
-+REVIEW.md          # review-only rules
-```
 
 ## Evidence
 
