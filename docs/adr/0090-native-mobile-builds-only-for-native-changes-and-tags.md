@@ -41,6 +41,10 @@ only JavaScript, tests or Maestro flows. Such a change keeps the native app of
 4. Maestro flows and `*.test.ts(x)` files do not trigger the workflow.
 5. A new push to a pull request cancels the older preview run. Tag runs never
    cancel.
+6. Every pull request that changes `mobile-app/` bundles the JavaScript for
+   Android and iOS. The job `Bundle JavaScript` in `mobile-app-ci.yml` runs
+   `pnpm exec expo export`. It takes about two minutes and needs no macOS
+   runner. The job also runs on `main` and in the tag quality gate.
 
 ## Rationale
 
@@ -49,6 +53,13 @@ fingerprint builds every pull request that can change the native app. The
 squash merge puts the same tree on `main`, so a second build on `main` proves
 nothing new. The tag build checks the native app again before any store
 submission.
+
+A skipped native build also skips its Metro step, which bundles the
+JavaScript. Decision 6 keeps that check on every pull request. Metro builds the
+same Hermes bundle as the native build. It finds a missing import, image or
+font that TypeScript cannot see. A local test confirmed this: with a reference
+to a missing image, `pnpm typecheck` passed, and `pnpm exec expo export`
+failed.
 
 ## Alternatives Considered
 
@@ -68,8 +79,10 @@ submission.
 ### Alternative C: A fixed list of native file paths instead of the fingerprint
 
 - Pros: no extra job.
-- Cons: the list goes out of date when Expo plugins or autolinking change.
-- Why not chosen: the fingerprint follows Expo's own view of the native app.
+- Cons: the list goes out of date when Expo plugins or autolinking change. A
+  lockfile change also builds when it changes only JavaScript packages.
+- Why not chosen: the fingerprint follows Expo's own view of the native app. It
+  is also the cache key for a later repack setup.
 
 ## Consequences
 
@@ -78,6 +91,18 @@ submission.
 - A pull request that changes only JavaScript waits about one minute, not
   about 30 minutes, for the native check.
 - Merges to `main` use no macOS runner time.
+- The fingerprint can later serve as the key of a stored native app. Expo
+  describes this in "Accelerating continuous integration with Fingerprint,
+  Repack in EAS Workflows"
+  (https://expo.dev/blog/accelerating-continuous-integration-with-fingerprint-repack-in-eas-workflows).
+  It defines repacking as "taking an existing binary and injecting a new
+  JavaScript bundle and associated metadata". There, "the fingerprint is the
+  cache key and the entire native build is cached". Bitrise measured this on
+  its demo project (https://bitrise.io/blog/post/react-native-fingerprint-caching):
+  on iOS, a JavaScript-only change used a "12s bundle swap" instead of a 1m 47s
+  native build. On Android, the run went from about 3.5 min to about 44 s.
+  This makes Maestro tests on every pull request possible without a native
+  build. A file list cannot give such a key.
 
 ### Negative
 
@@ -98,7 +123,7 @@ submission.
 
 ## Rollout / Migration
 
-PR #502 changes `mobile-app-build.yml`, `eas.json` and
+PR #502 changes `mobile-app-build.yml`, `mobile-app-ci.yml`, `eas.json` and
 `.github/scripts/validate_release_workflows.rb` in one step.
 
 To undo this decision, revert the squash commit of PR #502 as a whole. A partial revert
@@ -118,6 +143,8 @@ breaks the workflow or the validator:
   - the event matrix changes.
 - The job `Detect native changes` writes a notice with the reason when it
   starts or skips the native builds.
+- The job `Bundle JavaScript` fails when Metro cannot bundle the app for
+  Android or iOS.
 
 ## Supersedes / Superseded By
 
