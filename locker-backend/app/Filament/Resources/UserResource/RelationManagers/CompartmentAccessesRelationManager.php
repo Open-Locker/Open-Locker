@@ -176,10 +176,13 @@ class CompartmentAccessesRelationManager extends RelationManager
         $user = $this->getOwnerRecord();
 
         return AccessPickerOptions::compartments(
-            Compartment::query()->whereDoesntHave(
-                'activeAccesses',
-                fn (Builder $query): Builder => $query->where('user_id', $user->id)
-            )
+            Compartment::query()
+                // #489: only compartments of the organizations of the user.
+                ->whereIn('compartments.organization_id', $user->organizations()->select('organizations.id'))
+                ->whereDoesntHave(
+                    'activeAccesses',
+                    fn (Builder $query): Builder => $query->where('user_id', $user->id)
+                )
         );
     }
 

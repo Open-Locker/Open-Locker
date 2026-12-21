@@ -144,6 +144,8 @@ class GroupAccessesRelationManager extends RelationManager
         return AccessPickerOptions::groups(
             Group::query()
                 ->unarchived()
+                // #489: only groups of the organization of the compartment.
+                ->where('organization_id', $compartment->organization_id)
                 ->whereDoesntHave(
                     'compartmentAccesses',
                     fn (Builder $query): Builder => $query
