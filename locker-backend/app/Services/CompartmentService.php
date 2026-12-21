@@ -77,6 +77,7 @@ class CompartmentService
                 compartmentUuid: (string) $compartment->id,
                 note: $note,
                 updatedAt: now(),
+                organizationId: $compartment->organization_id,
             )
             ->persist();
 

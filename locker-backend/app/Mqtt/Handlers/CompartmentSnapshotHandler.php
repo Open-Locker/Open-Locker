@@ -135,6 +135,7 @@ class CompartmentSnapshotHandler extends AbstractInboundMqttHandler
                 newDoorState: $doorState->value,
                 doorStateChangedAtIso8601: $ts->toIso8601String(),
                 mqttMessageId: $mqttMessageId,
+                organizationId: $compartment->organization_id,
             ));
         }
 

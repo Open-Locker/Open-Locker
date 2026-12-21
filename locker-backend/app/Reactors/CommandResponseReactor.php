@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Reactors;
 
+use App\Models\Compartment;
 use App\StorableEvents\CommandResponseReceived;
 use App\StorableEvents\CompartmentOpenAcknowledged;
 use App\StorableEvents\CompartmentOpeningFailed;
@@ -141,6 +142,7 @@ class CommandResponseReactor extends Reactor implements ShouldQueue
                 errorCode: $event->errorCode,
                 message: $event->message,
                 timestamp: $event->timestamp,
+                organizationId: Compartment::query()->whereKey($compartmentUuid)->value('organization_id'),
             ));
         }
     }

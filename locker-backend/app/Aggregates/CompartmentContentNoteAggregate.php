@@ -14,12 +14,14 @@ class CompartmentContentNoteAggregate extends TransactionalAggregateRoot
         string $compartmentUuid,
         ?string $note,
         CarbonInterface $updatedAt,
+        ?int $organizationId = null,
     ): self {
         $this->recordThat(new CompartmentContentNoteUpdated(
             compartmentUuid: $compartmentUuid,
             actorUserId: $actorUserId,
             note: $note,
             updatedAtIso8601: $updatedAt->toIso8601String(),
+            organizationId: $organizationId,
         ));
 
         return $this;
