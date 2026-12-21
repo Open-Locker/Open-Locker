@@ -8,12 +8,13 @@ export const en: Dictionary = {
 		homeAriaLabel: 'Open Locker home page',
 		tagline: 'Open-Source Smart Lockers',
 		navAriaLabel: 'Main menu',
-		start: 'Home',
 		blog: 'Blog',
 		docs: 'Documentation',
 		join: 'Get involved',
 		pricing: 'Pricing',
 		contact: 'Contact',
+		login: 'Log in',
+		loginTitle: 'Log in to the hosted instance (open-locker.cloud). Self-hosted instances have their own login.',
 		switchLabel: 'Switch language to German',
 		themeSwitchLabel: 'Dark mode',
 		githubAriaLabel: 'Open Locker on GitHub',
@@ -25,13 +26,13 @@ export const en: Dictionary = {
 		discordAriaLabel: 'Open Discord',
 	},
 	home: {
-		seoTitle: 'Open Locker — Open-source software and build guides for locker systems',
+		seoTitle: 'Open Locker — Smart lockers, open and affordable',
 		seoDescription:
-			'Open Locker is an open-source project providing software and open hardware designs for public locker systems used to store and share items.',
-		kicker: 'A community project by Smart City Hameln-Pyrmont',
-		heroTitle: 'The smart locker for everyone.',
+			'Open-source software and open hardware for smart lockers: retrofit the cabinets you have and run them yourself, or let us host them in Germany.',
+		kicker: 'Open-source locker system',
+		heroTitle: 'Smart lockers. Open and affordable.',
 		heroLead:
-			'An open-source toolkit for building and operating affordable digital locker systems.',
+			'Software and hardware are open source. Retrofit the cabinets you have, then run it yourself or let us host it.',
 		learnMore: 'Learn more',
 		startBuilding: 'Start building',
 		asideTitle: "What's inside:",
@@ -72,6 +73,12 @@ export const en: Dictionary = {
 		createIssue: 'Create an issue',
 		openDiscordAria: 'Open Discord',
 		openGithubAria: 'Open GitHub',
+	},
+	app: {
+		title: 'The Open Locker app',
+		lead: 'Open compartments right from your phone, on iOS and Android. The app works with the hosted instance and with your own: you switch the server in the app.',
+		appStoreAlt: 'Download on the App Store',
+		googlePlayAlt: 'Get it on Google Play',
 	},
 	projectOverview: {
 		title: 'What is Open Locker?',
@@ -126,6 +133,8 @@ export const en: Dictionary = {
 		title: 'Prefer managed hosting?',
 		lead: "If you don't want to operate Open Locker yourself, we can host the central backend for you in Germany using renewable energy. This reduces your operational workload and directly supports the project's continued development.",
 		contact: 'Get in touch',
+		login: 'Log in',
+		loginNote: 'Already a customer? The login takes you to the hosted instance at open-locker.cloud. If you run Open Locker yourself, log in to your own instance.',
 		items: [
 			{ title: 'Central backend', text: "We host the backend for you, so you don't have to start from scratch." },
 			{
@@ -212,6 +221,7 @@ export const en: Dictionary = {
 		tagline: 'Open-source software and open hardware designs for locker systems.',
 		projectLabel: 'Project',
 		legalLabel: 'Legal',
+		appLabel: 'App',
 		blog: 'Blog',
 		imprint: 'Imprint',
 		privacy: 'Privacy policy',

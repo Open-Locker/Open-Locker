@@ -32,6 +32,8 @@ env:
   EAS_CLI_VERSION: '21.8.0'
   EAS_BUILD_NO_EXPO_GO_WARNING: 'true'
 
+# Dependabot runs get no EXPO_TOKEN, so the Android and iOS builds skip
+# Dependabot PRs. The quality checks in mobile-app-ci.yml still run on them.
 jobs:
   release-gate:
     name: Verify release tag is on main
@@ -68,6 +70,7 @@ jobs:
     name: Build Android
     if: >-
       always() &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
       (needs.release-gate.result == 'success' || needs.release-gate.result == 'skipped') &&
       (needs.release-quality.result == 'success' || needs.release-quality.result == 'skipped')
     needs:
@@ -89,20 +92,20 @@ jobs:
           version: 9
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
           cache-dependency-path: mobile-app/pnpm-lock.yaml
 
       - name: Setup Java
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Cache Gradle
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches
@@ -163,7 +166,7 @@ jobs:
             --output "./build/${{ steps.distribution.outputs.artifact }}"
 
       - name: Upload Android artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: openlocker-android-${{ github.run_id }}-${{ github.run_attempt }}
           path: mobile-app/build/${{ steps.distribution.outputs.artifact }}
@@ -190,6 +193,7 @@ jobs:
     name: Build iOS
     if: >-
       always() &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
       (needs.release-gate.result == 'success' || needs.release-gate.result == 'skipped') &&
       (needs.release-quality.result == 'success' || needs.release-quality.result == 'skipped')
     needs:
@@ -211,7 +215,7 @@ jobs:
           version: 9
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -269,7 +273,7 @@ jobs:
             --output "./build/${{ steps.distribution.outputs.artifact }}"
 
       - name: Upload iOS artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: openlocker-ios-${{ github.run_id }}-${{ github.run_attempt }}
           path: mobile-app/build/${{ steps.distribution.outputs.artifact }}

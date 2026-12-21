@@ -1,0 +1,114 @@
+# Dependency and security updates.
+# Security updates are raised as soon as an advisory is published; regular
+# version updates are grouped weekly to keep the PR volume manageable.
+# Each update sets the prefix "chore(deps)". Without it, Dependabot writes
+# "chore(deps-dev)" for dev dependencies, and the PR title check refuses it.
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      github-actions:
+        patterns: ['*']
+
+  - package-ecosystem: composer
+    directory: /locker-backend
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      backend-composer:
+        patterns: ['*']
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /locker-backend
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      backend-npm:
+        patterns: ['*']
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /locker-client
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      client-npm:
+        patterns: ['*']
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /mobile-app
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
+    # Expo pins its SDK-compatible versions; only take patch updates here.
+    # Upgrade the SDK deliberately, also for an Expo patch:
+    # `pnpm add expo@^<sdk>.0.0`, then `npx expo install --fix`.
+    groups:
+      mobile-npm:
+        patterns: ['*']
+        update-types: [patch]
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      # Expo pins the version of these packages, so `expo install --check`
+      # refuses any other version. An `expo` update changes the pinned
+      # versions, so update all of them together with `npx expo install --fix`.
+      # Update the list at each SDK upgrade from
+      # node_modules/expo/bundledNativeModules.json.
+      - dependency-name: 'expo'
+      - dependency-name: 'expo-*'
+      - dependency-name: '@expo/*'
+      - dependency-name: '@react-native-community/netinfo'
+      - dependency-name: 'eslint-config-expo'
+      - dependency-name: 'jest-expo'
+      - dependency-name: 'react'
+      - dependency-name: 'react-dom'
+      - dependency-name: 'react-native'
+      - dependency-name: 'react-native-gesture-handler'
+      - dependency-name: 'react-native-reanimated'
+      - dependency-name: 'react-native-safe-area-context'
+      - dependency-name: 'react-native-screens'
+      - dependency-name: 'react-native-svg'
+      - dependency-name: 'react-native-web'
+      - dependency-name: 'react-native-worklets'
+
+  - package-ecosystem: npm
+    directory: /website
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      website-npm:
+        patterns: ['*']
+        update-types: [minor, patch]
+
+  # Only the Dockerfiles of the published images. locker-backend/Dockerfile is
+  # not used by CI, and utils/modbus-cli is the retired Waveshare tool.
+  - package-ecosystem: docker
+    directories:
+      - /locker-backend/docker/8.4
+      - /locker-client
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      docker-images:
+        patterns: ['*']
+        update-types: [minor, patch]

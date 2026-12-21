@@ -8,6 +8,11 @@
 
 [![Discord](https://img.shields.io/discord/1330191581273260113?style=flat-square&logo=discord&label=Discord&labelColor=%23FFF)](https://discord.gg/rZ74RYKN3H)
 
+<!-- openCode badges: the images are fixed per badge level. When a new badge is
+granted, copy its badgeUrl from the report linked below. -->
+[![openCode: Krisensichere Wartung](https://badgeapi.opencode.de/api/v1/svg/c34e637c77fea4b8bfb06750cb588ec8.svg)](https://badges.opencode.de/?repositoryUrl=https%3A%2F%2Fgitlab.opencode.de%2FOC000075481431%2Fopen-locker)
+[![openCode: Open Source](https://badgeapi.opencode.de/api/v1/svg/ff5e031b4839932510c7af3507d54616.svg)](https://badges.opencode.de/?repositoryUrl=https%3A%2F%2Fgitlab.opencode.de%2FOC000075481431%2Fopen-locker)
+
 Open-Locker is an open source software and hardware platform for public lockers
 used to store and share resources. The project includes the cloud services,
 mobile experience, on-site controller, public website, and hardware blueprints

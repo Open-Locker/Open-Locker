@@ -83,11 +83,10 @@ another panel.
 
 ## Shared cabinet parts
 
-Wire, ferrules, connectors and connection boards are the ones in the
-[common components](/dokumentation/hardware/#common-components). Ignore the Waveshare
-relay board and the Raspberry Pi parts listed there: the lock panel takes their place.
-Whether the 12 V locks and the 1N4007 flyback diodes in that list suit this panel has
-not been tested.
+Lock panel, locks, wire, ferrules and connectors are the ones in the
+[common components](/dokumentation/hardware/#common-components). The
+[ESP32 specific components](/dokumentation/hardware/#esp32-specific-components) list
+the parts the team currently orders, with example links.
 
 ## Tools you need
 

@@ -25,10 +25,10 @@ sidebar:
 ## Hardware
 
 - **Bill of Materials (BOM)**: see [Hardware](/dokumentation/hardware/)
-- The Modbus relay board must be the Waveshare board listed there (verified
-  flash and digital-input behavior, see
-  [ADR-0004](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0004-waveshare-hardware-flash-and-supported-boards.md))
-- KiCad designs: [`hardware/`](https://github.com/Open-Locker/Open-Locker/tree/main/hardware)
+- The lock panel must be the `SY-800R` listed there; it is the only panel
+  tested with the software (see
+  [ADR-0089](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0089-rs485-lock-board-behind-a-protocol-neutral-bus-port.md))
+- 3D models: [`hardware/`](https://github.com/Open-Locker/Open-Locker/tree/main/hardware)
 
 ## Architecture decision records
 

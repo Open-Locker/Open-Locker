@@ -1,47 +1,11 @@
-import { randomBytes, randomUUID } from 'crypto';
-import fs from 'fs';
+import { randomUUID } from 'crypto';
 import { provisioningRequestSchema } from '../domain/mqtt-schemas';
 import { MqttSchemaValidationError, parseProvisioningResponse } from '../domain/mqtt-parsing';
-import type { CredentialStorePort, DeviceCredentials } from '../ports/config.port';
+import type { CredentialStorePort, DeviceCredentials, TimerPort } from '../ports/config.port';
+import { noopLogger, type LoggerPort } from '../ports/logging.port';
 import type { MessageTransportPort } from '../ports/mqtt.port';
-import { logger } from '../infrastructure/logging';
-import {
-  atomicWriteFileSync,
-  PersistentStateCorruptedError,
-  readPrivateFileSync,
-} from '../infrastructure/file-persistence';
 
 export const DEFAULT_MQTT_BROKER_URL = 'mqtts://open-locker.cloud:8883';
-
-export function getOrCreateClientId(clientIdFilePath: string): string {
-  const configuredClientId = process.env.MQTT_CLIENT_ID?.trim();
-  if (configuredClientId) {
-    validateClientId(configuredClientId, 'MQTT_CLIENT_ID');
-    return configuredClientId;
-  }
-
-  if (fs.existsSync(clientIdFilePath)) {
-    const existing = readPrivateFileSync(clientIdFilePath).toString('utf8').trim();
-    try {
-      validateClientId(existing, clientIdFilePath);
-    } catch (error) {
-      throw new PersistentStateCorruptedError('MQTT client ID', clientIdFilePath, {
-        cause: error,
-      });
-    }
-    return existing;
-  }
-
-  const clientId = `locker-client-${randomBytes(4).toString('hex')}`;
-  atomicWriteFileSync(clientIdFilePath, clientId, { mode: 0o600 });
-  return clientId;
-}
-
-function validateClientId(clientId: string, source: string): void {
-  if (!/^[A-Za-z0-9:_-]{1,128}$/.test(clientId)) {
-    throw new Error(`Invalid MQTT client ID in ${source}`);
-  }
-}
 
 export function getRequiredProvisioningDefaults(): {
   defaultUsername: string;
@@ -61,6 +25,8 @@ export async function provisionDevice(options: {
   clientId: string;
   provisioningToken: string;
   credentialStore: CredentialStorePort;
+  timer: TimerPort;
+  log?: LoggerPort;
 }): Promise<void> {
   const { defaultUsername, defaultPassword } = getRequiredProvisioningDefaults();
   const replyTopic = `locker/provisioning/reply/${options.clientId}`;
@@ -79,6 +45,8 @@ export async function provisionDevice(options: {
     replyTopic,
     registerTopic,
     options.clientId,
+    options.timer,
+    options.log ?? noopLogger,
   );
 
   options.credentialStore.saveCredentials(credentials);
@@ -90,11 +58,13 @@ function waitForProvisioningReply(
   replyTopic: string,
   registerTopic: string,
   clientId: string,
+  timer: TimerPort,
+  log: LoggerPort,
 ): Promise<DeviceCredentials> {
   return new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => {
+    const cancelTimeout = timer.after(30_000, () => {
       reject(new Error('Provisioning timed out'));
-    }, 30_000);
+    });
 
     transport.onMessage((topic, payload) => {
       if (topic !== replyTopic) {
@@ -104,7 +74,7 @@ function waitForProvisioningReply(
       try {
         const response = parseProvisioningResponse(JSON.parse(payload.toString()));
 
-        clearTimeout(timeout);
+        cancelTimeout();
 
         if (response.status === 'success') {
           resolve({
@@ -117,9 +87,9 @@ function waitForProvisioningReply(
 
         reject(new Error(response.message));
       } catch (error) {
-        clearTimeout(timeout);
+        cancelTimeout();
         if (error instanceof MqttSchemaValidationError) {
-          logger.error('Malformed provisioning response', {
+          log.error('Malformed provisioning response', {
             topic: replyTopic,
             validationErrors: error.validationErrors,
           });

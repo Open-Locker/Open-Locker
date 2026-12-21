@@ -1,5 +1,6 @@
 ---
 import { LINKS } from '../config/links';
+import ThemeSwitch from './ThemeSwitch.astro';
 import { getLocaleFromUrl, localizePath, useTranslations, type Locale } from '../i18n';
 
 type Props = {
@@ -7,7 +8,8 @@ type Props = {
 };
 
 const { locale = getLocaleFromUrl(Astro.url) } = Astro.props;
-const t = useTranslations(locale).footer;
+const dict = useTranslations(locale);
+const t = dict.footer;
 
 const blogPath = localizePath('/blog/', locale);
 const imprintPath = localizePath('/imprint/', locale);
@@ -15,7 +17,7 @@ const privacyPath = localizePath('/privacy-policy/', locale);
 ---
 
 <footer class="border-t border-line bg-surface">
-	<div class="mx-auto grid max-w-6xl gap-8 px-4 py-10 md:grid-cols-3">
+	<div class="mx-auto grid max-w-6xl gap-8 px-4 py-10 md:grid-cols-2 lg:grid-cols-4">
 		<div class="space-y-3">
 			<div class="flex items-center gap-3">
 				<img src="/logo-open-locker.svg" alt="" class="h-9 w-9" width="36" height="36" />
@@ -50,6 +52,32 @@ const privacyPath = localizePath('/privacy-policy/', locale);
 						Discord
 					</a>
 				</li>
+				<li>
+					<a
+						class="hover:text-fg underline-offset-4 hover:underline"
+						href={LINKS.openCode}
+						target="_blank"
+						rel="noreferrer"
+					>
+						openCode
+					</a>
+				</li>
+			</ul>
+		</div>
+
+		<div class="space-y-2 text-sm">
+			<p class="font-semibold text-fg">{t.appLabel}</p>
+			<ul class="space-y-1 text-fg-soft">
+				<li>
+					<a class="hover:text-fg underline-offset-4 hover:underline" href={LINKS.appStore} target="_blank" rel="noreferrer">
+						App Store (iOS)
+					</a>
+				</li>
+				<li>
+					<a class="hover:text-fg underline-offset-4 hover:underline" href={LINKS.googlePlay} target="_blank" rel="noreferrer">
+						Google Play (Android)
+					</a>
+				</li>
 			</ul>
 		</div>
 
@@ -65,9 +93,15 @@ const privacyPath = localizePath('/privacy-policy/', locale);
 	<div class="border-t border-line">
 		<div class="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-sm text-fg-muted md:flex-row md:items-center md:justify-between">
 			<p>© {new Date().getFullYear()} Open Locker</p>
-			<p>
-				{t.builtWith}
-			</p>
+			<div class="flex flex-col gap-2 md:flex-row md:items-center md:gap-6">
+				<p>
+					{t.builtWith}
+				</p>
+				<div class="flex items-center gap-2">
+					<ThemeSwitch />
+					<span aria-hidden="true">{dict.nav.themeSwitchLabel}</span>
+				</div>
+			</div>
 		</div>
 	</div>
 </footer>

@@ -3,16 +3,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test, type TestContext } from 'node:test';
-import {
-  DEFAULT_MQTT_BROKER_URL,
-  getOrCreateClientId,
-  provisionDevice,
-} from '../../src/application/provision-device';
+import { DEFAULT_MQTT_BROKER_URL, provisionDevice } from '../../src/application/provision-device';
+import { getOrCreateClientId } from '../../src/infrastructure/client-id';
 import {
   MqttSchemaValidationError,
   parseProvisioningResponse,
 } from '../../src/domain/mqtt-parsing';
 import { PersistentStateCorruptedError } from '../../src/infrastructure/file-persistence';
+import { systemTimer } from '../../src/infrastructure/scheduler';
 import type { CredentialStorePort, DeviceCredentials } from '../../src/ports/config.port';
 import type { MessageTransportPort, MqttTransportSettings } from '../../src/ports/mqtt.port';
 import { assertMatchesSchema, readAsyncApiExample } from '../contract/jsonSchema';
@@ -182,6 +180,7 @@ test('provisionDevice saves credentials from a pre-locker_uuid backend reply', a
       clientId: 'prov-client-1',
       provisioningToken: 'token-1',
       credentialStore,
+      timer: systemTimer,
     });
 
     setImmediate(() => {
@@ -249,6 +248,7 @@ test('provisionDevice rejects contract-shaped error reply', async () => {
       clientId: 'prov-client-1',
       provisioningToken: 'token-1',
       credentialStore: new FakeCredentialStore(),
+      timer: systemTimer,
     });
 
     setImmediate(() => {
@@ -298,6 +298,7 @@ test('provisionDevice keeps an opaque username and its locker uuid apart', async
       clientId: 'prov-client-2',
       provisioningToken: 'token-2',
       credentialStore,
+      timer: systemTimer,
     });
 
     setImmediate(() => {
@@ -326,6 +327,51 @@ test('provisionDevice keeps an opaque username and its locker uuid apart', async
     } else {
       process.env.MQTT_DEFAULT_USERNAME = previousUsername;
     }
+    if (previousPassword === undefined) {
+      delete process.env.MQTT_DEFAULT_PASSWORD;
+    } else {
+      process.env.MQTT_DEFAULT_PASSWORD = previousPassword;
+    }
+  }
+});
+
+test('provisionDevice times out when the injected timer fires before a reply', async () => {
+  const previousUsername = process.env.MQTT_DEFAULT_USERNAME;
+  const previousPassword = process.env.MQTT_DEFAULT_PASSWORD;
+  process.env.MQTT_DEFAULT_USERNAME = 'default-user';
+  process.env.MQTT_DEFAULT_PASSWORD = 'default-password';
+
+  const credentialStore = new FakeCredentialStore();
+  const requestedDelays: number[] = [];
+
+  try {
+    await assert.rejects(
+      provisionDevice({
+        transport: new FakeMessageTransport(),
+        brokerUrl: 'mqtt://localhost',
+        clientId: 'prov-client-timeout',
+        provisioningToken: 'token-timeout',
+        credentialStore,
+        timer: {
+          after(delayMs, fn) {
+            requestedDelays.push(delayMs);
+            queueMicrotask(fn);
+            return () => {};
+          },
+          every: () => () => {},
+        },
+      }),
+      /Provisioning timed out/,
+    );
+    assert.deepEqual(requestedDelays, [30_000]);
+    assert.equal(credentialStore.isProvisioned(), false);
+  } finally {
+    if (previousUsername === undefined) {
+      delete process.env.MQTT_DEFAULT_USERNAME;
+    } else {
+      process.env.MQTT_DEFAULT_USERNAME = previousUsername;
+    }
+
     if (previousPassword === undefined) {
       delete process.env.MQTT_DEFAULT_PASSWORD;
     } else {

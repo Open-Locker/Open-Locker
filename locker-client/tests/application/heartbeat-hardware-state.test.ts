@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { HeartbeatUseCase } from '../../src/application/state-publishing';
+import type { TimerPort } from '../../src/ports/config.port';
 import type { ConnectionState } from '../../src/ports/locker-bus.port';
 import type { CommandResponseBody, OutboundMqttPort } from '../../src/ports/mqtt.port';
 import { assertMatchesSchema } from '../contract/jsonSchema';
@@ -22,6 +23,24 @@ function createCapturingOutbound(): {
   };
 }
 
+/** Records the repeating callback so a test can run a tick without waiting. */
+function createManualTimer(): { timer: TimerPort; tick: () => void; isRunning: () => boolean } {
+  let callback: (() => void) | null = null;
+  return {
+    timer: {
+      after: () => () => {},
+      every(_intervalMs, fn) {
+        callback = fn;
+        return () => {
+          callback = null;
+        };
+      },
+    },
+    tick: () => callback?.(),
+    isRunning: () => callback !== null,
+  };
+}
+
 function busReporting(state: ConnectionState) {
   return { getConnectionState: () => state };
 }
@@ -32,6 +51,7 @@ test('a reachable bus is reported as connected on the heartbeat', async () => {
     outbound,
     'locker/test/state/heartbeat',
     60_000,
+    createManualTimer().timer,
     undefined,
     busReporting('connected'),
   );
@@ -49,6 +69,7 @@ test('an unreachable bus is reported while the device keeps heartbeating', async
     outbound,
     'locker/test/state/heartbeat',
     60_000,
+    createManualTimer().timer,
     undefined,
     busReporting('disconnected'),
   );
@@ -64,13 +85,33 @@ test('an unreachable bus is reported while the device keeps heartbeating', async
 
 test('no hardware source means the field is omitted, not guessed', async () => {
   const { outbound, published } = createCapturingOutbound();
-  const heartbeat = new HeartbeatUseCase(outbound, 'locker/test/state/heartbeat', 60_000);
+  const heartbeat = new HeartbeatUseCase(
+    outbound,
+    'locker/test/state/heartbeat',
+    60_000,
+    createManualTimer().timer,
+  );
 
   heartbeat.start();
   heartbeat.stop();
   await Promise.resolve();
 
   assert.equal('modbus_connected' in (published[0] ?? {}), false);
+});
+
+test('the heartbeat publishes on each timer tick until it stops', async () => {
+  const { outbound, published } = createCapturingOutbound();
+  const { timer, tick, isRunning } = createManualTimer();
+  const heartbeat = new HeartbeatUseCase(outbound, 'locker/test/state/heartbeat', 60_000, timer);
+
+  heartbeat.start();
+  tick();
+  tick();
+  await Promise.resolve();
+  assert.equal(published.length, 3);
+
+  heartbeat.stop();
+  assert.equal(isRunning(), false);
 });
 
 test('a heartbeat carrying hardware state still matches the AsyncAPI schema', () => {

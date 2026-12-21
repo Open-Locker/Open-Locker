@@ -6,12 +6,13 @@ export const de = {
 		homeAriaLabel: 'Open Locker Startseite',
 		tagline: 'Smarte Open-Source-Schließfächer',
 		navAriaLabel: 'Hauptmenü',
-		start: 'Start',
 		blog: 'Blog',
 		docs: 'Dokumentation',
 		join: 'Mitmachen',
 		pricing: 'Kosten',
 		contact: 'Kontakt',
+		login: 'Login',
+		loginTitle: 'Login für die gehostete Instanz (open-locker.cloud). Selbst gehostete Instanzen haben ihren eigenen Login.',
 		switchLabel: 'Sprache wechseln',
 		themeSwitchLabel: 'Dunkler Modus',
 		githubAriaLabel: 'Open Locker auf GitHub',
@@ -23,13 +24,13 @@ export const de = {
 		discordAriaLabel: 'Discord öffnen',
 	},
 	home: {
-		seoTitle: 'Open Locker — Open Source Software und Bauanleitungen für Schließfächer',
+		seoTitle: 'Open Locker — Smarte Schließfächer, offen und bezahlbar',
 		seoDescription:
-			'Open Locker ist ein Open Source Projekt für Software und Hardwarebaupläne von öffentlichen Schließfächern zum Lagern und Teilen von Gegenständen.',
-		kicker: 'Ein Mitwirkprojekt der Smart City Hameln-Pyrmont',
-		heroTitle: 'Der smarte Schrank für alle.',
+			'Open-Source-Software und offene Hardware für smarte Schließfächer: Vorhandene Schränke umrüsten und selbst betreiben oder von uns in Deutschland hosten lassen.',
+		kicker: 'Open-Source-Schließfachsystem',
+		heroTitle: 'Smarte Schließfächer. Offen und bezahlbar.',
 		heroLead:
-			'Eine Open Source Toolbox, um kostengünstige, digitale Schließfachsysteme selbst zu bauen, zu teilen und zu verwalten.',
+			'Software und Hardware sind Open Source. Ihr rüstet vorhandene Schränke um und betreibt alles selbst oder lasst es von uns hosten.',
 		learnMore: 'Mehr erfahren',
 		startBuilding: 'Losbauen',
 		asideTitle: 'Das ist drin:',
@@ -70,6 +71,12 @@ export const de = {
 		createIssue: 'Issue erstellen',
 		openDiscordAria: 'Discord öffnen',
 		openGithubAria: 'GitHub öffnen',
+	},
+	app: {
+		title: 'Die Open Locker App',
+		lead: 'Fächer direkt vom Smartphone öffnen, für iOS und Android. Die App funktioniert mit der gehosteten Instanz und mit eurer eigenen: Den Server stellt ihr in der App um.',
+		appStoreAlt: 'Laden im App Store',
+		googlePlayAlt: 'Jetzt bei Google Play',
 	},
 	projectOverview: {
 		title: 'Was ist Open Locker?',
@@ -124,6 +131,8 @@ export const de = {
 		title: 'Keine Lust auf selber hosten?',
 		lead: 'Wenn ihr Open Locker nicht selbst betreiben wollt, aber trotzdem von den Vorteilen (Open Source, Anpassbarkeit, Transparenz) profitieren möchtet, hosten wir das zentrale Backend für euch in Deutschland und auf Ökostrom. Damit reduziert ihr Betriebsaufwand und unterstützt direkt die Weiterentwicklung des Projekts.',
 		contact: 'Kontakt aufnehmen',
+		login: 'Zum Login',
+		loginNote: 'Schon Kunde? Der Login führt zur gehosteten Instanz auf open-locker.cloud. Wenn ihr Open Locker selbst betreibt, meldet ihr euch bei eurer eigenen Instanz an.',
 		items: [
 			{ title: 'Zentrales Backend', text: 'Wir hosten das Backend für euch, damit ihr nicht bei null anfangen müsst.' },
 			{
@@ -210,6 +219,7 @@ export const de = {
 		tagline: 'Open Source Software und Hardwarebaupläne für Schließfächer.',
 		projectLabel: 'Projekt',
 		legalLabel: 'Rechtliches',
+		appLabel: 'App',
 		blog: 'Blog',
 		imprint: 'Impressum',
 		privacy: 'Datenschutz',

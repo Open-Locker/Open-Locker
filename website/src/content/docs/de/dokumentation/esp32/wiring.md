@@ -63,8 +63,8 @@ Der Build lehnt Strapping-, Flash-, Input-only-, Konsolen- und RS485-Pins ab.
   also USB den ESP32 versorgen. Vor dem gleichzeitigen Anschluss von USB und Spannungswandler die Dokumentation
   des Boards prüfen.
 - **RS485-Wandler:** 3V3 des ESP32 versorgt den XY-485.
-- **Freilaufdioden:** Die [Hardwareliste](/de/dokumentation/hardware/) empfiehlt beim Raspberry-Pi-Aufbau
-  eine 1N4007 an jedem 12-V-Schloss. Ob dieses Panel sie braucht, wurde nicht getestet.
+- **Freilaufdioden:** Ob dieses Panel eine 1N4007 an jedem 12-V-Schloss braucht, wurde nicht getestet.
+  Die [Hardwareliste](/de/dokumentation/hardware/) enthält sie nicht.
 
 ## Vor dem Einschalten
 

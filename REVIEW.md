@@ -45,8 +45,7 @@ Report at most five Nits per review. Keep the five that help the most.
   `locker-client/`, and the Conventional Commits format of commit messages and
   PR titles.
 - The content of generated or vendored files: `generatedApi.ts`, `*.lock`,
-  `pnpm-lock.yaml`, `locker-backend/public/build/` and KiCad files under
-  `hardware/`.
+  `pnpm-lock.yaml` and `locker-backend/public/build/`.
 - Missing new documentation in a code PR. New docs go in a separate docs PR.
 - Problems in lines the PR does not touch, unless the PR makes them worse.
   Report those as Pre-existing.

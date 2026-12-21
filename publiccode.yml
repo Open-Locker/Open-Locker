@@ -39,13 +39,14 @@ description:
       Kommunen, Organisationen und Communities physische Gegenstände sicher
       ausleihen, lagern und teilen können. Das Monorepo umfasst Cloud-Dienste
       (Laravel-API mit Admin-Oberfläche), eine React-Native-App, einen
-      MQTT-zu-Modbus-Controller für den Raspberry Pi vor Ort, Dokumentation,
-      eine öffentliche Website und Hardware-Referenzdesigns.
+      MQTT-zu-RS485-Controller für den Raspberry Pi vor Ort, Dokumentation,
+      eine öffentliche Website und 3D-Modelle für den Schrank.
 
       Nutzerinnen und Nutzer sehen zugängliche Fächer, pflegen Inhaltsnotizen und
       können Öffnungen anfordern. Das Backend autorisiert Vorgänge, protokolliert
       sie per Event Sourcing und steuert die Hardware über MQTT. Nur der
-      locker-client am Standort spricht Modbus RTU mit den Relaisplatinen.
+      locker-client am Standort, oder auf Bench-Aufbauten die ESP32-Firmware,
+      spricht per RS485 mit den Schlosspanels.
       Live-Updates zu Türstatus und Notizen erreichen die App über Laravel Reverb.
 
       Das Projekt entstand im Landkreis Hameln-Pyrmont zum Ausleihen von
@@ -56,8 +57,8 @@ description:
     features:
       - Mobile App für Fächer, Notizen und Öffnungsanfragen
       - Event-sourced Laravel-API mit MQTT und Admin-Panel
-      - Raspberry-Pi-Client für MQTT und Modbus RTU
-      - KiCad-Hardware und Simulator für Entwicklung ohne Gerät
+      - Raspberry-Pi-Client für MQTT und RS485-Schlosspanels
+      - 3D-Modelle für den Schrank und Simulator für Entwicklung ohne Gerät
       - Dokumentation, ADRs und live OpenAPI-Vertrag
     documentation: "https://open-locker.org/"
   en:
@@ -69,14 +70,14 @@ description:
       Open-Locker is an open IoT platform for lockers that helps municipalities,
       organizations, and communities lend, store, and share physical items
       securely. The monorepo includes cloud services (a Laravel API with an admin
-      panel), a React Native mobile app, an on-site MQTT-to-Modbus controller for
-      Raspberry Pi, documentation, a public website, and hardware reference
-      designs.
+      panel), a React Native mobile app, an on-site MQTT-to-RS485 controller for
+      Raspberry Pi, documentation, a public website, and 3D models for the
+      cabinet.
 
       People discover accessible compartments, maintain content notes, and request
       opens. The backend authorizes operations, records them with event sourcing,
-      and sends hardware commands over MQTT. Only the locker-client on site speaks
-      Modbus RTU to relay boards. Live door state and note updates reach the app
+      and sends hardware commands over MQTT. Only the locker-client on site, or the
+      ESP32 firmware on bench builds, talks to the RS485 lock panels. Live door state and note updates reach the app
       through Laravel Reverb.
 
       The project started in Hameln-Pyrmont county for lending equipment such as
@@ -87,8 +88,8 @@ description:
     features:
       - Mobile app for compartments, notes, and open requests
       - Event-sourced Laravel API with MQTT and admin panel
-      - Raspberry Pi client for MQTT and Modbus RTU
-      - KiCad hardware designs and a hardware-free simulator
+      - Raspberry Pi client for MQTT and RS485 lock panels
+      - 3D models for the cabinet and a hardware-free simulator
       - Documentation, ADRs, and a live OpenAPI contract
     documentation: "https://open-locker.org/"
 legal:

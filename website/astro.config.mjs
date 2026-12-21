@@ -52,6 +52,11 @@ export default defineConfig({
 					items: [
 						'dokumentation/hardware',
 						{
+							label: 'Raspberry Pi controller',
+							translations: { de: 'Raspberry-Pi-Controller' },
+							items: [{ autogenerate: { directory: 'dokumentation/raspberry-pi' } }],
+						},
+						{
 							label: 'ESP32 controller',
 							translations: { de: 'ESP32-Controller' },
 							items: [{ autogenerate: { directory: 'dokumentation/esp32' } }],

@@ -82,10 +82,10 @@ Schlösser für das eigene Netzteil spezifiziert sind, und bei einem anderen Pan
 
 ## Gemeinsame Schrankteile
 
-Kabel, Aderendhülsen, Stecker und Verbindungsplatinen sind die der
-[gemeinsamen Komponenten](/de/dokumentation/hardware/). Das dort aufgeführte Waveshare-Relaisboard und
-die Raspberry-Pi-Teile entfallen: Das Schlosspanel ersetzt sie. Ob die 12-V-Schlösser und die
-1N4007-Freilaufdioden aus dieser Liste zu diesem Panel passen, wurde nicht getestet.
+Schlosspanel, Schlösser, Kabel, Aderendhülsen und Stecker sind die der
+[gemeinsamen Komponenten](/de/dokumentation/hardware/#gemeinsame-komponenten). Die
+[ESP32-spezifischen Komponenten](/de/dokumentation/hardware/#esp32-spezifische-komponenten)
+nennen die Teile, die das Team aktuell bestellt, mit Beispiel-Links.
 
 ## Benötigtes Werkzeug
 

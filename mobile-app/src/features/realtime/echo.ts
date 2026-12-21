@@ -3,7 +3,11 @@ import * as PusherNS from 'pusher-js';
 import type { ChannelAuthorizationData } from 'pusher-js/types/src/core/auth/options';
 
 import { getApiBaseUrl } from '@/src/api/baseUrl';
-import type { IdentifyApiResponse } from '@/src/store/generatedApi';
+import type {
+  CompartmentOpenStatus,
+  GetCompartmentsAccessibleApiResponse,
+  IdentifyApiResponse,
+} from '@/src/store/generatedApi';
 
 // pusher-js's React Native build exports the client as a NAMED `Pusher` export
 // (`module.exports.Pusher = ...`), while the web/node builds use the default
@@ -16,9 +20,13 @@ const Pusher = ((PusherNS as { Pusher?: unknown }).Pusher ??
 /** Public Reverb settings the selected server advertises in `GET /identify` (ADR-0087). */
 export type AdvertisedReverbConfig = NonNullable<IdentifyApiResponse['realtime']>;
 
+/** Door state as the REST API types it for a compartment. */
+type CompartmentDoorState =
+  GetCompartmentsAccessibleApiResponse['locker_banks'][number]['compartments'][number]['door_state'];
+
 export type CompartmentDoorStateUpdatedPayload = {
   compartment_id: string;
-  door_state: string;
+  door_state: CompartmentDoorState;
   door_state_changed_at: string | null;
 };
 
@@ -35,7 +43,7 @@ export type CompartmentNoteUpdatedPayload = {
 export type CompartmentOpenStatusUpdatedPayload = {
   command_id: string;
   compartment_id: string;
-  status: string;
+  status: CompartmentOpenStatus['state'];
   error_code: string | null;
   message: string | null;
   compartment_number: number | null;

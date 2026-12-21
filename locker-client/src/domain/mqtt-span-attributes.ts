@@ -1,5 +1,5 @@
-import type { SpanAttributes } from '../ports/tracing.port';
 import {
+  type SpanAttributes,
   ACTION,
   COMMAND_ID,
   COMPARTMENT_NUMBER,

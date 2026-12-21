@@ -6,6 +6,10 @@
  * Nothing here may carry credentials or a provisioning token.
  */
 
+export type SpanAttributeValue = string | number | boolean | undefined;
+
+export type SpanAttributes = Record<string, SpanAttributeValue>;
+
 /** Messaging system name; constant for this application. */
 export const MESSAGING_SYSTEM = 'messaging.system';
 

@@ -1,0 +1,46 @@
+---
+import Smartphone from '@lucide/astro/icons/smartphone';
+import { LINKS } from '../config/links';
+import { getLocaleFromUrl, useTranslations, type Locale } from '../i18n';
+
+type Props = {
+	locale?: Locale;
+};
+
+const { locale = getLocaleFromUrl(Astro.url) } = Astro.props;
+const t = useTranslations(locale).app;
+---
+
+<section id="app" class="border-b border-line bg-surface-muted scroll-mt-24">
+	<div class="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 md:flex-row md:items-center md:justify-between md:py-12">
+		<div class="flex max-w-2xl items-start gap-4">
+			<span class="mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-inverse text-on-inverse" aria-hidden="true">
+				<Smartphone size={22} />
+			</span>
+			<div class="space-y-2">
+				<h2 class="text-2xl font-semibold tracking-tight text-fg">{t.title}</h2>
+				<p class="text-fg-soft">{t.lead}</p>
+			</div>
+		</div>
+
+		<div class="flex flex-wrap items-center gap-3">
+			<a
+				href={LINKS.appStore}
+				target="_blank"
+				rel="noreferrer"
+				class="inline-flex rounded-lg focus-visible:ring-2 focus-visible:ring-blue-600"
+			>
+				<img src={`/badges/app-store-${locale}.svg`} alt={t.appStoreAlt} width="150" height="50" class="h-[50px] w-auto" loading="lazy" decoding="async" />
+			</a>
+			<a
+				href={LINKS.googlePlay}
+				target="_blank"
+				rel="noreferrer"
+				class="inline-flex rounded-lg focus-visible:ring-2 focus-visible:ring-blue-600"
+			>
+				<!-- Google's PNG includes its own clear space; the negative margin lines the visible badge up with Apple's. -->
+				<img src={`/badges/google-play-${locale}.png`} alt={t.googlePlayAlt} width="181" height="70" class="-my-[10px] h-[70px] w-auto" loading="lazy" decoding="async" />
+			</a>
+		</div>
+	</div>
+</section>

@@ -25,9 +25,10 @@ builds the release notes from it.
    sections of `.github/pull_request_template.md`, in that order:
    - **Closes #n** on the first line, or `Refs #n` when the PR does not
      finish the issue.
-   - **Summary**: what changes and why, in a few sentences, plus the smallest
-     view that makes it clear: a `diff` sketch of the changed structure, a call
-     tree, a file tree or a Mermaid diagram. One view is usually enough.
+   - **Summary**: what changes and why, in a few sentences. Add a diagram
+     only when it shows what the diff cannot: a Mermaid flow across
+     components, or a state chart for a behavior change. Do not restate the
+     diff in a `diff` block, a file tree or a call tree.
    - **Evidence**: before and after. Prefer a test that fails before and
      passes after, then command output, then screenshots for UI changes.
    - **Decision record**: tick one box. Link the Full ADR PR, or write the
