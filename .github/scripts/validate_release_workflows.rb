@@ -322,7 +322,11 @@ def validate_mobile_workflow
   assert(triggers.key?('workflow_dispatch'), 'mobile workflow must support manual preview builds')
   expected_group = "${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/mobile-v') && 'mobile-store' || format('mobile-preview-{0}', github.ref) }}"
   assert(concurrency.fetch('group') == expected_group, 'mobile workflow must serialize complete store runs')
-  assert(concurrency.fetch('cancel-in-progress') == false, 'mobile store runs must never cancel in-progress releases')
+  # Only pull request previews may cancel. Tag and main runs are not pull requests.
+  assert(
+    [false, "${{ github.event_name == 'pull_request' }}"].include?(concurrency.fetch('cancel-in-progress')),
+    'mobile store runs must never cancel in-progress releases',
+  )
 
   %w[release-gate release-quality].each do |job_name|
     assert(

@@ -85,7 +85,7 @@ jobs:
     permissions:
       contents: read
     outputs:
-      changed: ${{ steps.compare.outputs.changed }}
+      changed: ${{ steps.config.outputs.changed == 'true' && 'true' || steps.fingerprint.outputs.changed }}
     steps:
       - name: Checkout pull request
         uses: actions/checkout@v7
@@ -98,12 +98,27 @@ jobs:
           ref: ${{ github.event.pull_request.base.sha }}
           path: base
 
+      # The fingerprint does not cover the build profiles or this workflow.
+      - name: Compare build configuration
+        id: config
+        run: |
+          for file in mobile-app/eas.json .github/workflows/mobile-app-build.yml; do
+            if ! cmp -s "base/${file}" "head/${file}"; then
+              echo "::notice::${file} changed, so the native builds run."
+              echo "changed=true" >> "${GITHUB_OUTPUT}"
+              exit 0
+            fi
+          done
+          echo "changed=false" >> "${GITHUB_OUTPUT}"
+
       - name: Setup pnpm
+        if: steps.config.outputs.changed == 'false'
         uses: pnpm/action-setup@v6
         with:
           version: 9
 
       - name: Setup Node.js
+        if: steps.config.outputs.changed == 'false'
         uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -113,21 +128,13 @@ jobs:
             base/mobile-app/pnpm-lock.yaml
 
       - name: Compare native fingerprints
-        id: compare
+        id: fingerprint
+        if: steps.config.outputs.changed == 'false'
         # app.config.ts depends on the variant. Fingerprint the variant that the
         # preview and ios-simulator profiles of eas.json build.
         env:
           APP_VARIANT: preview
         run: |
-          # The fingerprint does not cover the build profiles or this workflow.
-          for file in mobile-app/eas.json .github/workflows/mobile-app-build.yml; do
-            if ! cmp -s "base/${file}" "head/${file}"; then
-              echo "::notice::${file} changed, so the native builds run."
-              echo "changed=true" >> "${GITHUB_OUTPUT}"
-              exit 0
-            fi
-          done
-
           for side in base head; do
             cd "${GITHUB_WORKSPACE}/${side}/mobile-app"
             pnpm install --frozen-lockfile
