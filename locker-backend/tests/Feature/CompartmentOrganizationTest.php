@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Enums\OrganizationRole;
+use App\Enums\Permission;
 use App\Models\Compartment;
 use App\Models\LockerBank;
 use App\Models\Organization;
 use App\Models\User;
+use App\Services\OrganizationContext;
 use App\Services\OrganizationMembershipService;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -73,6 +75,22 @@ class CompartmentOrganizationTest extends TestCase
             // PostgreSQL SQLSTATE 23503: foreign key violation.
             $this->assertSame('23503', $exception->getCode());
         }
+    }
+
+    public function test_an_organization_admin_cannot_configure_a_compartment_of_another_organization(): void
+    {
+        $compartmentOfDefault = Compartment::factory()->create();
+        app(OrganizationContext::class)->set($this->organizationB);
+
+        $this->assertFalse($this->adminB->can(Permission::LockerBankConfigure->value, $compartmentOfDefault));
+    }
+
+    public function test_the_organization_of_the_compartment_wins_over_the_context(): void
+    {
+        $compartmentOfB = $this->compartmentOfB();
+        app(OrganizationContext::class)->set($this->defaultOrganization());
+
+        $this->assertTrue($this->adminB->can(Permission::LockerBankConfigure->value, $compartmentOfB));
     }
 
     /**

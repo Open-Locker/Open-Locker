@@ -7,6 +7,7 @@ namespace App\Providers;
 use App\Enums\OrganizationRole;
 use App\Enums\Permission;
 use App\Enums\Role;
+use App\Models\Compartment;
 use App\Models\LockerBank;
 use App\Models\User;
 use App\Services\OrganizationContext;
@@ -63,7 +64,7 @@ class AuthorizationServiceProvider extends ServiceProvider
     private function organizationIdFor(array $arguments): ?int
     {
         foreach ($arguments as $argument) {
-            if ($argument instanceof LockerBank) {
+            if ($argument instanceof LockerBank || $argument instanceof Compartment) {
                 return (int) $argument->organization_id;
             }
         }
