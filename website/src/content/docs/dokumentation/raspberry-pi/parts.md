@@ -5,7 +5,8 @@ sidebar:
   order: 2
 ---
 
-These are the parts for one cabinet with one RS485 lock panel and up to 8 compartments. Supplier
+These are the parts for one cabinet with one RS485 lock panel. The full list, with larger
+panels, is in the [hardware list](/dokumentation/hardware/). Supplier
 links are examples only, and we have no affiliate relationship with any supplier.
 
 ## Controller parts
@@ -21,20 +22,17 @@ links are examples only, and we have no affiliate relationship with any supplier
 
 | Part | Quantity | Requirement |
 | --- | --- | --- |
-| RS485 lock panel | 1 per bus | 8 channels, DIP-switch address, door feedback. The protocol is in [ADR-0071](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0071-rs485-lock-panel-replies-with-active-feedback.md). The ESP32 bench uses an SY-800R. Others may differ. One panel per bus is supported |
+| RS485 lock panel | 1 or more | SY-800R with 8, 18, 24 or 50 channels, DIP-switch address, door feedback. The protocol is in [ADR-0071](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0071-rs485-lock-panel-replies-with-active-feedback.md). Other panels may differ. One panel per bus is supported. The client accepts several DIP addresses, but several panels on one bus are not measured on hardware yet |
 | Lock with door feedback | 1 per compartment | The panel times the release pulse; the client only sends commands |
 | 12 V DC power supply | 1 per cabinet | Size it for the locks that can release at the same time, plus the panel and the Pi |
 
-The Waveshare `Modbus RTU Relay (D)` board in the
-[hardware list](/dokumentation/hardware/#common-components) is not supported by current client
-images. Use the lock panel in its place.
+Current client images do not support the Waveshare `Modbus RTU Relay (D)` board. Use the lock
+panel in its place.
 
 ## Shared cabinet parts
 
-Wire, ferrules, the DC jack and the GX16 connectors are the ones in the
-[common components](/dokumentation/hardware/#common-components). The connection boards there
-were designed for the Waveshare relay board. Whether the 1N4007 flyback diodes in that list
-suit this panel has not been tested.
+Wire, cable duct, ferrules, the DC jack and the GX16 connectors are the ones in the
+[common components](/dokumentation/hardware/#common-components).
 
 ## Tools you need
 

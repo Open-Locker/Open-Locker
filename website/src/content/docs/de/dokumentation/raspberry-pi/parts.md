@@ -5,7 +5,8 @@ sidebar:
   order: 2
 ---
 
-Das sind die Teile für einen Schrank mit einem RS485-Schlosspanel und bis zu 8 Fächern. Die
+Das sind die Teile für einen Schrank mit einem RS485-Schlosspanel. Die vollständige Liste, auch
+mit größeren Panels, steht in der [Hardware-Liste](/de/dokumentation/hardware/). Die
 Händler-Links sind nur Beispiele, und mit keinem Händler besteht eine Affiliate-Beziehung.
 
 ## Controller-Teile
@@ -21,20 +22,17 @@ Händler-Links sind nur Beispiele, und mit keinem Händler besteht eine Affiliat
 
 | Teil | Anzahl | Anforderung |
 | --- | --- | --- |
-| RS485-Schlosspanel | 1 pro Bus | 8 Kanäle, Adresse per DIP-Schalter, Türrückmeldung. Das Protokoll steht in [ADR-0071](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0071-rs485-lock-panel-replies-with-active-feedback.md). Der ESP32-Prüfaufbau nutzt ein SY-800R. Andere können abweichen. Unterstützt ist ein Panel pro Bus |
+| RS485-Schlosspanel | 1 oder mehr | SY-800R mit 8, 18, 24 oder 50 Kanälen, Adresse per DIP-Schalter, Türrückmeldung. Das Protokoll steht in [ADR-0071](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0071-rs485-lock-panel-replies-with-active-feedback.md). Andere Panels können abweichen. Unterstützt ist ein Panel pro Bus. Der Client akzeptiert mehrere DIP-Adressen, aber mehrere Panels an einem Bus sind noch nicht auf Hardware gemessen |
 | Schloss mit Türrückmeldung | 1 pro Fach | Das Panel taktet den Freigabeimpuls; der Client sendet nur Kommandos |
 | 12-V-Netzteil | 1 pro Schrank | Für die Schlösser auslegen, die gleichzeitig freigeben können, plus Panel und Pi |
 
-Das Waveshare-Board `Modbus RTU Relay (D)` aus der
-[Hardware-Liste](/de/dokumentation/hardware/#gemeinsame-komponenten) unterstützen aktuelle
-Client-Images nicht. An seiner Stelle das Schlosspanel verwenden.
+Aktuelle Client-Images unterstützen das Waveshare-Board `Modbus RTU Relay (D)` nicht. An seiner
+Stelle das Schlosspanel verwenden.
 
 ## Gemeinsame Schrankteile
 
-Kabel, Aderendhülsen, DC-Buchse und GX16-Stecker sind die aus den
-[gemeinsamen Komponenten](/de/dokumentation/hardware/#gemeinsame-komponenten). Die Connection
-Boards dort wurden für das Waveshare-Relaisboard entworfen. Ob die 1N4007-Freilaufdioden aus dieser
-Liste zu diesem Panel passen, ist nicht getestet.
+Kabel, Kabelkanal, Aderendhülsen, DC-Buchse und GX16-Stecker sind die aus den
+[gemeinsamen Komponenten](/de/dokumentation/hardware/#gemeinsame-komponenten).
 
 ## Werkzeug
 

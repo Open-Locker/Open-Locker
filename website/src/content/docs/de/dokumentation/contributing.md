@@ -18,7 +18,7 @@ wöchentlichen [Discord-Treffen](https://discord.gg/rZ74RYKN3H) (dienstags,
 | `locker-backend/` | Laravel-API + Filament-Admin (Event Sourcing) |
 | `mobile-app/` | React-Native-App (Expo, TypeScript) |
 | `locker-client/` | IoT-Client für den Raspberry Pi |
-| `hardware/` | KiCad-Designs |
+| `hardware/` | 3D-Modelle für den Schrank |
 | `website/` | Diese Website inkl. Dokumentation (Astro + Starlight) |
 | `docs/` | Interne Docs und Architecture Decision Records (ADRs) |
 

@@ -15,7 +15,7 @@ hardware is driven exclusively by the locker client.
 When a user opens a compartment in the app:
 
 ```
-App → Backend (HTTPS/REST) → MQTT broker → Locker client → Modbus → Lock
+App → Backend (HTTPS/REST) → MQTT broker → Locker client → RS485 → Lock
 ```
 
 Status updates (e.g. "door opened") travel the same path back and are pushed
@@ -68,8 +68,8 @@ Details and payloads: [App Communication Guide](https://github.com/Open-Locker/O
 - TypeScript/Node service, runs as a Docker container on a **Raspberry Pi**
   at the cabinet
 - Subscribes to commands via MQTT and translates them into serialized
-  **Modbus RTU** signals for Waveshare relay boards
-- Modbus operations are serialized and tolerate unreachable boards — only the
+  **RS485** commands for the lock panels
+- Bus operations are serialized and tolerate unreachable panels — only the
   client talks to the hardware, never the backend directly
 
 A bank can instead be driven by an ESP32 running bench firmware. See

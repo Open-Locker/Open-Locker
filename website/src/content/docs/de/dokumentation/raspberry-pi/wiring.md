@@ -46,8 +46,8 @@ Kanal 1 ist im Admin-Panel **Adresse** `0`, Kanal 2 ist `1` und so weiter.
   an den Pi legen. Ein Pi 4 braucht 5 V bei 3 A; für das eigene Modell die
   [Netzteil-Tabelle](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#power-supply)
   prüfen. Wie der Wandler an den Pi angeschlossen wird, ist für diesen Aufbau noch nicht dokumentiert.
-- **Freilaufdioden:** die [Hardware-Liste](/de/dokumentation/hardware/#gemeinsame-komponenten)
-  empfiehlt eine 1N4007 über jedem 12-V-Schloss. Ob dieses Panel sie braucht, ist nicht getestet.
+- **Freilaufdioden:** Ob dieses Panel eine 1N4007 an jedem 12-V-Schloss braucht, wurde nicht getestet.
+  Die [Hardware-Liste](/de/dokumentation/hardware/) enthält sie nicht.
 
 ## Vor dem Einschalten
 

@@ -23,8 +23,8 @@ headsets.
 | --- | --- |
 | **Backend** | Laravel API with Filament admin panel — the source of truth for data, permissions, and commands |
 | **Mobile app** | React Native app (Expo) for end users: view locker banks and open authorized compartments |
-| **Locker client** | TypeScript service on a Raspberry Pi at the cabinet: receives commands via MQTT and drives an RS485 lock panel |
-| **Hardware** | Blueprints and bill of materials for the electronics (relay boards, locks, wiring) |
+| **Locker client** | TypeScript service on a Raspberry Pi at the cabinet: receives commands via MQTT and drives RS485 lock panels |
+| **Hardware** | Blueprints and bill of materials for the electronics (lock panels, locks, wiring) |
 
 How the parts play together is described in the
 [Architecture](/dokumentation/architecture/).
