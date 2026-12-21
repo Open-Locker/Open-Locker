@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Aggregates\UserRoleAggregate;
+use App\Enums\OrganizationRole;
 use App\Enums\Permission;
 use App\Enums\Role;
 use App\Filament\Resources\CompartmentOpenRequestResource;
@@ -18,10 +19,12 @@ use App\Filament\Resources\UserResource\Pages\EditUser;
 use App\Filament\Resources\UserResource\Pages\ListUsers;
 use App\Filament\Resources\UserResource\RelationManagers\CompartmentAccessesRelationManager;
 use App\Models\Compartment;
+use App\Models\Organization;
 use App\Models\User;
 use App\Services\CompartmentAccessService;
 use App\Services\GroupAccessService;
 use App\Services\LockerService;
+use App\Services\OrganizationMembershipService;
 use App\Services\UserAdministrationService;
 use App\StorableEvents\CompartmentOpenAuthorized;
 use Filament\Actions\EditAction;
@@ -421,6 +424,33 @@ class ManagerAuthorizationTest extends TestCase
         $this->expectException(AuthorizationException::class);
 
         app(UserAdministrationService::class)->sendPasswordResetLink($manager, $admin);
+    }
+
+    /**
+     * An organization admin holds rights that a manager does not have
+     * (locker bank configuration). A manager who could change the email or
+     * reset the password of that admin could take over the account.
+     */
+    public function test_manager_cannot_manage_an_organization_admin(): void
+    {
+        $manager = $this->makeManager();
+        $organization = Organization::query()->create(['name' => 'Stadtwerke', 'slug' => 'stadtwerke']);
+        $organizationAdmin = User::factory()->unverified()->create();
+        app(OrganizationMembershipService::class)->addMember($organization, $organizationAdmin, null, OrganizationRole::Admin);
+
+        $this->actingAs($manager);
+        $this->assertFalse(UserResource::canEdit($organizationAdmin));
+        $this->assertFalse(UserResource::canDelete($organizationAdmin));
+
+        Livewire::actingAs($manager)
+            ->test(EditUser::class, ['record' => $organizationAdmin->getRouteKey()])
+            ->assertActionHidden('sendPasswordResetLink')
+            ->assertActionHidden('sendVerificationEmail')
+            ->assertActionHidden('delete');
+
+        $this->expectException(AuthorizationException::class);
+
+        app(UserAdministrationService::class)->sendPasswordResetLink($manager, $organizationAdmin);
     }
 
     public function test_admin_can_manage_admin_user_records(): void
