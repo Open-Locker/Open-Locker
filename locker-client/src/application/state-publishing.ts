@@ -1,6 +1,6 @@
 import type { CompartmentConfig, DoorState } from '../domain/compartment';
 import type { ActuationLog } from '../domain/door-detection';
-import type { ConfigRepositoryPort } from '../ports/config.port';
+import type { ConfigRepositoryPort, TimerPort } from '../ports/config.port';
 import type { DoorEventPublisherPort } from '../ports/door-events.port';
 import type { LockerBusPort } from '../ports/locker-bus.port';
 import type { OutboundMqttPort } from '../ports/mqtt.port';
@@ -277,7 +277,7 @@ export class PollCompartmentStateUseCase {
 }
 
 export class HeartbeatUseCase {
-  private timer: ReturnType<typeof setInterval> | null = null;
+  private cancelTimer: (() => void) | null = null;
   private readonly startTime = Date.now();
 
   /**
@@ -289,6 +289,7 @@ export class HeartbeatUseCase {
     private readonly outbound: OutboundMqttPort,
     private readonly topic: string,
     private intervalMs: number,
+    private readonly timer: TimerPort,
     private readonly log: LoggerPort = noopLogger,
     private readonly busHealth?: Pick<LockerBusPort, 'getConnectionState'>,
   ) {}
@@ -296,16 +297,14 @@ export class HeartbeatUseCase {
   start(): void {
     this.stop();
     void this.publish();
-    this.timer = setInterval(() => {
+    this.cancelTimer = this.timer.every(this.intervalMs, () => {
       void this.publish();
-    }, this.intervalMs);
+    });
   }
 
   stop(): void {
-    if (this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
-    }
+    this.cancelTimer?.();
+    this.cancelTimer = null;
   }
 
   restart(intervalMs?: number): void {

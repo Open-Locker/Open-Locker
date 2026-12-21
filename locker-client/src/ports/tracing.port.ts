@@ -6,9 +6,9 @@
  * actually configured. The default implementation below does nothing at all.
  */
 
-export type SpanAttributeValue = string | number | boolean | undefined;
+import type { SpanAttributes } from '../domain/trace-attributes';
 
-export type SpanAttributes = Record<string, SpanAttributeValue>;
+export type { SpanAttributes, SpanAttributeValue } from '../domain/trace-attributes';
 
 /**
  * Only the kinds this client emits. `producer`/`consumer` mark the two ends of

@@ -36,7 +36,7 @@ import { logger, setLogTraceContextProvider, shipLogsTo } from '../infrastructur
 import { connectionLostWillOptions } from '../infrastructure/mqtt-will';
 import type { OutboundPublishOptions } from '../ports/mqtt.port';
 import { noopTracing, type TracingPort } from '../ports/tracing.port';
-import { RunAfterCompleteScheduler } from '../infrastructure/scheduler';
+import { RunAfterCompleteScheduler, systemTimer } from '../infrastructure/scheduler';
 import { createWinstonLoggerPort } from '../infrastructure/winston-logger.adapter';
 
 /**
@@ -184,6 +184,7 @@ export function wireSimulatedDevice(options: WireSimulatedDeviceOptions): WiredS
     outbound,
     topics.heartbeat,
     configRepo.getHeartbeatIntervalSeconds() * 1000,
+    systemTimer,
     appLogger,
     bus,
   );
@@ -420,6 +421,8 @@ async function startSimulatedDevice(
       clientId,
       provisioningToken: bank.provisioning_token,
       credentialStore,
+      timer: systemTimer,
+      log: createWinstonLoggerPort(),
     });
   }
 

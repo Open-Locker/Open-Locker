@@ -5,8 +5,9 @@ Closes #
 
 ## Summary
 
-<!-- What changes and why, in a few sentences. Add the smallest view that makes it clear:
-     a diff sketch, a call tree, a file tree or a Mermaid diagram. -->
+<!-- What changes and why, in a few sentences. Add a diagram only when it shows what
+     the diff cannot: a Mermaid flow across components, or a state chart for a
+     behavior change. Do not restate the diff. -->
 
 ## Evidence
 

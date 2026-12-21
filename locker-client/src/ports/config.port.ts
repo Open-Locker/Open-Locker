@@ -38,6 +38,16 @@ export interface ClockPort {
   nowIso(): string;
 }
 
+/**
+ * Plain timers. Domain and application code use this port, not the timer
+ * globals, so tests can run time forward without waiting.
+ * Each method returns a function that cancels the timer.
+ */
+export interface TimerPort {
+  after(delayMs: number, fn: () => void): () => void;
+  every(intervalMs: number, fn: () => void): () => void;
+}
+
 export interface SchedulerPort {
   scheduleAfter(delayMs: number, fn: () => Promise<void>): () => void;
   cancelAll(): void;

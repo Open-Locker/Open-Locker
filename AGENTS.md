@@ -75,6 +75,14 @@ Adapted from [andrej-karpathy-skills](https://github.com/forrestchang/andrej-kar
 - **Goal-driven execution.** Turn the task into a check before you start: "fix
   the bug" becomes "write a test that reproduces it, then make it pass". Loop
   until the check passes.
+- **A correction becomes a check.** When a person corrects an agent, first add
+  a lint rule, a type or a test that catches the mistake. Give a lint rule a
+  message that names the correct pattern. Add a line to `.agents/rules/` only
+  when no check can catch the mistake.
+- **No comments that defend a workaround.** Fix the root cause, or open an
+  issue and link it. The `mobile-app` and `locker-client` linters reject the
+  words "hack", "workaround" and "kludge" in comments. Comments that explain
+  hardware or protocol facts stay.
 
 ## Where agent files live
 

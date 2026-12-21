@@ -13,9 +13,9 @@
     "lint:fix": "oxlint --fix .",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
-    "check": "pnpm run typecheck && pnpm run format:check && pnpm run lint",
+    "check": "pnpm run typecheck && pnpm run format:check && pnpm run lint && pnpm run fallow:boundaries",
     "fallow": "fallow audit",
-    "fallow:boundaries": "fallow dead-code --boundary-violations"
+    "fallow:boundaries": "fallow architecture --boundaries"
   },
   "dependencies": {
     "@opentelemetry/api": "^1.10.0",
