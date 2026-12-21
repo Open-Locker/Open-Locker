@@ -7,6 +7,7 @@ namespace App\Providers;
 use App\Scramble\Transformers\AcceptLanguageHeaderTransformer;
 use App\Scramble\Transformers\AccessibleCompartmentsNullableTransformer;
 use App\Scramble\Transformers\NullableFieldsTransformer;
+use App\Services\OrganizationContext;
 use App\Support\Audit\AuditEventPresenter;
 use App\Support\CaseInsensitiveUserProvider;
 use Carbon\CarbonImmutable;
@@ -36,6 +37,7 @@ class AppServiceProvider extends ServiceProvider
         // Shared per-request so the audit log's actor/compartment/group lookups
         // are memoised across rows when rendering a page.
         $this->app->singleton(AuditEventPresenter::class);
+        $this->app->scoped(OrganizationContext::class);
     }
 
     /**

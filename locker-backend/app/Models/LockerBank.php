@@ -11,11 +11,13 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 /**
  * @property-read string $id
+ * @property int $organization_id
  * @property-read string $name
  * @property-read string|null $location_description
  * @property-read string|null $support_phone
@@ -45,6 +47,7 @@ class LockerBank extends Model
     use HasUuids;
 
     protected $fillable = [
+        'organization_id',
         'name',
         'location_description',
         'support_phone',
@@ -81,6 +84,30 @@ class LockerBank extends Model
         'last_config_sent_at' => 'datetime',
         'last_config_ack_at' => 'datetime',
     ];
+
+    /**
+     * ADR-0067 decision 5: set when the bank is created and recorded on every
+     * provisioning token. A bank never moves to another organization.
+     *
+     * @return BelongsTo<Organization, $this>
+     */
+    public function organization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class);
+    }
+
+    protected static function booted(): void
+    {
+        // Single-organization installations and older code paths create banks
+        // without an owner; they belong to the default organization.
+        static::creating(function (LockerBank $lockerBank): void {
+            if ($lockerBank->getAttribute('organization_id') === null) {
+                $lockerBank->setAttribute('organization_id', Organization::query()
+                    ->where('slug', Organization::DEFAULT_SLUG)
+                    ->value('id'));
+            }
+        });
+    }
 
     /**
      * @return HasMany<Compartment, $this>

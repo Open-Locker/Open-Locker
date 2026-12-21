@@ -9,6 +9,7 @@ use App\Filament\Resources\LockerBankResource;
 use App\Filament\Resources\TermsDocumentVersionResource;
 use App\Filament\Resources\UserResource;
 use App\Filament\Resources\UserResource\Pages\EditUser;
+use App\Models\Organization;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -96,7 +97,7 @@ class FilamentAdminSmokeTest extends TestCase
 
         $response = $this->actingAs($user)->get(route('filament.admin.auth.login'));
 
-        $response->assertRedirect(route('filament.admin.home'));
+        $response->assertRedirect(route('filament.admin.home', ['tenant' => Organization::DEFAULT_SLUG]));
     }
 
     public function test_non_admin_cannot_access_filament_panel(): void

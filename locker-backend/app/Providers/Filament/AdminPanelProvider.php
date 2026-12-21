@@ -6,7 +6,9 @@ namespace App\Providers\Filament;
 
 use App\Filament\Pages\Auth\EditProfile;
 use App\Filament\Resources\CompartmentResource\Pages\ListCompartments;
+use App\Http\Middleware\SetOrganizationContext;
 use App\Http\Middleware\SetPanelLocale;
+use App\Models\Organization;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -14,6 +16,7 @@ use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 use Filament\PanelProvider;
+use Filament\Resources\Resource;
 use Filament\Support\Assets\Js;
 use Filament\Support\Enums\Width;
 use Filament\View\PanelsRenderHook;
@@ -35,11 +38,20 @@ class AdminPanelProvider extends PanelProvider
         // The first administrator comes from ADMIN_EMAIL via `first-admin:create`.
         $panel->default()->id('admin')->path('admin');
 
+        // ADR-0067 decision 16: tenancy is always on, so there is one URL scheme.
+        // Filament's automatic scoping is off: its global scope and creating
+        // observer would also reach projectors. Each scoped resource filters
+        // its own query (decision 17).
+        Resource::scopeToTenant(false);
+
         return $panel
             ->login()
             ->emailVerification()
             ->passwordReset()
             ->profile(EditProfile::class)
+            ->tenant(Organization::class, slugAttribute: 'slug')
+            ->tenantMenu(fn (): bool => (bool) config('organizations.multi_organization'))
+            ->tenantMiddleware([SetOrganizationContext::class], isPersistent: true)
             ->colors([
                 'primary' => [
                     50 => 'oklch(0.97 0.03 263.785)',

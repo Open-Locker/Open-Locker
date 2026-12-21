@@ -5,6 +5,8 @@ appId: com.openlocker.mobileapp.dev
 - inputText: ${EMAIL}
 - tapOn: 'Password'
 - inputText: ${PASSWORD}
+# The keyboard can cover the button on small screens.
+- hideKeyboard
 # The screen title is also "Sign in", so select the button that contains the text.
 - tapOn:
     id: 'button'

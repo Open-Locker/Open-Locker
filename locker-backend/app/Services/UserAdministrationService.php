@@ -54,7 +54,7 @@ class UserAdministrationService
             return true;
         }
 
-        return ! $target->isAdmin();
+        return ! $target->isAdminAnywhere();
     }
 
     /**

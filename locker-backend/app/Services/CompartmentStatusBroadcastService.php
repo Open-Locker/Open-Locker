@@ -11,6 +11,7 @@ use App\Models\CompartmentAccess;
 use App\Models\LockerBank;
 use App\Models\UserGroupCompartmentAccess;
 use App\Models\UserRole;
+use Illuminate\Database\Eloquent\Builder;
 
 class CompartmentStatusBroadcastService
 {
@@ -54,12 +55,14 @@ class CompartmentStatusBroadcastService
         $accessUserIds = CompartmentAccess::query()
             ->whereIn('compartment_id', $compartmentIds)
             ->active()
+            ->tap(fn (Builder $query) => $this->onlyMembersOfTheOwningOrganization($query))
             ->pluck('user_id')
             ->all();
 
         $groupAccessUserIds = UserGroupCompartmentAccess::query()
             ->whereIn('compartment_id', $compartmentIds)
             ->active()
+            ->tap(fn (Builder $query) => $this->onlyMembersOfTheOwningOrganization($query))
             ->pluck('user_id')
             ->all();
 
@@ -69,5 +72,20 @@ class CompartmentStatusBroadcastService
             ->all();
 
         return array_values(array_unique(array_merge($accessUserIds, $groupAccessUserIds, $operationalRoleIds)));
+    }
+
+    /**
+     * ADR-0067 decision 4: a grant counts only in an organization the user
+     * belongs to, the same rule as CompartmentAccessService.
+     *
+     * @param  Builder<CompartmentAccess>|Builder<UserGroupCompartmentAccess>  $query
+     */
+    private function onlyMembersOfTheOwningOrganization(Builder $query): void
+    {
+        $grantTable = $query->getModel()->getTable();
+
+        $query->whereHas('compartment.lockerBank.organization.members', function (Builder $members) use ($grantTable): void {
+            $members->whereColumn('organization_user.user_id', $grantTable.'.user_id');
+        });
     }
 }

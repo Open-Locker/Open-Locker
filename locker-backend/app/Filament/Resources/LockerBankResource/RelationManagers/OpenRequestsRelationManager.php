@@ -80,7 +80,11 @@ class OpenRequestsRelationManager extends RelationManager
             ->filters([
                 Tables\Filters\SelectFilter::make('compartment_id')
                     ->label(__('Compartment'))
-                    ->relationship('compartment', 'number'),
+                    ->relationship(
+                        'compartment',
+                        'number',
+                        fn (Builder $query, self $livewire): Builder => $query->where('locker_bank_id', $livewire->getOwnerRecord()->getKey()),
+                    ),
                 Tables\Filters\Filter::make('failed_only')
                     ->label(__('Failed only'))
                     ->query(fn ($query) => $query->where('status', 'failed')),

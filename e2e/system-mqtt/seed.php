@@ -7,8 +7,11 @@ use App\Enums\LockerFeedbackType;
 use App\Models\Compartment;
 use App\Models\CompartmentAccess;
 use App\Models\LockerBank;
+use App\Models\Organization;
 use App\Models\User;
 use App\Services\LockerProvisioningService;
+use App\Services\OrganizationMembershipService;
+use Illuminate\Support\Facades\Artisan;
 
 require __DIR__.'/bootstrap.php';
 
@@ -34,7 +37,21 @@ $admin = User::factory()->create([
 ]);
 $admin->makeAdmin();
 
+// Walking skeleton (ADR-0067): the bank, its token and the user belong to a
+// second organization, created the way an operator does it.
+config()->set('organizations.multi_organization', true);
+$organizationAdmin = User::factory()->create([
+    'email' => 'e2e-org-admin@example.com',
+    'password' => 'unused-org-admin-password',
+]);
+if (Artisan::call('organizations:create', ['name' => 'E2E Organization', '--slug' => 'e2e-org', '--admin' => $organizationAdmin->email]) !== 0) {
+    fwrite(STDERR, 'organizations:create failed: '.Artisan::output());
+    exit(1);
+}
+$organization = Organization::query()->where('slug', 'e2e-org')->firstOrFail();
+
 $lockerBank = LockerBank::factory()->create([
+    'organization_id' => $organization->id,
     'name' => 'E2E Bank',
     'adapter_type' => LockerAdapterType::Rs485LockBoard,
     'feedback_type' => LockerFeedbackType::DoorOpening,
@@ -52,6 +69,7 @@ $user = User::factory()->create([
     'password' => $password,
     'email_verified_at' => now(),
 ]);
+app(OrganizationMembershipService::class)->addMember($organization, $user);
 
 CompartmentAccess::factory()->create([
     'user_id' => $user->id,
@@ -60,7 +78,8 @@ CompartmentAccess::factory()->create([
     'granted_at' => now(),
 ]);
 
-$token = app(LockerProvisioningService::class)->restart($lockerBank, $admin);
+// The organization admin, not the installation admin, issues the token.
+$token = app(LockerProvisioningService::class)->restart($lockerBank, $organizationAdmin);
 
 $lockerBank->refresh();
 $compartment->refresh();
@@ -93,6 +112,7 @@ $fixture = [
     'password' => $password,
     'compartment_id' => (string) $compartment->id,
     'locker_bank_id' => (string) $lockerBank->id,
+    'organization_id' => $organization->id,
     'provisioning_token' => $token,
 ];
 
