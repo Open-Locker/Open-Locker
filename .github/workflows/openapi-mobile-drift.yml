@@ -31,7 +31,7 @@ concurrency:
 
 jobs:
   openapi-mobile-drift:
-    name: Scramble OpenAPI vs generatedApi.ts
+    name: 'Mobile: check API client against OpenAPI'
     runs-on: ubuntu-latest
     permissions:
       contents: read

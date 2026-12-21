@@ -22,7 +22,7 @@ on:
 
 jobs:
   release:
-    name: Publish release notes
+    name: 'Repo: publish release notes'
     runs-on: ubuntu-latest
     permissions:
       contents: write

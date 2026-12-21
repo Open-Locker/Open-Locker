@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   quality:
-    name: Checks and tests
+    name: 'Client: run checks and tests'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -57,3 +57,32 @@ jobs:
 
       - name: Run tests
         run: pnpm test
+
+  audit:
+    name: 'Client: audit dependencies'
+    # Fails on a known vulnerability in a locked dependency, also when the
+    # pull request did not add it. Update the package, or add an override.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: locker-client
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9
+
+      # No pnpm cache: the audit reads only the lockfile and installs nothing.
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Audit pnpm dependencies
+        run: pnpm audit --audit-level=high

@@ -94,7 +94,9 @@ push for the components you changed. The pre-push hook has these limits:
   `vendor/` exist. Otherwise it uses Sail, and it skips them when Sail does
   not serve this checkout.
 
-CI runs all checks on each pull request.
+CI runs all checks on each pull request. Give each workflow job a unique name
+in the form `<Area>: <verb> <object>`, for example `Mobile: build Android`.
+`.github/scripts/check_workflow_job_names.rb` checks this.
 
 Installation and environment setup: [docs/Installation.md](docs/Installation.md)
 and component READMEs.

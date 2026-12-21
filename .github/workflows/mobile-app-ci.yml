@@ -23,6 +23,7 @@ concurrency:
 
 jobs:
   quality:
+    name: 'Mobile: run checks and tests'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -76,7 +77,7 @@ jobs:
         run: pnpm exec expo-doctor
 
   bundle:
-    name: Bundle JavaScript
+    name: 'Mobile: bundle JavaScript'
     # Metro builds the same Hermes bundle that the native build puts into the
     # app. This finds imports, images and fonts that TypeScript cannot check,
     # also when the native builds are skipped (ADR-0090).

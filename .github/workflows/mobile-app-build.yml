@@ -34,7 +34,7 @@ env:
 # Dependabot PRs. The quality checks in mobile-app-ci.yml still run on them.
 jobs:
   release-gate:
-    name: Verify release tag is on main
+    name: 'Mobile: verify release tag is on main'
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/mobile-v')
     runs-on: ubuntu-latest
     permissions:
@@ -57,7 +57,7 @@ jobs:
           fi
 
   release-quality:
-    name: Mobile release quality gate
+    name: 'Mobile: run release quality gate'
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/mobile-v')
     needs: release-gate
     uses: ./.github/workflows/mobile-app-ci.yml
@@ -65,7 +65,7 @@ jobs:
       contents: read
 
   native-changes:
-    name: Detect native changes
+    name: 'Mobile: detect native changes'
     # A pull request that changes only JavaScript keeps the native app of its
     # base branch. The quality checks in mobile-app-ci.yml cover JavaScript,
     # so the Android and iOS builds run only when the native fingerprint
@@ -148,7 +148,7 @@ jobs:
           fi
 
   android:
-    name: Build Android
+    name: 'Mobile: build Android'
     if: >-
       !cancelled() &&
       github.event.pull_request.user.login != 'dependabot[bot]' &&
@@ -273,7 +273,7 @@ jobs:
             --path "./build/${{ steps.distribution.outputs.artifact }}"
 
   ios:
-    name: Build iOS
+    name: 'Mobile: build iOS'
     if: >-
       !cancelled() &&
       github.event.pull_request.user.login != 'dependabot[bot]' &&
@@ -377,7 +377,7 @@ jobs:
             --path "./build/${{ steps.distribution.outputs.artifact }}"
 
   release:
-    name: Create mobile release
+    name: 'Mobile: create release'
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/mobile-v')
     needs:
       - release-quality

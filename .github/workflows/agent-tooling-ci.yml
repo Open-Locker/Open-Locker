@@ -32,7 +32,7 @@ permissions:
 
 jobs:
   hooks:
-    name: Hook tests
+    name: 'Repo: test agent hooks'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

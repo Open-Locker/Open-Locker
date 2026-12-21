@@ -33,7 +33,7 @@ concurrency:
 
 jobs:
   system-mqtt:
-    name: Backend, Mosquitto, locker-client
+    name: 'E2E: test backend, Mosquitto and locker-client'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
