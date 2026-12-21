@@ -46,7 +46,9 @@ what changed since the last review.
 4. **Do the impact search.** For each rule, table, model, event or route
    that the diff changes, search the whole repository for its other readers,
    not only for the callers of the changed function. Read only the matches.
-   A reader that applies its own copy of a changed rule is a finding.
+   A reader that applies its own copy of a changed rule is a finding: High
+   when the copy differs from the changed rule, Low when it matches, because
+   the copies can drift.
 5. **Ask the life-cycle questions.** For a new role, permission or owner:
    who can give it, change it, remove it, or delete its holder? What happens
    to the last holder? For a new mode or flag: what happens when it is
