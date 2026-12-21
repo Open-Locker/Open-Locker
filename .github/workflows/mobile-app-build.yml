@@ -131,10 +131,16 @@ jobs:
             # Use the @expo/fingerprint version that this Expo SDK locks.
             version="$(grep -m1 -oP "^  '@expo/fingerprint@\K[^']+(?=':)" pnpm-lock.yaml)"
             pnpm dlx "@expo/fingerprint@${version}" . > "${RUNNER_TEMP}/${side}.json"
-            echo "${side}: $(jq -r .hash "${RUNNER_TEMP}/${side}.json")"
           done
 
-          if [[ "$(jq -r .hash "${RUNNER_TEMP}/base.json")" == "$(jq -r .hash "${RUNNER_TEMP}/head.json")" ]]; then
+          # A standalone assignment stops the step when jq cannot read a hash.
+          # The failed job then makes both builds run.
+          base_hash="$(jq -er .hash "${RUNNER_TEMP}/base.json")"
+          head_hash="$(jq -er .hash "${RUNNER_TEMP}/head.json")"
+          echo "base: ${base_hash}"
+          echo "head: ${head_hash}"
+
+          if [[ "${base_hash}" == "${head_hash}" ]]; then
             echo "::notice::The native fingerprint did not change, so the native builds are skipped."
             echo "changed=false" >> "${GITHUB_OUTPUT}"
           else

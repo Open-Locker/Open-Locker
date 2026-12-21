@@ -99,8 +99,15 @@ submission.
 ## Rollout / Migration
 
 PR #502 changes `mobile-app-build.yml`, `eas.json` and
-`.github/scripts/validate_release_workflows.rb` in one step. To revert, restore
-the `main` branch trigger and remove the `native-changes` job.
+`.github/scripts/validate_release_workflows.rb` in one step.
+
+To undo this decision, revert the squash commit of PR #502 as a whole. A partial revert
+breaks the workflow or the validator:
+
+- The `android` and `ios` jobs need the `native-changes` job and read its
+  output. Remove both from their `needs` and `if` when you remove the job.
+- The validator allows only release tags in the push trigger. Restore its
+  branch-push policy when you restore the `main` trigger.
 
 ## Confirmation
 
