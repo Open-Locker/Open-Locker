@@ -80,8 +80,9 @@ Adapted from [andrej-karpathy-skills](https://github.com/forrestchang/andrej-kar
   message that names the correct pattern. Add a line to `.agents/rules/` only
   when no check can catch the mistake.
 - **No comments that defend a workaround.** Fix the root cause, or open an
-  issue and link it. The linters reject the words "hack", "workaround" and
-  "kludge" in comments. Comments that explain hardware or protocol facts stay.
+  issue and link it. The `mobile-app` and `locker-client` linters reject the
+  words "hack", "workaround" and "kludge" in comments. Comments that explain
+  hardware or protocol facts stay.
 
 ## Where agent files live
 
