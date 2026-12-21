@@ -122,6 +122,16 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
      * Whether this user holds the admin role of that organization
      * (ADR-0067 decision 9). Installation admins are not included.
      */
+    /**
+     * An installation admin or the admin of any organization. A manager must
+     * not act on such an account: it holds rights the manager does not have
+     * (ADR-0022, ADR-0067).
+     */
+    public function isAdminAnywhere(): bool
+    {
+        return $this->isAdmin() || $this->administeredOrganizationIds() !== [];
+    }
+
     public function isAdminOfOrganization(int $organizationId): bool
     {
         return in_array($organizationId, $this->administeredOrganizationIds(), true);

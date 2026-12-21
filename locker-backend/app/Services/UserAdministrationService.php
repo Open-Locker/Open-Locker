@@ -54,9 +54,7 @@ class UserAdministrationService
             return true;
         }
 
-        // An organization admin can configure locker banks, which a manager
-        // cannot. Managing that account would let a manager take it over.
-        return ! $target->isAdmin() && $target->administeredOrganizationIds() === [];
+        return ! $target->isAdminAnywhere();
     }
 
     /**

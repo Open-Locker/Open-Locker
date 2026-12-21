@@ -453,6 +453,36 @@ class ManagerAuthorizationTest extends TestCase
         app(UserAdministrationService::class)->sendPasswordResetLink($manager, $organizationAdmin);
     }
 
+    public function test_manager_cannot_grant_compartment_access_to_an_organization_admin(): void
+    {
+        $manager = $this->makeManager();
+        $organizationAdmin = $this->makeOrganizationAdmin();
+
+        $this->expectException(AuthorizationException::class);
+
+        app(CompartmentAccessService::class)->grantAccess($organizationAdmin, Compartment::factory()->create(), actor: $manager);
+    }
+
+    public function test_manager_cannot_add_an_organization_admin_to_a_group(): void
+    {
+        $manager = $this->makeManager();
+        $organizationAdmin = $this->makeOrganizationAdmin();
+        $group = app(GroupAccessService::class)->createGroup('Crew', actor: $manager);
+
+        $this->expectException(AuthorizationException::class);
+
+        app(GroupAccessService::class)->addUser($group, $organizationAdmin, actor: $manager);
+    }
+
+    private function makeOrganizationAdmin(): User
+    {
+        $organization = Organization::query()->create(['name' => 'Stadtwerke', 'slug' => 'stadtwerke']);
+        $organizationAdmin = User::factory()->create();
+        app(OrganizationMembershipService::class)->addMember($organization, $organizationAdmin, null, OrganizationRole::Admin);
+
+        return $organizationAdmin;
+    }
+
     public function test_admin_can_manage_admin_user_records(): void
     {
         $admin = User::factory()->create();

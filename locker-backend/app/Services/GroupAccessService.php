@@ -168,7 +168,7 @@ class GroupAccessService
         // members' access equal to a direct grant, so membership is the same
         // decision and carries the same restriction.
         throw_unless(
-            ! $target?->isAdmin() || $resolvedActor->can(Permission::RolesManage->value),
+            ! $target?->isAdminAnywhere() || $resolvedActor->can(Permission::RolesManage->value),
             AuthorizationException::class,
             'You are not allowed to change group membership for admin users.'
         );
