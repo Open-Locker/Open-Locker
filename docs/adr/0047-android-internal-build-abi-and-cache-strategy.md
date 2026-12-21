@@ -6,6 +6,8 @@
 
 Implemented (2026-08-12, `3780984a`) for the `production` and `store` profiles. Since ADR-0055, `main` and PR builds use `preview`, which lacks the ABI, lint and build-cache flags.
 
+- 2026-12-21: The `preview` profile now has the same ABI, lint and build-cache flags as `production`.
+
 ## Date
 
 2026-08-12

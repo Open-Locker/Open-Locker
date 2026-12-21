@@ -1,18 +1,26 @@
 # Mobile App — Build and Release CI (Maintainer Guide)
 
-This guide covers the branch and tag channels implemented by
-[ADR-0055](../../docs/adr/0055-tag-only-mobile-store-distribution.md). Signing
-credentials remain on EAS; GitHub Actions receives only `EXPO_TOKEN`.
+This guide covers the pull request and tag channels implemented by
+[ADR-0055](../../docs/adr/0055-tag-only-mobile-store-distribution.md) and
+[ADR-0090](../../docs/adr/0090-native-mobile-builds-only-for-native-changes-and-tags.md).
+Signing credentials remain on EAS; GitHub Actions receives only `EXPO_TOKEN`.
 
 ## Overview
 
 GitHub Actions uses `eas build --local` on GitHub-hosted runners:
 
 ```
-PR / dev / main / manual ──▶ Android preview + iOS Simulator artifacts
-mobile-v*                  ──▶ main-tip gate + quality
-                           ──▶ signed store builds + submissions + GitHub Release
+PR with a native change ──▶ Android preview + iOS Simulator artifacts
+manual run              ──▶ Android preview + iOS Simulator artifacts
+mobile-v*               ──▶ main-tip gate + quality
+                        ──▶ signed store builds + submissions + GitHub Release
 ```
+
+A pull request builds only when its Expo native fingerprint differs from its
+base, or when it changes `eas.json` or the workflow. The job **Detect native
+changes** writes the reason as a notice. Pushes to `main` do not build: the pull
+request already built every native change. Start a manual run to get artifacts
+for `main`.
 
 Store processing is asynchronous. The tag workflow creates the GitHub Release
 after both `eas submit` commands accept the artifacts; availability in
@@ -32,8 +40,9 @@ runtime and diagnostic metadata.
 The complete mobile store workflow uses one global `mobile-store` concurrency
 group with `cancel-in-progress: false`. A running tag release therefore finishes
 before a later tag run can start, so neither platform can be canceled halfway
-through a release. Branch and manual simulator/preview builds use ref-specific
-concurrency groups and do not queue behind store releases. GitHub retains only
+through a release. Pull request and manual simulator/preview builds use
+ref-specific concurrency groups and do not queue behind store releases. A new
+push to a pull request cancels its older preview build. GitHub retains only
 one pending run per concurrency group: if a newer tag replaces a pending tag
 run, rerun the original tag-triggered workflow from the Actions UI.
 
@@ -47,8 +56,8 @@ run, rerun the original tag-triggered workflow from the Actions UI.
 | Bundle ID (iOS + Android) | `de.merona.openlocker` (set via `APP_ID_BASE`)                                            |
 | Apple Team                | `UKC9C5ZQPC` (merona, Company/Organization)                                               |
 | Google Play account       | merona                                                                                    |
-| Android branch profile    | `preview` (PR, `main`, and manual; no store submission)                                   |
-| iOS branch profile        | `ios-simulator` (PR, `main`, and manual; no Apple signing)                                |
+| Android preview profile   | `preview` (PR and manual; no store submission)                                            |
+| iOS preview profile       | `ios-simulator` (PR and manual; no Apple signing)                                         |
 | Store build profile       | `store` (validated `mobile-v*` tags only)                                                 |
 | Store submit profile      | `production` (TestFlight and Android internal track)                                      |
 
@@ -110,8 +119,9 @@ This writes (all **gitignored**, never commit): `credentials.json`,
 
 ## Distribution to testers
 
-- **Pull requests, `main`, and manual runs:** Android uses `preview`; iOS
-  uses the unsigned `ios-simulator` profile. Neither platform is submitted.
+- **Pull requests with a native change, and manual runs:** Android uses
+  `preview`; iOS uses the unsigned `ios-simulator` profile. Neither platform is
+  submitted.
 - **`mobile-v*`:** the signed store path runs only after the tag commit is proven
   to be the current `main` tip and mobile quality checks pass. Accepted
   submissions are followed by a component-scoped GitHub Release.
@@ -148,7 +158,7 @@ x86 emulator, build locally with `pnpm android` instead.
    adb install ./apk/openlocker-android.apk
    ```
 
-### iOS Simulator (branch and manual builds)
+### iOS Simulator (pull request and manual builds)
 
 The iOS job uploads `openlocker-ios-simulator.tar.gz`. EAS Local Build creates
 this archive from its `.app` application directory. Extract it and install the
@@ -202,7 +212,7 @@ and the TestFlight submit completes.
 - [x] Android store artifact: `.aab` submitted to the configured internal track.
 - [x] iOS: TestFlight upload step added (`eas submit` in the workflow).
 - [ ] Add `EXPO_TOKEN` secret to the GitHub repo.
-- [ ] Validate branch/manual Android preview and iOS Simulator artifacts.
+- [ ] Validate pull request and manual Android preview and iOS Simulator artifacts.
 - [x] iOS `eas submit` needs the App Store Connect app id in CI — set
       `submit.production.ios.ascAppId: "6743854342"` in `eas.json` (public, not secret).
 - [x] Android: CI-produced APK installed on a device (issue #19 acceptance, Android side).

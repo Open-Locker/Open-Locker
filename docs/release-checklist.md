@@ -77,8 +77,8 @@ work and do not block the first Beta artifacts.
       mint a SemVer release.
 - [ ] Before a `mobile-v*` tag, confirm the repository `EXPO_TOKEN` secret is
       available and EAS holds valid Android, iOS, and App Store Connect
-      credentials. Branch and manual CI use Android preview and unsigned iOS
-      Simulator builds.
+      credentials. Pull request and manual CI use Android preview and unsigned
+      iOS Simulator builds.
 - [ ] Confirm Actions can write GHCR packages and GitHub Releases through the
       workflow-scoped `GITHUB_TOKEN` permissions.
 - [x] Create each required component tag using the approved release process.

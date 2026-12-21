@@ -142,6 +142,11 @@ end
 def mobile_policy(event:, ref:, current_main_tip: true)
   push = event == :push
   tag = ref.start_with?('refs/tags/mobile-v')
+  # ADR-0090: a push to a branch does not build.
+  if push && !tag
+    return { triggered: false, android_profile: :none, ios_profile: :none, submit: false, release: false }
+  end
+
   blocked = push && tag && !current_main_tip
   store = push && tag && current_main_tip
 
@@ -158,7 +163,7 @@ def mobile_concurrency(event:, ref:)
   store = event == :push && ref.start_with?('refs/tags/mobile-v')
   {
     group: store ? 'mobile-store' : "mobile-preview-#{ref}",
-    cancel_in_progress: false,
+    cancel_in_progress: event == :pull_request,
   }
 end
 
@@ -259,8 +264,8 @@ def validate_event_matrix
 
   mobile_cases = [
     [:pull_request, 'refs/pull/10/merge', true, true, :preview, :ios_simulator, false, false],
-    [:push, 'refs/heads/main', true, true, :preview, :ios_simulator, false, false],
-    [:push, 'refs/heads/main', false, true, :preview, :ios_simulator, false, false],
+    [:push, 'refs/heads/main', true, false, :none, :none, false, false],
+    [:push, 'refs/heads/main', false, false, :none, :none, false, false],
     [:push, 'refs/tags/mobile-v1.0.0-beta.1', true, true, :store, :store, true, true],
     [:push, 'refs/tags/mobile-v1.0.0-beta.1', false, true, :blocked, :blocked, false, false],
     [:workflow_dispatch, 'refs/tags/mobile-v1.0.0-beta.1', true, true, :preview, :ios_simulator, false, false],
@@ -284,6 +289,8 @@ def validate_event_matrix
   assert(running_tag[:group] != arriving_main[:group], 'main preview runs must not use store concurrency')
   assert(running_tag[:cancel_in_progress] == false, 'a running tag release must not be canceled')
   assert(arriving_tag[:cancel_in_progress] == false, 'a later tag must not cancel a running tag release')
+  newer_pull_request = mobile_concurrency(event: :pull_request, ref: 'refs/pull/10/merge')
+  assert(newer_pull_request[:cancel_in_progress] == true, 'a newer pull request push must cancel its older preview run')
 
   %i[backend client].each do |component|
     older_main = container_concurrency(component: component, event: :push, ref: 'refs/heads/main')
@@ -317,12 +324,16 @@ def validate_mobile_workflow
   concurrency = document.fetch('concurrency')
 
   assert(triggers.key?('pull_request'), 'mobile workflow must run for pull requests')
-  assert(triggers.fetch('push').fetch('branches') == %w[main], 'mobile workflow has wrong branch triggers')
+  assert(triggers.fetch('push').keys == ['tags'], 'mobile workflow must build only release tag pushes (ADR-0090)')
   assert(triggers.fetch('push').fetch('tags') == ['mobile-v*'], 'mobile workflow has wrong tag trigger')
   assert(triggers.key?('workflow_dispatch'), 'mobile workflow must support manual preview builds')
   expected_group = "${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/mobile-v') && 'mobile-store' || format('mobile-preview-{0}', github.ref) }}"
   assert(concurrency.fetch('group') == expected_group, 'mobile workflow must serialize complete store runs')
-  assert(concurrency.fetch('cancel-in-progress') == false, 'mobile store runs must never cancel in-progress releases')
+  # Only pull request previews may cancel. Tag and main runs are not pull requests.
+  assert(
+    [false, "${{ github.event_name == 'pull_request' }}"].include?(concurrency.fetch('cancel-in-progress')),
+    'mobile store runs must never cancel in-progress releases',
+  )
 
   %w[release-gate release-quality].each do |job_name|
     assert(
@@ -416,6 +427,9 @@ def validate_documentation_filters(filename, component)
   ]
 
   %w[pull_request push].each do |event|
+    # A push trigger for release tags only has no path filter: a tag always builds.
+    next if event == 'push' && triggers.fetch(event).keys == ['tags']
+
     paths = triggers.fetch(event).fetch('paths')
     expected_exclusions.each do |exclusion|
       assert(paths.include?(exclusion), "#{filename}: #{event} must exclude #{exclusion}")

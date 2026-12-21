@@ -6,26 +6,24 @@ on:
       - 'mobile-app/**'
       - '!mobile-app/**/*.md'
       - '!mobile-app/.cursor/**'
+      - '!mobile-app/.maestro/**'
+      - '!mobile-app/**/*.test.ts'
+      - '!mobile-app/**/*.test.tsx'
       - '.github/git-cliff/mobile.toml'
       - '.github/workflows/component-release.yml'
       - '.github/workflows/mobile-app-build.yml'
+  # Pushes to main do not build: the pull request already built every native
+  # change (ADR-0090). Release tags always build.
   push:
-    branches:
-      - main
     tags:
       - 'mobile-v*'
-    paths:
-      - 'mobile-app/**'
-      - '!mobile-app/**/*.md'
-      - '!mobile-app/.cursor/**'
-      - '.github/git-cliff/mobile.toml'
-      - '.github/workflows/component-release.yml'
-      - '.github/workflows/mobile-app-build.yml'
   workflow_dispatch:
 
 concurrency:
   group: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/mobile-v') && 'mobile-store' || format('mobile-preview-{0}', github.ref) }}
-  cancel-in-progress: false
+  # A new push to a pull request makes its older preview build useless.
+  # Store builds from release tags always finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   APP_ID_BASE: de.merona.openlocker
@@ -66,16 +64,101 @@ jobs:
     permissions:
       contents: read
 
+  native-changes:
+    name: Detect native changes
+    # A pull request that changes only JavaScript keeps the native app of its
+    # base branch. The quality checks in mobile-app-ci.yml cover JavaScript,
+    # so the Android and iOS builds run only when the native fingerprint
+    # (https://docs.expo.dev/versions/latest/sdk/fingerprint/) changes.
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.config.outputs.changed == 'true' && 'true' || steps.fingerprint.outputs.changed }}
+    steps:
+      - name: Checkout pull request
+        uses: actions/checkout@v7
+        with:
+          path: head
+
+      - name: Checkout base branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+
+      # The fingerprint does not cover the build profiles or this workflow.
+      - name: Compare build configuration
+        id: config
+        run: |
+          for file in mobile-app/eas.json .github/workflows/mobile-app-build.yml; do
+            if ! cmp -s "base/${file}" "head/${file}"; then
+              echo "::notice::${file} changed, so the native builds run."
+              echo "changed=true" >> "${GITHUB_OUTPUT}"
+              exit 0
+            fi
+          done
+          echo "changed=false" >> "${GITHUB_OUTPUT}"
+
+      - name: Setup pnpm
+        if: steps.config.outputs.changed == 'false'
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        if: steps.config.outputs.changed == 'false'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: |
+            head/mobile-app/pnpm-lock.yaml
+            base/mobile-app/pnpm-lock.yaml
+
+      - name: Compare native fingerprints
+        id: fingerprint
+        if: steps.config.outputs.changed == 'false'
+        # app.config.ts depends on the variant. Fingerprint the variant that the
+        # preview and ios-simulator profiles of eas.json build.
+        env:
+          APP_VARIANT: preview
+        run: |
+          for side in base head; do
+            cd "${GITHUB_WORKSPACE}/${side}/mobile-app"
+            pnpm install --frozen-lockfile
+            # Use the @expo/fingerprint version that this Expo SDK locks.
+            version="$(grep -m1 -oP "^  '@expo/fingerprint@\K[^']+(?=':)" pnpm-lock.yaml)"
+            pnpm dlx "@expo/fingerprint@${version}" . > "${RUNNER_TEMP}/${side}.json"
+          done
+
+          # A standalone assignment stops the step when jq cannot read a hash.
+          # The failed job then makes both builds run.
+          base_hash="$(jq -er .hash "${RUNNER_TEMP}/base.json")"
+          head_hash="$(jq -er .hash "${RUNNER_TEMP}/head.json")"
+          echo "base: ${base_hash}"
+          echo "head: ${head_hash}"
+
+          if [[ "${base_hash}" == "${head_hash}" ]]; then
+            echo "::notice::The native fingerprint did not change, so the native builds are skipped."
+            echo "changed=false" >> "${GITHUB_OUTPUT}"
+          else
+            echo "changed=true" >> "${GITHUB_OUTPUT}"
+          fi
+
   android:
     name: Build Android
     if: >-
-      always() &&
+      !cancelled() &&
       github.event.pull_request.user.login != 'dependabot[bot]' &&
       (needs.release-gate.result == 'success' || needs.release-gate.result == 'skipped') &&
-      (needs.release-quality.result == 'success' || needs.release-quality.result == 'skipped')
+      (needs.release-quality.result == 'success' || needs.release-quality.result == 'skipped') &&
+      (github.event_name != 'pull_request' || needs.native-changes.result != 'success' || needs.native-changes.outputs.changed == 'true')
     needs:
       - release-gate
       - release-quality
+      - native-changes
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -192,13 +275,15 @@ jobs:
   ios:
     name: Build iOS
     if: >-
-      always() &&
+      !cancelled() &&
       github.event.pull_request.user.login != 'dependabot[bot]' &&
       (needs.release-gate.result == 'success' || needs.release-gate.result == 'skipped') &&
-      (needs.release-quality.result == 'success' || needs.release-quality.result == 'skipped')
+      (needs.release-quality.result == 'success' || needs.release-quality.result == 'skipped') &&
+      (github.event_name != 'pull_request' || needs.native-changes.result != 'success' || needs.native-changes.outputs.changed == 'true')
     needs:
       - release-gate
       - release-quality
+      - native-changes
     runs-on: macos-26
     permissions:
       contents: read

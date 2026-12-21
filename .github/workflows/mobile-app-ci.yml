@@ -74,3 +74,39 @@ jobs:
         env:
           EXPO_OFFLINE: '1'
         run: pnpm exec expo-doctor
+
+  bundle:
+    name: Bundle JavaScript
+    # Metro builds the same Hermes bundle that the native build puts into the
+    # app. This finds imports, images and fonts that TypeScript cannot check,
+    # also when the native builds are skipped (ADR-0090).
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: mobile-app
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: mobile-app/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Bundle for Android and iOS
+        env:
+          APP_VARIANT: preview
+        run: pnpm exec expo export --platform android --platform ios --output-dir "${RUNNER_TEMP}/expo-export"
