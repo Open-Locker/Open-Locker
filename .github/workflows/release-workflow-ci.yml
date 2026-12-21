@@ -5,14 +5,9 @@ on:
     paths:
       - '.github/git-cliff/**'
       - '.github/scripts/validate_release_workflows.rb'
-      - '.github/workflows/backend-docker.yml'
-      - '.github/workflows/client-docker.yml'
-      - '.github/workflows/component-release.yml'
-      - '.github/workflows/locker-client-ci.yml'
-      - '.github/workflows/mobile-app-build.yml'
-      - '.github/workflows/mobile-app-ci.yml'
-      - '.github/workflows/backend-ci.yml'
-      - '.github/workflows/release-workflow-ci.yml'
+      - '.github/scripts/check_workflow_job_names.rb'
+      # The job name check covers every workflow.
+      - '.github/workflows/**'
       - 'locker-client/package.json'
       - 'mobile-app/eas.json'
   push:
@@ -21,14 +16,9 @@ on:
     paths:
       - '.github/git-cliff/**'
       - '.github/scripts/validate_release_workflows.rb'
-      - '.github/workflows/backend-docker.yml'
-      - '.github/workflows/client-docker.yml'
-      - '.github/workflows/component-release.yml'
-      - '.github/workflows/locker-client-ci.yml'
-      - '.github/workflows/mobile-app-build.yml'
-      - '.github/workflows/mobile-app-ci.yml'
-      - '.github/workflows/backend-ci.yml'
-      - '.github/workflows/release-workflow-ci.yml'
+      - '.github/scripts/check_workflow_job_names.rb'
+      # The job name check covers every workflow.
+      - '.github/workflows/**'
       - 'locker-client/package.json'
       - 'mobile-app/eas.json'
 
@@ -38,6 +28,7 @@ concurrency:
 
 jobs:
   validate:
+    name: 'Repo: validate workflows'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -52,3 +43,6 @@ jobs:
 
       - name: Validate release invariants
         run: ruby .github/scripts/validate_release_workflows.rb
+
+      - name: Check workflow job names
+        run: ruby .github/scripts/check_workflow_job_names.rb

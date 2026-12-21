@@ -2,7 +2,10 @@
 
 ## Status
 
-Accepted
+Implemented (2026-12-21, `b0c14052`, PR #502).
+
+- 2026-12-21: The jobs are now named `Mobile: detect native changes` and
+  `Mobile: bundle JavaScript`.
 
 ## Date
 
@@ -42,7 +45,7 @@ only JavaScript, tests or Maestro flows. Such a change keeps the native app of
 5. A new push to a pull request cancels the older preview run. Tag runs never
    cancel.
 6. Every pull request that changes `mobile-app/` bundles the JavaScript for
-   Android and iOS. The job `Bundle JavaScript` in `mobile-app-ci.yml` runs
+   Android and iOS. The job `Mobile: bundle JavaScript` in `mobile-app-ci.yml` runs
    `pnpm exec expo export`. It takes about two minutes and needs no macOS
    runner. The job also runs on `main` and in the tag quality gate.
 
@@ -141,9 +144,9 @@ breaks the workflow or the validator:
   - the push trigger has more than the release tags;
   - store runs can cancel;
   - the event matrix changes.
-- The job `Detect native changes` writes a notice with the reason when it
+- The job `Mobile: detect native changes` writes a notice with the reason when it
   starts or skips the native builds.
-- The job `Bundle JavaScript` fails when Metro cannot bundle the app for
+- The job `Mobile: bundle JavaScript` fails when Metro cannot bundle the app for
   Android or iOS.
 
 ## Supersedes / Superseded By

@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   title:
-    name: Conventional Commit title
+    name: 'Repo: check PR title'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

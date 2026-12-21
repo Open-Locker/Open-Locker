@@ -19,6 +19,7 @@ concurrency:
 
 jobs:
   build:
+    name: 'Website: build site'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -59,6 +60,7 @@ jobs:
           path: website/dist
 
   deploy:
+    name: 'Website: deploy to GitHub Pages'
     needs: build
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest

@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   label:
-    name: Component labels and assignee
+    name: 'Repo: label PR and assign author'
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:

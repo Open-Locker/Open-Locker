@@ -29,7 +29,7 @@ concurrency:
 
 jobs:
   release-gate:
-    name: Verify release tag is on main
+    name: 'Client: verify release tag is on main'
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/client-v')
     runs-on: ubuntu-latest
     permissions:
@@ -52,7 +52,7 @@ jobs:
           fi
 
   release-quality:
-    name: Client release quality gate
+    name: 'Client: run release quality gate'
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/client-v')
     needs: release-gate
     uses: ./.github/workflows/locker-client-ci.yml
@@ -60,7 +60,7 @@ jobs:
       contents: read
 
   build:
-    name: Verify client image
+    name: 'Client: verify image'
     if: ${{ !(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/client-v')) }}
     runs-on: ubuntu-latest
     permissions:
@@ -83,7 +83,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=locker-client
 
   release-build:
-    name: Verify tagged client image
+    name: 'Client: verify tagged image'
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/client-v')
     needs: release-quality
     runs-on: ubuntu-latest
@@ -107,7 +107,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=locker-client
 
   publish:
-    name: Publish client image
+    name: 'Client: publish image'
     if: >-
       always() &&
       (needs.build.result == 'success' || needs.build.result == 'skipped') &&
@@ -208,7 +208,7 @@ jobs:
           push-to-registry: true
 
   release:
-    name: Create client release
+    name: 'Client: create release'
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/client-v')
     needs:
       - release-quality

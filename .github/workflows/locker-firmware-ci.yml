@@ -27,7 +27,7 @@ concurrency:
 
 jobs:
   locker-firmware-ci:
-    name: Static and host gates
+    name: 'Firmware: run static and host checks'
     # Drafts skip CI; ready_for_review runs it.
     if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
