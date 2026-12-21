@@ -6,6 +6,7 @@ namespace App\Projectors;
 
 use App\Models\Group;
 use App\Models\GroupCompartmentAccess;
+use App\Models\Organization;
 use App\Models\UserGroupCompartmentAccess;
 use App\StorableEvents\GroupArchived;
 use App\StorableEvents\GroupCompartmentAccessGranted;
@@ -18,6 +19,11 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Spatie\EventSourcing\EventHandlers\Projectors\Projector;
 
+/**
+ * ADR-0067 decision 8: never reads the organization context. Events from
+ * before #489 have no organizationId: a group then belongs to the default
+ * organization, and a membership or a grant to the organization of its group.
+ */
 class GroupProjector extends Projector
 {
     public function onGroupCreated(GroupCreated $event): void
@@ -25,6 +31,8 @@ class GroupProjector extends Projector
         Group::query()->updateOrCreate(
             ['id' => $event->groupUuid],
             [
+                'organization_id' => $event->organizationId
+                    ?? DB::table('organizations')->where('slug', Organization::DEFAULT_SLUG)->value('id'),
                 'name' => $event->name,
                 'description' => $event->description,
                 'created_by_user_id' => $event->actorUserId,
@@ -34,11 +42,23 @@ class GroupProjector extends Projector
 
     public function onUserAddedToGroup(UserAddedToGroup $event): void
     {
+        $organizationId = $this->organizationOfGroup($event->groupUuid, $event->organizationId);
+
+        // Old events can add a user who is not a member of the organization of
+        // the group. The #489 migration removed such memberships, and the
+        // composite foreign keys refuse them. Skip it, so that a replay gives
+        // the same rows.
+        if ($organizationId === null
+            || ! DB::table('organization_user')->where('user_id', $event->userId)->where('organization_id', $organizationId)->exists()) {
+            return;
+        }
+
         $expiresAt = $event->expiresAt ? Date::parse($event->expiresAt) : null;
 
         DB::table('group_user')->updateOrInsert(
             ['group_id' => $event->groupUuid, 'user_id' => $event->userId],
             [
+                'organization_id' => $organizationId,
                 'added_at' => Date::parse($event->addedAt),
                 'added_by_user_id' => $event->actorUserId,
                 'expires_at' => $expiresAt,
@@ -68,12 +88,24 @@ class GroupProjector extends Projector
 
     public function onGroupCompartmentAccessGranted(GroupCompartmentAccessGranted $event): void
     {
+        $organizationId = $this->organizationOfGroup($event->groupUuid, $event->organizationId);
+
+        // Old events can grant a compartment of another organization than the
+        // group. The #489 migration removed such grants, and the composite
+        // foreign keys refuse them. Skip it, so that a replay gives the same
+        // rows.
+        if ($organizationId === null
+            || (int) $organizationId !== (int) DB::table('compartments')->where('id', $event->compartmentUuid)->value('organization_id')) {
+            return;
+        }
+
         GroupCompartmentAccess::query()->updateOrCreate(
             [
                 'group_id' => $event->groupUuid,
                 'compartment_id' => $event->compartmentUuid,
             ],
             [
+                'organization_id' => $organizationId,
                 'granted_at' => Date::parse($event->grantedAt),
                 'granted_by_user_id' => $event->actorUserId,
                 'expires_at' => $event->expiresAt ? Date::parse($event->expiresAt) : null,
@@ -113,6 +145,23 @@ class GroupProjector extends Projector
         // that had no other source — same union-survives-if-another-group-
         // still-grants-it behavior as revoking membership/grants directly.
         $this->recomputeGroup($event->groupUuid);
+    }
+
+    /**
+     * The organization of a membership or a grant: the one of the event, if it
+     * matches the group, or the one of the group for old events. Null if the
+     * group is missing or belongs to another organization.
+     */
+    private function organizationOfGroup(string $groupUuid, ?int $eventOrganizationId): ?int
+    {
+        $groupOrganizationId = DB::table('groups')->where('id', $groupUuid)->value('organization_id');
+
+        if ($groupOrganizationId === null
+            || ($eventOrganizationId !== null && $eventOrganizationId !== (int) $groupOrganizationId)) {
+            return null;
+        }
+
+        return (int) $groupOrganizationId;
     }
 
     /**

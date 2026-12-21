@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Aggregates\CompartmentAccessAggregate;
 use App\Aggregates\CompartmentOpenAggregate;
 use App\Enums\Permission;
+use App\Exceptions\OrganizationMismatchException;
 use App\Models\Compartment;
 use App\Models\CompartmentAccess;
 use App\Models\LockerBank;
@@ -31,6 +32,10 @@ class CompartmentAccessService
     ): void {
         $actor = $this->ensureCanManageAccess($actor, $user);
 
+        if (! $user->isMemberOfOrganization($compartment->organization_id)) {
+            throw OrganizationMismatchException::userNotMemberOfCompartmentOrganization();
+        }
+
         $aggregateUuid = CompartmentAccessAggregate::aggregateUuidFor(
             userId: $user->id,
             compartmentUuid: (string) $compartment->id
@@ -43,7 +48,8 @@ class CompartmentAccessService
                 compartmentUuid: (string) $compartment->id,
                 grantedAt: now(),
                 expiresAt: $expiresAt,
-                notes: $notes
+                notes: $notes,
+                organizationId: $compartment->organization_id,
             )
             ->persist();
     }
@@ -62,7 +68,8 @@ class CompartmentAccessService
                 userId: $user->id,
                 actorUserId: $actor->id,
                 compartmentUuid: (string) $compartment->id,
-                revokedAt: now()
+                revokedAt: now(),
+                organizationId: $compartment->organization_id,
             )
             ->persist();
     }

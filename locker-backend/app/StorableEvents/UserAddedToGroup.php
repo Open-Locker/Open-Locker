@@ -17,5 +17,7 @@ class UserAddedToGroup extends ShouldBeStored
         public readonly int $actorUserId,
         public readonly string $addedAt,
         public readonly ?string $expiresAt = null,
+        // ADR-0067 decision 7: null in events recorded before #489.
+        public readonly ?int $organizationId = null,
     ) {}
 }

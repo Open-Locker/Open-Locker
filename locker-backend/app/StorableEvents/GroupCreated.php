@@ -17,5 +17,7 @@ class GroupCreated extends ShouldBeStored
         public readonly ?string $description,
         public readonly int $actorUserId,
         public readonly string $createdAt,
+        // ADR-0067 decision 7: null in events recorded before #489.
+        public readonly ?int $organizationId = null,
     ) {}
 }

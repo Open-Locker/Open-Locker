@@ -13,6 +13,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property int $organization_id
+ */
 class Group extends Model
 {
     /** @use HasFactory<GroupFactory> */
@@ -20,6 +23,7 @@ class Group extends Model
 
     protected $fillable = [
         'id',
+        'organization_id',
         'name',
         'description',
         'created_by_user_id',
@@ -30,6 +34,19 @@ class Group extends Model
     protected $casts = [
         'archived_at' => 'datetime',
     ];
+
+    public static function booted(): void
+    {
+        // Older code paths create groups without an owner; they belong to the
+        // default organization, like locker banks.
+        static::creating(function (self $group): void {
+            if ($group->getAttribute('organization_id') === null) {
+                $group->setAttribute('organization_id', Organization::query()
+                    ->where('slug', Organization::DEFAULT_SLUG)
+                    ->value('id'));
+            }
+        });
+    }
 
     /**
      * @return BelongsTo<User, Group>

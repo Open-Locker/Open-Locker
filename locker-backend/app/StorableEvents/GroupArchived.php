@@ -15,5 +15,7 @@ class GroupArchived extends ShouldBeStored
         public readonly string $groupUuid,
         public readonly int $actorUserId,
         public readonly string $archivedAt,
+        // ADR-0067 decision 7: null in events recorded before #489.
+        public readonly ?int $organizationId = null,
     ) {}
 }

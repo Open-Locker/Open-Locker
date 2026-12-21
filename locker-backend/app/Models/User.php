@@ -132,6 +132,11 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
         return $this->isAdmin() || $this->administeredOrganizationIds() !== [];
     }
 
+    public function isMemberOfOrganization(int $organizationId): bool
+    {
+        return $this->organizations()->whereKey($organizationId)->exists();
+    }
+
     public function isAdminOfOrganization(int $organizationId): bool
     {
         return in_array($organizationId, $this->administeredOrganizationIds(), true);

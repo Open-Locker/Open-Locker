@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Exceptions\OrganizationMismatchException;
 use App\Models\Compartment;
+use App\Models\Group;
 use App\Models\Organization;
 use App\Models\User;
 use App\Mqtt\Publishers\OpenCompartmentCommandPublisher;
@@ -19,7 +21,8 @@ use Tests\TestCase;
 
 /**
  * ADR-0067 decision 4: a user gets compartments only from organizations they
- * belong to. A grant on a compartment of another organization gives nothing.
+ * belong to. A grant on a compartment of another organization is refused
+ * (#489) and gives nothing.
  */
 class OrganizationMembershipBoundaryTest extends TestCase
 {
@@ -28,6 +31,8 @@ class OrganizationMembershipBoundaryTest extends TestCase
     private User $installationAdmin;
 
     private User $memberB;
+
+    private Organization $organizationB;
 
     private Compartment $compartmentOfA;
 
@@ -47,27 +52,38 @@ class OrganizationMembershipBoundaryTest extends TestCase
         User::factory()->create(['email' => 'admin-b@example.com']);
         $this->artisan('organizations:create', ['name' => 'Stadtwerke', '--slug' => 'stadtwerke', '--admin' => 'admin-b@example.com'])
             ->assertSuccessful();
-        $organizationB = Organization::query()->where('slug', 'stadtwerke')->firstOrFail();
+        $this->organizationB = Organization::query()->where('slug', 'stadtwerke')->firstOrFail();
         $this->memberB = User::factory()->withoutOrganization()->create();
-        app(OrganizationMembershipService::class)->addMember($organizationB, $this->memberB);
+        app(OrganizationMembershipService::class)->addMember($this->organizationB, $this->memberB);
 
         // The default organization owns this compartment. The member of B is not in it.
         $this->compartmentOfA = Compartment::factory()->create();
     }
 
-    public function test_a_direct_grant_outside_the_users_organizations_gives_no_access(): void
+    public function test_a_direct_grant_outside_the_users_organizations_is_refused(): void
     {
-        app(CompartmentAccessService::class)->grantAccess($this->memberB, $this->compartmentOfA, actor: $this->installationAdmin);
+        try {
+            app(CompartmentAccessService::class)->grantAccess($this->memberB, $this->compartmentOfA, actor: $this->installationAdmin);
+            $this->fail('The grant outside the organizations of the user was not refused.');
+        } catch (OrganizationMismatchException) {
+            // #489: the service refuses the grant.
+        }
 
         $this->assertNoAccessToCompartmentOfA();
     }
 
-    public function test_a_group_grant_outside_the_users_organizations_gives_no_access(): void
+    public function test_a_group_grant_outside_the_users_organizations_is_refused(): void
     {
         $groups = app(GroupAccessService::class);
-        $group = $groups->createGroup('Hausmeister', actor: $this->installationAdmin);
-        $groups->addUser($group, $this->memberB, actor: $this->installationAdmin);
-        $groups->grantCompartmentAccess($group, $this->compartmentOfA, actor: $this->installationAdmin);
+        $group = $groups->createGroup('Hausmeister', actor: $this->installationAdmin, organization: $this->organizationB);
+        $groups->addUser(Group::query()->findOrFail($group->id), $this->memberB, actor: $this->installationAdmin);
+
+        try {
+            $groups->grantCompartmentAccess(Group::query()->findOrFail($group->id), $this->compartmentOfA, actor: $this->installationAdmin);
+            $this->fail('The group grant on a compartment of another organization was not refused.');
+        } catch (OrganizationMismatchException) {
+            // #489: the service refuses the grant.
+        }
 
         $this->assertNoAccessToCompartmentOfA();
     }
