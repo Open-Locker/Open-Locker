@@ -324,7 +324,7 @@ def validate_mobile_workflow
   concurrency = document.fetch('concurrency')
 
   assert(triggers.key?('pull_request'), 'mobile workflow must run for pull requests')
-  assert(!triggers.fetch('push').key?('branches'), 'mobile workflow must not build branch pushes (ADR-0090)')
+  assert(triggers.fetch('push').keys == ['tags'], 'mobile workflow must build only release tag pushes (ADR-0090)')
   assert(triggers.fetch('push').fetch('tags') == ['mobile-v*'], 'mobile workflow has wrong tag trigger')
   assert(triggers.key?('workflow_dispatch'), 'mobile workflow must support manual preview builds')
   expected_group = "${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/mobile-v') && 'mobile-store' || format('mobile-preview-{0}', github.ref) }}"
@@ -428,7 +428,7 @@ def validate_documentation_filters(filename, component)
 
   %w[pull_request push].each do |event|
     # A push trigger for release tags only has no path filter: a tag always builds.
-    next if event == 'push' && !triggers.fetch(event).key?('branches')
+    next if event == 'push' && triggers.fetch(event).keys == ['tags']
 
     paths = triggers.fetch(event).fetch('paths')
     expected_exclusions.each do |exclusion|

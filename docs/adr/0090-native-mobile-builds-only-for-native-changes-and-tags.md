@@ -17,9 +17,10 @@ on every push to `main`, on `mobile-v*` tags and on manual runs. In run
 other steps took less than one minute.
 
 ADR-0032 made `main` builds installable test builds for testers. ADR-0055 moved
-signed store builds to `mobile-v*` tags and kept `main` builds for "native iOS
-compilation coverage on integration branches". At that time, a `dev` branch
-collected the work, and a `dev` to `main` pull request synchronized it.
+signed store builds to `mobile-v*` tags. It kept the `main` builds, because
+skipping them "removes native iOS compilation coverage from integration
+branches". At that time, a `dev` branch collected the work. A `dev` to `main`
+pull request synchronized it.
 
 The `dev` branch is gone. Pull requests merge straight into `main`. Nobody
 installs the preview APK or the Simulator archive. Most pull requests change
@@ -28,10 +29,13 @@ only JavaScript, tests or Maestro flows. Such a change keeps the native app of
 
 ## Decision
 
-1. A pull request builds the native apps only when its Expo native fingerprint
-   (`@expo/fingerprint`, with the `preview` app variant) differs from its base,
-   or when it changes `mobile-app/eas.json` or `mobile-app-build.yml`. If the
-   fingerprint job fails, the builds run.
+1. A pull request builds the native apps only in two cases:
+   - Its Expo native fingerprint differs from its base. The job uses
+     `@expo/fingerprint` with the `preview` app variant.
+   - It changes `mobile-app/eas.json` or `mobile-app-build.yml`.
+
+   If the fingerprint job fails, the builds run.
+
 2. A push to `main` does not build the native apps.
 3. `mobile-v*` tags and manual runs (`workflow_dispatch`) build as before.
 4. Maestro flows and `*.test.ts(x)` files do not trigger the workflow.
@@ -40,11 +44,11 @@ only JavaScript, tests or Maestro flows. Such a change keeps the native app of
 
 ## Rationale
 
-The pull request is now the only place where a change is checked before it
-reaches `main`. The fingerprint builds every pull request that can change the
-native app, and the squash merge puts the same tree on `main`. A second build
-on `main` proves nothing new. The tag build checks the native app again before
-any store submission.
+The pull request is now the only check before a change reaches `main`. The
+fingerprint builds every pull request that can change the native app. The
+squash merge puts the same tree on `main`, so a second build on `main` proves
+nothing new. The tag build checks the native app again before any store
+submission.
 
 ## Alternatives Considered
 
@@ -53,7 +57,7 @@ any store submission.
 - Pros: catches two native pull requests that build alone but break together.
 - Cons: about 46 runner minutes for each mobile merge, for a rare case.
 - Why not chosen: the next `mobile-v*` tag build catches that case before a
-  release, and a manual run can check `main` at any time.
+  release. A manual run can check `main` at any time.
 
 ### Alternative B: Use the fingerprint on `main` too
 
@@ -71,16 +75,20 @@ any store submission.
 
 ### Positive
 
-- A pull request that changes only JavaScript waits about one minute for the
-  native check instead of about 30 minutes.
+- A pull request that changes only JavaScript waits about one minute, not
+  about 30 minutes, for the native check.
 - Merges to `main` use no macOS runner time.
 
 ### Negative
 
 - `main` has no preview APK or Simulator archive. Use a manual run when one is
   needed.
-- Two native pull requests that conflict only together are found at the next
-  tag build or manual run, not at the merge.
+- Two native pull requests can build alone but break together. The next tag
+  build or manual run finds this, not the merge.
+- No run on `main` writes the Gradle cache any more. A pull request can restore
+  only the caches of its own ref and of `main`. When the `main` cache expires,
+  the first native pull request builds cold. ADR-0047 measured 14m23s cold and
+  10m25s warm.
 
 ### Risks
 
@@ -96,9 +104,11 @@ the `main` branch trigger and remove the `native-changes` job.
 
 ## Confirmation
 
-- `.github/scripts/validate_release_workflows.rb` (job `validate` in
-  `release-workflow-ci.yml`) fails when the workflow builds on branch pushes,
-  when store runs can cancel, or when the event matrix changes.
+- `.github/scripts/validate_release_workflows.rb` runs in the job `validate` of
+  `release-workflow-ci.yml`. It fails in three cases:
+  - the push trigger has more than the release tags;
+  - store runs can cancel;
+  - the event matrix changes.
 - The job `Detect native changes` writes a notice with the reason when it
   starts or skips the native builds.
 

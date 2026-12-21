@@ -56,8 +56,8 @@ run, rerun the original tag-triggered workflow from the Actions UI.
 | Bundle ID (iOS + Android) | `de.merona.openlocker` (set via `APP_ID_BASE`)                                            |
 | Apple Team                | `UKC9C5ZQPC` (merona, Company/Organization)                                               |
 | Google Play account       | merona                                                                                    |
-| Android branch profile    | `preview` (PR and manual; no store submission)                                            |
-| iOS branch profile        | `ios-simulator` (PR and manual; no Apple signing)                                         |
+| Android preview profile   | `preview` (PR and manual; no store submission)                                            |
+| iOS preview profile       | `ios-simulator` (PR and manual; no Apple signing)                                         |
 | Store build profile       | `store` (validated `mobile-v*` tags only)                                                 |
 | Store submit profile      | `production` (TestFlight and Android internal track)                                      |
 
@@ -158,7 +158,7 @@ x86 emulator, build locally with `pnpm android` instead.
    adb install ./apk/openlocker-android.apk
    ```
 
-### iOS Simulator (branch and manual builds)
+### iOS Simulator (pull request and manual builds)
 
 The iOS job uploads `openlocker-ios-simulator.tar.gz`. EAS Local Build creates
 this archive from its `.app` application directory. Extract it and install the
@@ -212,7 +212,7 @@ and the TestFlight submit completes.
 - [x] Android store artifact: `.aab` submitted to the configured internal track.
 - [x] iOS: TestFlight upload step added (`eas submit` in the workflow).
 - [ ] Add `EXPO_TOKEN` secret to the GitHub repo.
-- [ ] Validate branch/manual Android preview and iOS Simulator artifacts.
+- [ ] Validate pull request and manual Android preview and iOS Simulator artifacts.
 - [x] iOS `eas submit` needs the App Store Connect app id in CI — set
       `submit.production.ios.ascAppId: "6743854342"` in `eas.json` (public, not secret).
 - [x] Android: CI-produced APK installed on a device (issue #19 acceptance, Android side).
