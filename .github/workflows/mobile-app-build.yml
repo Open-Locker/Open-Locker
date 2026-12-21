@@ -80,7 +80,7 @@ jobs:
     # base branch. The quality checks in mobile-app-ci.yml cover JavaScript,
     # so the Android and iOS builds run only when the native fingerprint
     # (https://docs.expo.dev/versions/latest/sdk/fingerprint/) changes.
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -114,6 +114,10 @@ jobs:
 
       - name: Compare native fingerprints
         id: compare
+        # app.config.ts depends on the variant. Fingerprint the variant that the
+        # preview and ios-simulator profiles of eas.json build.
+        env:
+          APP_VARIANT: preview
         run: |
           # The fingerprint does not cover the build profiles or this workflow.
           for file in mobile-app/eas.json .github/workflows/mobile-app-build.yml; do
@@ -128,7 +132,7 @@ jobs:
             cd "${GITHUB_WORKSPACE}/${side}/mobile-app"
             pnpm install --frozen-lockfile
             # Use the @expo/fingerprint version that this Expo SDK locks.
-            version="$(grep -m1 -oP "^  '@expo/fingerprint@\K[0-9.]+" pnpm-lock.yaml)"
+            version="$(grep -m1 -oP "^  '@expo/fingerprint@\K[^']+(?=':)" pnpm-lock.yaml)"
             pnpm dlx "@expo/fingerprint@${version}" . > "${RUNNER_TEMP}/${side}.json"
             echo "${side}: $(jq -r .hash "${RUNNER_TEMP}/${side}.json")"
           done
@@ -143,7 +147,7 @@ jobs:
   android:
     name: Build Android
     if: >-
-      always() &&
+      !cancelled() &&
       github.event.pull_request.user.login != 'dependabot[bot]' &&
       (needs.release-gate.result == 'success' || needs.release-gate.result == 'skipped') &&
       (needs.release-quality.result == 'success' || needs.release-quality.result == 'skipped') &&
@@ -217,11 +221,6 @@ jobs:
               echo "artifact=openlocker-android.apk"
               echo "channel=preview"
             } >> "${GITHUB_OUTPUT}"
-            # A preview APK only proves that the native app builds. One CPU
-            # architecture cuts the native build time by about 75 %
-            # (https://reactnative.dev/docs/build-speed). Store builds keep the
-            # architectures of the store profile in eas.json.
-            echo "ORG_GRADLE_PROJECT_reactNativeArchitectures=arm64-v8a" >> "${GITHUB_ENV}"
           fi
 
       - name: Derive tagged app version
@@ -273,7 +272,7 @@ jobs:
   ios:
     name: Build iOS
     if: >-
-      always() &&
+      !cancelled() &&
       github.event.pull_request.user.login != 'dependabot[bot]' &&
       (needs.release-gate.result == 'success' || needs.release-gate.result == 'skipped') &&
       (needs.release-quality.result == 'success' || needs.release-quality.result == 'skipped') &&

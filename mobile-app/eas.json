@@ -15,6 +15,9 @@
     "preview": {
       "distribution": "internal",
       "channel": "preview",
+      "android": {
+        "gradleCommand": ":app:assembleRelease --build-cache -PreactNativeArchitectures=armeabi-v7a,arm64-v8a -x :app:lintVitalRelease"
+      },
       "env": {
         "APP_VARIANT": "preview"
       }
