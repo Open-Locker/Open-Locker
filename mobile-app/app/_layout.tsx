@@ -1,15 +1,7 @@
-import {
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-  Inter_700Bold,
-} from '@expo-google-fonts/inter';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { ThemeProvider } from 'expo-router/react-navigation';
-import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import 'react-native-reanimated';
 import { Provider } from 'react-redux';
@@ -17,12 +9,9 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { PaperProvider } from 'react-native-paper';
 
 import { useColorScheme } from '@/components/useColorScheme';
-import { hydrateApiBaseUrl } from '@/src/api/baseUrl';
-import { hydrateAppLanguage } from '@/src/i18n';
 import { RealtimeBridge } from '@/src/features/realtime';
-import { loadPersistedAuth } from '@/src/store/authStorage';
-import { restoreAuth } from '@/src/store/authSlice';
-import { useAppDispatch, useAppSelector } from '@/src/store/hooks';
+import { useAppBootstrap } from '@/src/hooks/useAppBootstrap';
+import { useAppSelector } from '@/src/store/hooks';
 import { store } from '@/src/store/store';
 import { createNavigationTheme, createPaperTheme } from '@/src/theme/themeFactory';
 
@@ -50,40 +39,7 @@ export default function RootLayout() {
 }
 
 function RootLayoutBootstrap() {
-  const dispatch = useAppDispatch();
-  const [loaded, error] = useFonts({
-    SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
-    Inter_700Bold,
-  });
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      await hydrateAppLanguage();
-      await hydrateApiBaseUrl();
-      const auth = await loadPersistedAuth();
-      if (!cancelled) {
-        dispatch(restoreAuth(auth));
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [dispatch]);
-
-  // Expo Router uses Error Boundaries to catch errors in the navigation tree.
-  useEffect(() => {
-    if (error) throw error;
-  }, [error]);
-
-  useEffect(() => {
-    if (loaded) {
-      SplashScreen.hideAsync();
-    }
-  }, [loaded]);
+  const loaded = useAppBootstrap();
 
   if (!loaded) {
     return null;

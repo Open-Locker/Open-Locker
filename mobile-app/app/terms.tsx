@@ -1,5 +1,5 @@
 import React from 'react';
-import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { Redirect, Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import {
   BackHandler,
@@ -86,18 +86,6 @@ export default function TermsScreen() {
     hasAcceptedCurrentTerms || isCurrentAccepted(currentTerms?.current_accepted);
   const hasNoActiveTerms = isNotFoundError(termsError);
 
-  React.useEffect(() => {
-    if (!isLoadingUser && termsAlreadyAccepted) {
-      navigateToTabs();
-    }
-  }, [isLoadingUser, navigateToTabs, termsAlreadyAccepted]);
-
-  React.useEffect(() => {
-    if (!isLoadingTerms && hasNoActiveTerms) {
-      navigateToTabs();
-    }
-  }, [hasNoActiveTerms, isLoadingTerms, navigateToTabs]);
-
   const onAccept = React.useCallback(async () => {
     setSubmitError(null);
     try {
@@ -120,6 +108,10 @@ export default function TermsScreen() {
   }, [clearSession, logoutCurrentSession]);
 
   const documentName = t(legalDocumentNameKey(currentTerms?.type ?? 'terms'));
+
+  if ((!isLoadingUser && termsAlreadyAccepted) || (!isLoadingTerms && hasNoActiveTerms)) {
+    return <Redirect href="/(tabs)" />;
+  }
 
   if (isLoadingUser || isLoadingTerms) {
     return (
