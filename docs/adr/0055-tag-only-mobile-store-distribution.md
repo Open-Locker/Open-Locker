@@ -4,6 +4,9 @@
 
 Accepted
 
+- 2026-12-21: ADR-0090 supersedes the `main` part of decision 1. Pushes to
+  `main` no longer build, and pull requests build only on native changes.
+
 ## Date
 
 2026-08-24

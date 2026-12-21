@@ -12,21 +12,11 @@ on:
       - '.github/git-cliff/mobile.toml'
       - '.github/workflows/component-release.yml'
       - '.github/workflows/mobile-app-build.yml'
+  # Pushes to main do not build: the pull request already built every native
+  # change (ADR-0090). Release tags always build.
   push:
-    branches:
-      - main
     tags:
       - 'mobile-v*'
-    paths:
-      - 'mobile-app/**'
-      - '!mobile-app/**/*.md'
-      - '!mobile-app/.cursor/**'
-      - '!mobile-app/.maestro/**'
-      - '!mobile-app/**/*.test.ts'
-      - '!mobile-app/**/*.test.tsx'
-      - '.github/git-cliff/mobile.toml'
-      - '.github/workflows/component-release.yml'
-      - '.github/workflows/mobile-app-build.yml'
   workflow_dispatch:
 
 concurrency:
