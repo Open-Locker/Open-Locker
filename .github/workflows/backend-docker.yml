@@ -69,32 +69,6 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.4'
-          tools: composer
-
-      - name: Composer audit
-        working-directory: locker-backend
-        run: composer audit --locked
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 10
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-          cache-dependency-path: locker-backend/pnpm-lock.yaml
-
-      - name: PNPM audit
-        working-directory: locker-backend
-        run: pnpm audit --audit-level=high
-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 

@@ -84,3 +84,41 @@ jobs:
 
       - name: Run backend test suite
         run: composer test
+
+  audit:
+    name: 'Backend: audit dependencies'
+    # Fails on a known vulnerability in a locked dependency, also when the
+    # pull request did not add it. Update the package, or add an override.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: locker-backend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer
+
+      - name: Audit Composer dependencies
+        run: composer audit --locked
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 10
+
+      # No pnpm cache: the audit reads only the lockfile and installs nothing.
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Audit pnpm dependencies
+        run: pnpm audit --audit-level=high
