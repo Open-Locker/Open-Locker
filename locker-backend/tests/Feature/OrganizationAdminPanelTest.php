@@ -10,12 +10,16 @@ use App\Filament\Resources\LockerBankResource;
 use App\Filament\Resources\LockerBankResource\Pages\CreateLockerBank;
 use App\Filament\Resources\LockerBankResource\Pages\EditLockerBank;
 use App\Filament\Resources\LockerBankResource\Pages\ListLockerBanks;
+use App\Filament\Resources\LockerBankResource\RelationManagers\OpenRequestsRelationManager;
+use App\Filament\Resources\UserResource\Pages\CreateUser;
+use App\Models\Compartment;
 use App\Models\LockerBank;
 use App\Models\Organization;
 use App\Models\User;
 use App\Services\LockerProvisioningService;
 use App\Services\OrganizationMembershipService;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\Select;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -170,5 +174,95 @@ class OrganizationAdminPanelTest extends TestCase
         config()->set('organizations.multi_organization', false);
 
         $this->assertFalse(Filament::getPanel('admin')->hasTenantMenu());
+    }
+
+    /**
+     * Panel URLs from before tenancy have no organization slug. A bookmark
+     * or the legacy /{locale}/admin redirect must still reach the page.
+     */
+    public function test_an_old_panel_url_without_an_organization_opens_in_the_default_organization(): void
+    {
+        $installationAdmin = User::factory()->create();
+        $installationAdmin->makeAdmin();
+
+        $this->actingAs($installationAdmin)
+            ->get('/admin/locker-banks?tableSearch=main')
+            ->assertRedirect('/admin/default/locker-banks?tableSearch=main');
+
+        $this->actingAs($installationAdmin)
+            ->followingRedirects()
+            ->get('/en/admin/locker-banks')
+            ->assertOk();
+    }
+
+    /**
+     * ADR-0067 decision 19: a user created in the panel joins the organization
+     * of the current tenant, not the default organization.
+     */
+    public function test_a_user_created_in_a_tenant_joins_only_that_organization(): void
+    {
+        $installationAdmin = User::factory()->create();
+        $installationAdmin->makeAdmin();
+        $this->actingAs($installationAdmin);
+        Filament::setTenant($this->organizationB);
+
+        Livewire::test(CreateUser::class)
+            ->fillForm(['first_name' => 'Lena', 'last_name' => 'Hoffmann', 'email' => 'lena@example.test'])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $user = User::query()->where('email', 'lena@example.test')->sole();
+        $this->assertSame([$this->organizationB->id], $user->organizations()->pluck('organizations.id')->all());
+    }
+
+    /**
+     * ADR-0067 decision 17: pickers are scoped too. The compartment filter of
+     * the open history lists only the compartments of the bank on the page.
+     */
+    public function test_the_open_history_filter_lists_only_compartments_of_the_bank(): void
+    {
+        $bankOfB = LockerBank::factory()->create(['organization_id' => $this->organizationB->id]);
+        $ownCompartment = Compartment::factory()->for($bankOfB)->create();
+        Compartment::factory()->for(LockerBank::factory()->create(['organization_id' => $this->organizationA->id]))->create();
+        $this->actingAs($this->adminB);
+        Filament::setTenant($this->organizationB);
+
+        $relationManager = Livewire::test(OpenRequestsRelationManager::class, [
+            'ownerRecord' => $bankOfB,
+            'pageClass' => EditLockerBank::class,
+        ])->instance();
+
+        $compartmentSelect = collect($relationManager->getTableFiltersForm()->getFlatComponents())
+            ->first(fn (mixed $component): bool => $component instanceof Select && str_contains($component->getStatePath(), 'compartment_id'));
+
+        $this->assertInstanceOf(Select::class, $compartmentSelect);
+        $this->assertSame([$ownCompartment->id], array_keys($compartmentSelect->getOptions()));
+    }
+
+    /**
+     * The organization of a bank comes only from the tenant and the token
+     * event (ADR-0067 decision 5). A changed form request must not move it.
+     */
+    public function test_saving_the_edit_form_never_moves_a_bank_to_another_organization(): void
+    {
+        $bankB = LockerBank::factory()->create(['organization_id' => $this->organizationB->id]);
+        $this->actingAs($this->adminB);
+        Filament::setTenant($this->organizationB);
+
+        Livewire::actingAs($this->adminB)
+            ->test(EditLockerBank::class, ['record' => $bankB->getKey()])
+            ->set('data.organization_id', $this->organizationA->id)
+            ->call('save');
+
+        $this->assertSame($this->organizationB->id, (int) $bankB->fresh()?->organization_id);
+    }
+
+    public function test_a_record_of_another_organization_stays_not_found(): void
+    {
+        $bankOfA = LockerBank::factory()->create(['organization_id' => $this->organizationA->id]);
+
+        $this->actingAs($this->adminB)
+            ->get('/admin/stadtwerke/locker-banks/'.$bankOfA->getRouteKey().'/edit')
+            ->assertNotFound();
     }
 }
