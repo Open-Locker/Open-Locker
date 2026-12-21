@@ -84,7 +84,7 @@ class CompartmentStatusBroadcastService
     {
         $grantTable = $query->getModel()->getTable();
 
-        $query->whereHas('compartment.lockerBank.organization.members', function (Builder $members) use ($grantTable): void {
+        $query->whereHas('compartment.organization.members', function (Builder $members) use ($grantTable): void {
             $members->whereColumn('organization_user.user_id', $grantTable.'.user_id');
         });
     }

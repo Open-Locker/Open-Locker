@@ -116,6 +116,14 @@ class Compartment extends Model
     }
 
     /**
+     * @return BelongsTo<Organization, $this>
+     */
+    public function organization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class);
+    }
+
+    /**
      * @return HasMany<CompartmentAccess, Compartment>
      */
     public function accesses(): HasMany

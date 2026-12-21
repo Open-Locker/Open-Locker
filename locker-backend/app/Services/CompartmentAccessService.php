@@ -109,9 +109,7 @@ class CompartmentAccessService
      */
     private function isInOrganizationOf(User $user, Compartment $compartment): bool
     {
-        return $user->organizations()
-            ->whereKey($compartment->lockerBank()->value('organization_id'))
-            ->exists();
+        return $user->isMemberOfOrganization($compartment->organization_id);
     }
 
     /**
