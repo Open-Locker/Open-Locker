@@ -19,5 +19,8 @@ class CompartmentOpeningFailed extends ShouldBeStored
         public readonly ?string $errorCode = null,
         public readonly ?string $message = null,
         public readonly ?string $timestamp = null,
+        // ADR-0067 decision 7. Null in events from before compartments had an
+        // owner; the compartment row keeps the organization of its bank.
+        public readonly ?int $organizationId = null,
     ) {}
 }

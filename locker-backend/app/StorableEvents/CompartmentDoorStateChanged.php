@@ -21,5 +21,8 @@ class CompartmentDoorStateChanged extends ShouldBeStored
         public readonly string $newDoorState,
         public readonly string $doorStateChangedAtIso8601,
         public readonly string $mqttMessageId,
+        // ADR-0067 decision 7. Null in events from before compartments had an
+        // owner; the compartment row keeps the organization of its bank.
+        public readonly ?int $organizationId = null,
     ) {}
 }

@@ -46,9 +46,13 @@ class LockerBankOrganizationTest extends TestCase
     {
         $bank = LockerBank::factory()->create();
         $migration = require database_path('migrations/2026_12_15_000002_add_organization_id_to_locker_banks_table.php');
+        // The compartment migration depends on this column; roll it back first.
+        $compartmentMigration = require database_path('migrations/2026_12_21_000001_add_organization_id_to_compartments_table.php');
 
+        $compartmentMigration->down();
         $migration->down();
         $migration->up();
+        $compartmentMigration->up();
 
         $this->assertDatabaseHas('locker_banks', ['id' => $bank->id, 'organization_id' => $this->defaultOrganization()->id]);
     }

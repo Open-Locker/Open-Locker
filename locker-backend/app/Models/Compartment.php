@@ -19,6 +19,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * @property int|null $number
  * @property string|null $locker_bank_id
+ * @property int $organization_id
  * @property int|null $slave_id
  * @property int|null $address
  * @property CompartmentDoorState $door_state
@@ -57,6 +58,14 @@ class Compartment extends Model
             if (is_null($compartment->number)) {
                 $maxNumber = self::where('locker_bank_id', $compartment->locker_bank_id)->max('number');
                 $compartment->number = $maxNumber + 1;
+            }
+
+            // ADR-0067 decision 3: a compartment belongs to the organization of
+            // its bank. The composite foreign key refuses any other value.
+            if ($compartment->getAttribute('organization_id') === null) {
+                $compartment->setAttribute('organization_id', LockerBank::query()
+                    ->whereKey($compartment->locker_bank_id)
+                    ->value('organization_id'));
             }
         });
 
