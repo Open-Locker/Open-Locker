@@ -5,10 +5,48 @@
     "correctness": "error",
     "suspicious": "warn"
   },
-  "rules": {},
+  "rules": {
+    "no-warning-comments": [
+      "error",
+      {
+        "terms": ["hack", "workaround", "kludge"],
+        "location": "anywhere"
+      }
+    ]
+  },
   "ignorePatterns": ["dist/**", "node_modules/**"],
   "env": {
     "builtin": true,
     "node": true
-  }
+  },
+  "overrides": [
+    {
+      "files": ["src/domain/**", "src/ports/**", "src/application/**"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "setTimeout",
+            "message": "Inject TimerPort or SchedulerPort (src/ports/config.port.ts). Domain and application code do not call timer globals; the real timers are in src/infrastructure/scheduler.ts."
+          },
+          {
+            "name": "setInterval",
+            "message": "Inject TimerPort or SchedulerPort (src/ports/config.port.ts). Domain and application code do not call timer globals; the real timers are in src/infrastructure/scheduler.ts."
+          },
+          {
+            "name": "clearTimeout",
+            "message": "Inject TimerPort or SchedulerPort (src/ports/config.port.ts). Domain and application code do not call timer globals; the real timers are in src/infrastructure/scheduler.ts."
+          },
+          {
+            "name": "clearInterval",
+            "message": "Inject TimerPort or SchedulerPort (src/ports/config.port.ts). Domain and application code do not call timer globals; the real timers are in src/infrastructure/scheduler.ts."
+          },
+          {
+            "name": "setImmediate",
+            "message": "Inject TimerPort or SchedulerPort (src/ports/config.port.ts). Domain and application code do not call timer globals; the real timers are in src/infrastructure/scheduler.ts."
+          }
+        ]
+      }
+    }
+  ]
 }

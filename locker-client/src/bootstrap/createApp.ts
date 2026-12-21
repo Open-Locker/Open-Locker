@@ -22,12 +22,9 @@ import {
   HeartbeatUseCase,
   PollCompartmentStateUseCase,
 } from '../application/state-publishing';
-import { RunAfterCompleteScheduler } from '../infrastructure/scheduler';
-import {
-  DEFAULT_MQTT_BROKER_URL,
-  getOrCreateClientId,
-  provisionDevice,
-} from '../application/provision-device';
+import { RunAfterCompleteScheduler, systemTimer } from '../infrastructure/scheduler';
+import { DEFAULT_MQTT_BROKER_URL, provisionDevice } from '../application/provision-device';
+import { getOrCreateClientId } from '../infrastructure/client-id';
 import { connectionLostWillOptions } from '../infrastructure/mqtt-will';
 import { createTracing } from '../adapters/tracing/create-tracing';
 import { logger, setLogTraceContextProvider, shipLogsTo } from '../infrastructure/logging';
@@ -76,6 +73,8 @@ export async function createApp(): Promise<AppContext> {
       clientId,
       provisioningToken: token,
       credentialStore,
+      timer: systemTimer,
+      log: createWinstonLoggerPort(),
     });
     await sleep(5000);
   }
@@ -166,6 +165,7 @@ export async function createApp(): Promise<AppContext> {
     outbound,
     heartbeatTopic,
     configRepo.getHeartbeatIntervalSeconds() * 1000,
+    systemTimer,
     appLogger,
     bus,
   );
