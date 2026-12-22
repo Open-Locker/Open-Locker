@@ -95,11 +95,11 @@ class GrantReadBoundaryTest extends TestCase
      * Relations such as $compartment->activeAccesses() read the same tables
      * without naming a model or a table. The test finds the relation as a
      * method call (->name( or ->name) or as a string ('name' in withCount,
-     * whereHas or with).
+     * whereHas or with), also inside a dotted path ('compartments.accesses').
      */
     public function test_only_allowed_classes_use_the_grant_relations(): void
     {
-        $pattern = '/->(?:'.self::GRANT_RELATIONS.')\b|[\'"](?:'.self::GRANT_RELATIONS.')[\'"]/';
+        $pattern = '/->(?:'.self::GRANT_RELATIONS.')\b|[\'"](?:\w+\.)*(?:'.self::GRANT_RELATIONS.')(?:\.\w+)*[\'"]/';
         $violations = [];
 
         foreach ($this->layer()->leaveByNameStart('App\\') as $object) {
