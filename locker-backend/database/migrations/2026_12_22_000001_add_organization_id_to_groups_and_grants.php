@@ -15,19 +15,23 @@ use Illuminate\Support\Facades\Schema;
  * direct grants belong to one organization. Composite foreign keys make the
  * database refuse a relation across organizations:
  *
- * - a group membership and a direct grant need the membership
- *   organization_user (user_id, organization_id),
  * - a group membership and a group grant need the group in the same
  *   organization,
  * - a group grant and a direct grant need the compartment in the same
  *   organization.
  *
+ * No foreign key connects a direct grant or a group membership to the
+ * membership organization_user. Revoked rows stay, so such a key would stop
+ * the removal of a member. Old grant events also come before the membership
+ * events, so a replay would break on it.
+ *
  * Existing groups belong to the default organization, which owns all
- * existing data. A grant across organizations gives no access today, so the
- * migration removes it. It first records a revoke event through the
- * aggregate, without an actor, so the audit log shows the removal. The
- * projectors skip such grants on a replay, so a replay does not bring them
- * back.
+ * existing data. A grant or group membership of a non-member gives no access
+ * today. For each active one, the migration records a revoke event through
+ * the aggregate, without an actor, so the audit log shows it. The rows stay,
+ * as a replay of the events also gives them. A group grant across
+ * organizations breaks a foreign key, so the migration also deletes it. The
+ * projector skips it on a replay.
  */
 return new class extends Migration
 {
@@ -71,18 +75,13 @@ return new class extends Migration
                 ->whereColumn('compartments.id', 'compartment_accesses.compartment_id'),
         ]);
 
-        $this->revokeGrantsAcrossOrganizations();
-
-        foreach (self::GRANT_TABLES as $grantTable) {
-            $this->acrossOrganizations(DB::table($grantTable), $grantTable)->delete();
-        }
+        $this->revokeGrantsOfNonMembers();
+        $this->revokeAndDeleteGroupGrantsAcrossOrganizations();
 
         Schema::table('group_user', function (Blueprint $table): void {
             $table->unsignedBigInteger('organization_id')->nullable(false)->change();
             $table->foreign(['group_id', 'organization_id'], 'group_user_group_organization_foreign')
                 ->references(['id', 'organization_id'])->on('groups')->cascadeOnDelete();
-            $table->foreign(['user_id', 'organization_id'], 'group_user_membership_foreign')
-                ->references(['user_id', 'organization_id'])->on('organization_user');
         });
 
         Schema::table('group_compartment_accesses', function (Blueprint $table): void {
@@ -97,15 +96,12 @@ return new class extends Migration
             $table->unsignedBigInteger('organization_id')->nullable(false)->change();
             $table->foreign(['compartment_id', 'organization_id'], 'compartment_accesses_compartment_organization_foreign')
                 ->references(['id', 'organization_id'])->on('compartments')->cascadeOnDelete();
-            $table->foreign(['user_id', 'organization_id'], 'compartment_accesses_membership_foreign')
-                ->references(['user_id', 'organization_id'])->on('organization_user');
         });
     }
 
     public function down(): void
     {
         Schema::table('compartment_accesses', function (Blueprint $table): void {
-            $table->dropForeign('compartment_accesses_membership_foreign');
             $table->dropForeign('compartment_accesses_compartment_organization_foreign');
             $table->dropColumn('organization_id');
         });
@@ -117,7 +113,6 @@ return new class extends Migration
         });
 
         Schema::table('group_user', function (Blueprint $table): void {
-            $table->dropForeign('group_user_membership_foreign');
             $table->dropForeign('group_user_group_organization_foreign');
             $table->dropColumn('organization_id');
         });
@@ -142,33 +137,25 @@ return new class extends Migration
     }
 
     /**
-     * Rows that the new foreign keys refuse after the backfill.
+     * Active direct grants and group memberships whose user is not a member
+     * of their organization. A direct grant takes the organization of its
+     * compartment, and a group membership the organization of its group.
      */
-    private function acrossOrganizations(Builder $query, string $grantTable): Builder
+    private function activeOfNonMembers(string $grantTable): Builder
     {
-        $notAMember = fn (Builder $members): Builder => $members
-            ->from('organization_user')
-            ->whereColumn('organization_user.user_id', $grantTable.'.user_id')
-            ->whereColumn('organization_user.organization_id', $grantTable.'.organization_id');
-
-        $compartmentElsewhere = fn (Builder $compartments): Builder => $compartments
-            ->from('compartments')
-            ->whereColumn('compartments.id', $grantTable.'.compartment_id')
-            ->whereColumn('compartments.organization_id', '<>', $grantTable.'.organization_id');
-
-        // A group grant takes the organization of its group, a group
-        // membership the organization of its group, and a direct grant the
-        // organization of its compartment.
-        return $grantTable === 'group_compartment_accesses'
-            ? $query->whereExists($compartmentElsewhere)
-            : $query->whereNotExists($notAMember);
+        return DB::table($grantTable)
+            ->whereNull('revoked_at')
+            ->whereNotExists(fn (Builder $members): Builder => $members
+                ->from('organization_user')
+                ->whereColumn('organization_user.user_id', $grantTable.'.user_id')
+                ->whereColumn('organization_user.organization_id', $grantTable.'.organization_id'));
     }
 
-    private function revokeGrantsAcrossOrganizations(): void
+    private function revokeGrantsOfNonMembers(): void
     {
         $now = now();
 
-        foreach ($this->acrossOrganizations(DB::table('compartment_accesses'), 'compartment_accesses')->whereNull('revoked_at')->get() as $grant) {
+        foreach ($this->activeOfNonMembers('compartment_accesses')->get() as $grant) {
             CompartmentAccessAggregate::retrieve(CompartmentAccessAggregate::aggregateUuidFor((int) $grant->user_id, (string) $grant->compartment_id))
                 ->revokeAccess(
                     userId: (int) $grant->user_id,
@@ -180,19 +167,7 @@ return new class extends Migration
                 ->persist();
         }
 
-        foreach ($this->acrossOrganizations(DB::table('group_compartment_accesses'), 'group_compartment_accesses')->whereNull('revoked_at')->get() as $grant) {
-            GroupAggregate::retrieve((string) $grant->group_id)
-                ->revokeCompartmentAccess(
-                    groupUuid: (string) $grant->group_id,
-                    compartmentUuid: (string) $grant->compartment_id,
-                    actorUserId: null,
-                    revokedAt: $now,
-                    organizationId: (int) $grant->organization_id,
-                )
-                ->persist();
-        }
-
-        foreach ($this->acrossOrganizations(DB::table('group_user'), 'group_user')->whereNull('revoked_at')->get() as $membership) {
+        foreach ($this->activeOfNonMembers('group_user')->get() as $membership) {
             GroupAggregate::retrieve((string) $membership->group_id)
                 ->removeUser(
                     groupUuid: (string) $membership->group_id,
@@ -203,5 +178,32 @@ return new class extends Migration
                 )
                 ->persist();
         }
+    }
+
+    /**
+     * A group grant takes the organization of its group. If the compartment
+     * belongs to another organization, the new foreign key refuses the row.
+     */
+    private function revokeAndDeleteGroupGrantsAcrossOrganizations(): void
+    {
+        $acrossOrganizations = fn (): Builder => DB::table('group_compartment_accesses')
+            ->whereExists(fn (Builder $compartments): Builder => $compartments
+                ->from('compartments')
+                ->whereColumn('compartments.id', 'group_compartment_accesses.compartment_id')
+                ->whereColumn('compartments.organization_id', '<>', 'group_compartment_accesses.organization_id'));
+
+        foreach ($acrossOrganizations()->whereNull('revoked_at')->get() as $grant) {
+            GroupAggregate::retrieve((string) $grant->group_id)
+                ->revokeCompartmentAccess(
+                    groupUuid: (string) $grant->group_id,
+                    compartmentUuid: (string) $grant->compartment_id,
+                    actorUserId: null,
+                    revokedAt: now(),
+                    organizationId: (int) $grant->organization_id,
+                )
+                ->persist();
+        }
+
+        $acrossOrganizations()->delete();
     }
 };

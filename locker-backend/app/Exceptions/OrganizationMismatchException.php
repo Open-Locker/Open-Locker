@@ -8,8 +8,9 @@ use RuntimeException;
 
 /**
  * Thrown when a grant or a group membership would connect records of two
- * organizations (ADR-0067 decision 3). The composite foreign keys refuse the
- * same rows; this exception gives the caller a clear message first.
+ * organizations, or would go to a user who is not a member (ADR-0067
+ * decision 3). The composite foreign keys refuse only the first case, so
+ * the services must check the membership.
  */
 class OrganizationMismatchException extends RuntimeException
 {

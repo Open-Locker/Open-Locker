@@ -15,6 +15,7 @@ use App\Services\CompartmentStatusBroadcastService;
 use App\Services\GroupAccessService;
 use App\Services\OrganizationMembershipService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use PhpMqtt\Client\Facades\MQTT;
 use Tests\Fakes\FakeMqttClient;
 use Tests\TestCase;
@@ -88,8 +89,49 @@ class OrganizationMembershipBoundaryTest extends TestCase
         $this->assertNoAccessToCompartmentOfA();
     }
 
+    /**
+     * The services refuse such grants, but old events and old rows can hold
+     * them, and the database does not refuse them (ADR-0067 decision 3). The
+     * read paths must give nothing for them.
+     */
+    public function test_a_stored_direct_grant_for_a_non_member_gives_no_access(): void
+    {
+        DB::table('compartment_accesses')->insert([
+            'user_id' => $this->memberB->id,
+            'compartment_id' => $this->compartmentOfA->id,
+            'organization_id' => $this->compartmentOfA->organization_id,
+            'granted_at' => now(),
+        ]);
+
+        $this->assertNoAccessToCompartmentOfA();
+    }
+
+    public function test_a_stored_group_membership_for_a_non_member_gives_no_access(): void
+    {
+        $groups = app(GroupAccessService::class);
+        $group = $groups->createGroup('Hausmeister', actor: $this->installationAdmin, organization: $this->compartmentOfA->organization);
+        DB::table('group_user')->insert([
+            'group_id' => $group->id,
+            'user_id' => $this->memberB->id,
+            'organization_id' => $this->compartmentOfA->organization_id,
+            'added_at' => now(),
+        ]);
+        $groups->grantCompartmentAccess(Group::query()->findOrFail($group->id), $this->compartmentOfA, actor: $this->installationAdmin);
+
+        // The projector derives the group access row; the read paths refuse it.
+        $this->assertDatabaseHas('user_group_compartment_accesses', ['user_id' => $this->memberB->id, 'compartment_id' => $this->compartmentOfA->id]);
+        $this->assertNoAccessToCompartmentOfA();
+    }
+
     private function assertNoAccessToCompartmentOfA(): void
     {
+        $access = app(CompartmentAccessService::class);
+        $this->assertFalse($access->hasActiveAccess($this->memberB, $this->compartmentOfA));
+        $this->assertNotContains(
+            (string) $this->compartmentOfA->id,
+            $access->accessibleLockerBanksFor($this->memberB)->flatMap->compartments->map(fn (Compartment $compartment): string => (string) $compartment->id)->all(),
+        );
+
         $this->actingAs($this->memberB)
             ->getJson(route('compartments.accessible'))
             ->assertOk()

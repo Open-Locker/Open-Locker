@@ -12,9 +12,13 @@ use Illuminate\Support\Facades\DB;
 use Spatie\EventSourcing\EventHandlers\Projectors\Projector;
 
 /**
- * ADR-0067 decision 8: never reads the organization context. Events from
- * before #489 have no organizationId; the grant then takes the organization
- * of its compartment.
+ * ADR-0067 decision 8: never reads the organization context or another
+ * projector's table. Events from before #489 have no organizationId; the
+ * grant then takes the organization of its compartment.
+ *
+ * The projector does not check the membership of the user. Old grant events
+ * come before the membership events, and the read paths check the
+ * membership (CompartmentAccessService).
  */
 class CompartmentAccessProjector extends Projector
 {
@@ -23,12 +27,10 @@ class CompartmentAccessProjector extends Projector
         $compartmentOrganizationId = DB::table('compartments')->where('id', $event->compartmentUuid)->value('organization_id');
         $organizationId = $event->organizationId ?? $compartmentOrganizationId;
 
-        // Old events can grant across organizations. Such a grant never gave
-        // access, the #489 migration removed it, and the composite foreign
-        // keys refuse it. Skip it, so that a replay gives the same rows.
-        if ($compartmentOrganizationId === null
-            || (int) $organizationId !== (int) $compartmentOrganizationId
-            || ! DB::table('organization_user')->where('user_id', $event->userId)->where('organization_id', $organizationId)->exists()) {
+        // The composite foreign key refuses a grant whose organization is not
+        // the one of its compartment. A compartment never changes its
+        // organization, so the live run and a replay skip the same events.
+        if ($compartmentOrganizationId === null || (int) $organizationId !== (int) $compartmentOrganizationId) {
             return;
         }
 

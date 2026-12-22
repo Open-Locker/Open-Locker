@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Aggregates\OrganizationMembershipAggregate;
 use App\Exceptions\OrganizationMismatchException;
 use App\Models\Compartment;
-use App\Models\CompartmentAccess;
 use App\Models\Group;
 use App\Models\GroupCompartmentAccess;
 use App\Models\LockerBank;
@@ -126,36 +126,6 @@ class GroupGrantOrganizationTest extends TestCase
         ]);
     }
 
-    public function test_the_database_refuses_a_direct_grant_to_a_user_outside_the_organization(): void
-    {
-        $user = User::factory()->create();
-        $compartment = $this->compartmentOfB();
-
-        $this->expectException(QueryException::class);
-
-        DB::table('compartment_accesses')->insert([
-            'user_id' => $user->id,
-            'compartment_id' => $compartment->id,
-            'organization_id' => $this->organizationB->id,
-            'granted_at' => now(),
-        ]);
-    }
-
-    public function test_the_database_refuses_a_group_member_outside_the_organization(): void
-    {
-        $user = User::factory()->create();
-        $group = $this->groupOfB();
-
-        $this->expectException(QueryException::class);
-
-        DB::table('group_user')->insert([
-            'group_id' => $group->id,
-            'user_id' => $user->id,
-            'organization_id' => $this->organizationB->id,
-            'added_at' => now(),
-        ]);
-    }
-
     public function test_group_and_grant_events_record_the_organization(): void
     {
         $user = $this->memberOfB();
@@ -209,6 +179,7 @@ class GroupGrantOrganizationTest extends TestCase
         }
 
         app(OrganizationContext::class)->set($this->defaultOrganization());
+        $this->clearGroupAndGrantTables();
         Projectionist::replay(collect([app(GroupProjector::class), app(CompartmentAccessProjector::class)]));
 
         $this->assertEquals($before, $this->grantRows());
@@ -225,18 +196,24 @@ class GroupGrantOrganizationTest extends TestCase
         $event->save();
 
         app(OrganizationContext::class)->set($this->organizationB);
+        $this->clearGroupAndGrantTables();
         Projectionist::replay(collect([app(GroupProjector::class)]));
 
         $this->assertDatabaseHas('groups', ['id' => $group->id, 'organization_id' => $this->defaultOrganization()->id]);
     }
 
-    public function test_a_replay_skips_a_grant_across_organizations_from_old_events(): void
+    public function test_a_replay_skips_only_a_group_grant_across_organizations(): void
     {
         $outsider = User::factory()->create();
         $compartment = $this->compartmentOfB();
-        $group = $this->groupOfDefault();
+        $groupOfDefault = $this->groupOfDefault();
+        $groupOfB = $this->groupOfB();
 
         // Events of the time before #489, when nothing refused these grants.
+        // The outsider is not a member of B. The read paths refuse the direct
+        // grant and the group membership, so the projectors keep the rows.
+        // The group grant connects two organizations; its foreign keys refuse
+        // it, so the projector skips it.
         event(new CompartmentAccessGranted(
             userId: $outsider->id,
             actorUserId: $this->admin->id,
@@ -244,23 +221,101 @@ class GroupGrantOrganizationTest extends TestCase
             grantedAt: now()->toIso8601String(),
         ));
         event(new GroupCompartmentAccessGranted(
-            groupUuid: (string) $group->id,
+            groupUuid: (string) $groupOfDefault->id,
             compartmentUuid: (string) $compartment->id,
             actorUserId: $this->admin->id,
             grantedAt: now()->toIso8601String(),
         ));
         event(new UserAddedToGroup(
-            groupUuid: (string) $this->groupOfB()->id,
+            groupUuid: (string) $groupOfB->id,
             userId: $outsider->id,
             actorUserId: $this->admin->id,
             addedAt: now()->toIso8601String(),
         ));
 
+        $live = $this->grantRows();
+
+        $this->clearGroupAndGrantTables();
         Projectionist::replay(collect([app(GroupProjector::class), app(CompartmentAccessProjector::class)]));
 
-        $this->assertSame(0, CompartmentAccess::query()->count());
+        $this->assertEquals($live, $this->grantRows());
+        $this->assertDatabaseHas('compartment_accesses', ['user_id' => $outsider->id, 'compartment_id' => $compartment->id, 'organization_id' => $this->organizationB->id]);
+        $this->assertDatabaseHas('group_user', ['group_id' => $groupOfB->id, 'user_id' => $outsider->id, 'organization_id' => $this->organizationB->id]);
         $this->assertSame(0, GroupCompartmentAccess::query()->count());
-        $this->assertDatabaseMissing('group_user', ['user_id' => $outsider->id]);
+        $this->assertFalse($this->access()->hasActiveAccess($outsider, $compartment));
+    }
+
+    /**
+     * Decision 8: the grant events of a user come before the user's
+     * membership event, because the membership backfill of
+     * backend-v1.0.0-beta.2.1 recorded the memberships after the grants. A
+     * full replay must keep these grants.
+     */
+    public function test_a_full_replay_keeps_grants_recorded_before_the_membership(): void
+    {
+        $user = User::factory()->withoutOrganization()->create();
+        $compartment = $this->compartmentOfB();
+        $group = $this->groupOfB();
+
+        event(new CompartmentAccessGranted(
+            userId: $user->id,
+            actorUserId: $this->admin->id,
+            compartmentUuid: (string) $compartment->id,
+            grantedAt: now()->toIso8601String(),
+        ));
+        event(new UserAddedToGroup(
+            groupUuid: (string) $group->id,
+            userId: $user->id,
+            actorUserId: $this->admin->id,
+            addedAt: now()->toIso8601String(),
+        ));
+        event(new GroupCompartmentAccessGranted(
+            groupUuid: (string) $group->id,
+            compartmentUuid: (string) $compartment->id,
+            actorUserId: $this->admin->id,
+            grantedAt: now()->toIso8601String(),
+        ));
+        app(OrganizationMembershipService::class)->addMember($this->organizationB, $user);
+
+        $live = $this->grantRows();
+        $this->assertCount(1, $live['compartment_accesses']);
+        $this->assertCount(1, $live['group_user']);
+        $this->assertCount(1, $live['user_group_compartment_accesses']);
+        $this->assertTrue($this->access()->hasActiveAccess($user, $compartment));
+
+        // The reset of the membership projector deletes organization_user
+        // while the grant rows stay.
+        $this->artisan('event-sourcing:replay', ['--force' => true])->assertSuccessful();
+        $this->assertEquals($live, $this->grantRows());
+
+        // A rebuild into empty tables gives the same rows.
+        $this->clearGroupAndGrantTables();
+        $this->artisan('event-sourcing:replay', ['--force' => true])->assertSuccessful();
+        $this->assertEquals($live, $this->grantRows());
+        $this->assertTrue($this->access()->hasActiveAccess($user, $compartment));
+    }
+
+    /**
+     * Decision 4: revoked grant rows stay in the tables. They must not keep
+     * a member in the organization.
+     */
+    public function test_a_member_with_revoked_grants_can_leave_the_organization(): void
+    {
+        $user = $this->memberOfB();
+        $compartment = $this->compartmentOfB();
+        $group = $this->groupOfB();
+        $this->groupService()->addUser($group, $user, actor: $this->admin);
+        $this->groupService()->removeUser($group, $user, actor: $this->admin);
+        $this->access()->grantAccess($user, $compartment, actor: $this->admin);
+        $this->access()->revokeAccess($user, $compartment, actor: $this->admin);
+
+        OrganizationMembershipAggregate::retrieve(OrganizationMembershipAggregate::aggregateUuidFor($this->organizationB->id, $user->id))
+            ->removeMember($this->organizationB->id, $user->id, $this->admin->id, now())
+            ->persist();
+
+        $this->assertDatabaseMissing('organization_user', ['user_id' => $user->id, 'organization_id' => $this->organizationB->id]);
+        $this->assertDatabaseHas('compartment_accesses', ['user_id' => $user->id, 'compartment_id' => $compartment->id]);
+        $this->assertDatabaseHas('group_user', ['user_id' => $user->id, 'group_id' => $group->id]);
     }
 
     private function groupService(): GroupAccessService
@@ -308,6 +363,18 @@ class GroupGrantOrganizationTest extends TestCase
     }
 
     /**
+     * Empty the projected group and grant tables, so that a replay must
+     * rebuild every row. A replay into filled tables cannot show a skipped
+     * event.
+     */
+    private function clearGroupAndGrantTables(): void
+    {
+        foreach (['user_group_compartment_accesses', 'group_compartment_accesses', 'group_user', 'compartment_accesses', 'groups'] as $table) {
+            DB::table($table)->delete();
+        }
+    }
+
+    /**
      * @return array<string, list<array<string, mixed>>>
      */
     private function grantRows(): array
@@ -315,6 +382,7 @@ class GroupGrantOrganizationTest extends TestCase
         $rows = [];
 
         foreach ([
+            'groups' => ['id', 'organization_id', 'archived_at'],
             'group_user' => ['group_id', 'user_id', 'organization_id', 'revoked_at'],
             'group_compartment_accesses' => ['group_id', 'compartment_id', 'organization_id', 'revoked_at'],
             'compartment_accesses' => ['user_id', 'compartment_id', 'organization_id', 'revoked_at'],

@@ -20,9 +20,14 @@ use Illuminate\Support\Facades\DB;
 use Spatie\EventSourcing\EventHandlers\Projectors\Projector;
 
 /**
- * ADR-0067 decision 8: never reads the organization context. Events from
- * before #489 have no organizationId: a group then belongs to the default
- * organization, and a membership or a grant to the organization of its group.
+ * ADR-0067 decision 8: never reads the organization context or another
+ * projector's table. Events from before #489 have no organizationId: a group
+ * then belongs to the default organization, and a membership or a grant to
+ * the organization of its group.
+ *
+ * The projector does not check the membership of the user. Old group events
+ * come before the membership events, and the read paths check the
+ * membership (CompartmentAccessService).
  */
 class GroupProjector extends Projector
 {
@@ -44,12 +49,8 @@ class GroupProjector extends Projector
     {
         $organizationId = $this->organizationOfGroup($event->groupUuid, $event->organizationId);
 
-        // Old events can add a user who is not a member of the organization of
-        // the group. The #489 migration removed such memberships, and the
-        // composite foreign keys refuse them. Skip it, so that a replay gives
-        // the same rows.
-        if ($organizationId === null
-            || ! DB::table('organization_user')->where('user_id', $event->userId)->where('organization_id', $organizationId)->exists()) {
+        // The composite foreign key needs the group in the same organization.
+        if ($organizationId === null) {
             return;
         }
 
@@ -91,9 +92,9 @@ class GroupProjector extends Projector
         $organizationId = $this->organizationOfGroup($event->groupUuid, $event->organizationId);
 
         // Old events can grant a compartment of another organization than the
-        // group. The #489 migration removed such grants, and the composite
-        // foreign keys refuse them. Skip it, so that a replay gives the same
-        // rows.
+        // group. The composite foreign keys refuse such a grant, and the #489
+        // migration deleted it. Groups and compartments never change their
+        // organization, so the live run and a replay skip the same events.
         if ($organizationId === null
             || (int) $organizationId !== (int) DB::table('compartments')->where('id', $event->compartmentUuid)->value('organization_id')) {
             return;
