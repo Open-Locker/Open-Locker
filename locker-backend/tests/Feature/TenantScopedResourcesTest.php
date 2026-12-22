@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Filament\Resources\AuditLogResource;
+use App\Filament\Resources\CompartmentResource;
+use App\Filament\Resources\GroupResource;
+use App\Filament\Resources\LockerBankResource;
 use App\Filament\Resources\PrivacyPolicyVersionResource;
 use App\Filament\Resources\TermsDocumentVersionResource;
+use App\Filament\Resources\UserResource;
 use App\Models\Compartment;
 use App\Models\CompartmentOpenRequest;
 use App\Models\Group;
@@ -48,6 +52,27 @@ class TenantScopedResourcesTest extends TestCase
         AuditLogResource::class => 'Only installation roles see the audit log (ADR-0067 decision 18).',
         PrivacyPolicyVersionResource::class => 'The privacy policy is installation-wide (system.configure).',
         TermsDocumentVersionResource::class => 'The terms are installation-wide (system.configure).',
+    ];
+
+    /**
+     * How each relation manager stays in the tenant.
+     *
+     * - owner: the owner record is in the tenant, and the composite foreign
+     *   keys keep the listed rows in the organization of the owner.
+     * - tenant: the owner can be in several organizations, so the relation
+     *   manager scopes its own query. OrganizationPanelScopingTest covers it.
+     *
+     * @var array<class-string, 'owner'|'tenant'>
+     */
+    private const RELATION_MANAGERS = [
+        CompartmentResource\RelationManagers\UserAccessesRelationManager::class => 'owner',
+        CompartmentResource\RelationManagers\GroupAccessesRelationManager::class => 'owner',
+        GroupResource\RelationManagers\MembersRelationManager::class => 'owner',
+        GroupResource\RelationManagers\CompartmentAccessesRelationManager::class => 'owner',
+        LockerBankResource\RelationManagers\CompartmentsRelationManager::class => 'owner',
+        LockerBankResource\RelationManagers\OpenRequestsRelationManager::class => 'owner',
+        UserResource\RelationManagers\CompartmentAccessesRelationManager::class => 'tenant',
+        UserResource\RelationManagers\GroupMembershipsRelationManager::class => 'tenant',
     ];
 
     private Organization $organizationA;
@@ -92,6 +117,27 @@ class TenantScopedResourcesTest extends TestCase
             $this->assertContains((string) $recordOfB->getKey(), $keys, "$resource hides a record of the tenant.");
             $this->assertNotContains((string) $recordOfA->getKey(), $keys, "$resource shows a record of another organization.");
         }
+    }
+
+    /**
+     * A new relation manager fails here until it is classified above. A
+     * generic data check would need fixtures for each relation and owner, so
+     * the tenant-scoped ones have their own tests instead.
+     */
+    public function test_every_relation_manager_has_a_scoping_rule(): void
+    {
+        $found = [];
+
+        foreach (Filament::getPanel('admin')->getResources() as $resource) {
+            foreach ($resource::getRelations() as $relationManager) {
+                $this->assertIsString($relationManager, "$resource has a relation group. Classify its relation managers.");
+                $this->assertArrayHasKey($relationManager, self::RELATION_MANAGERS, "$relationManager has no scoping rule in this test.");
+                $this->assertArrayNotHasKey($resource, self::INSTALLATION_WIDE, "$resource is installation-wide but has a relation manager.");
+                $found[] = $relationManager;
+            }
+        }
+
+        $this->assertEqualsCanonicalizing(array_keys(self::RELATION_MANAGERS), $found, 'The list names a relation manager that no resource has.');
     }
 
     /**
