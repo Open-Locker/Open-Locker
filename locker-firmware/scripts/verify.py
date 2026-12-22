@@ -73,6 +73,7 @@ HEADER_ONLY_PURE_COMPONENTS = ["lc_ports"]
 # Components that wrap the SDK and are not measured by the host gate. A new
 # component must be added here or to a pure list, or the layer check fails.
 ADAPTER_COMPONENTS = [
+    "lc_crash_report",
     "lc_mqtt_espidf",
     "lc_net_wifi",
     "lc_otlp_http",

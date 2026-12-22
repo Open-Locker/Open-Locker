@@ -1,0 +1,4 @@
+# Added by ESP-IDF to sdkconfig.dev when the target is esp32s3 (ADR-0094).
+# A crash report holds the stacks of all tasks, so it can hold a password. It
+# stays out of a release until the flash is encrypted (#387).
+CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y

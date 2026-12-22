@@ -12,6 +12,7 @@
 #include "lc_application/boot_mode.h"
 #include "lc_application/commission_device.h"
 #include "lc_application/provision_device.h"
+#include "lc_crash_report/crash_report.h"
 #include "lc_journal/journal.h"
 #include "lc_net_wifi/wifi.h"
 #include "lc_panel_bridge/panel_bridge.h"
@@ -289,6 +290,7 @@ void app_main(void)
     const bool configured = settings_store.load(settings_store.ctx, &settings);
 
     start_tracing(&trace_store, &identity_store, configured);
+    lc_crash_report_log();
 
     /* The console task uses this one: spans belong to the owner task. */
     const lc_locker_bus_port_t bus = create_bus();
