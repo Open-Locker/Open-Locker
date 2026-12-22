@@ -16,8 +16,10 @@ use PHPUnit\Framework\TestCase;
  * database does not enforce that. Access decisions therefore read the grant
  * tables only through CompartmentAccessService, which checks the membership.
  *
- * The test checks the classes in App\. Migrations, factories, seeders and
- * tests are outside App\ and may use the grant tables.
+ * The grant tables are compartment_accesses, group_compartment_accesses,
+ * user_group_compartment_accesses and group_user. The test checks the
+ * classes in App\. Migrations, factories, seeders and tests are outside
+ * App\ and may use the grant tables.
  */
 class GrantReadBoundaryTest extends TestCase
 {
@@ -42,6 +44,19 @@ class GrantReadBoundaryTest extends TestCase
         'App\\Filament\\Resources\\CompartmentResource\\RelationManagers\\UserAccessesRelationManager',
         'App\\Filament\\Resources\\GroupResource\\RelationManagers\\CompartmentAccessesRelationManager',
         'App\\Filament\\Resources\\UserResource\\RelationManagers\\CompartmentAccessesRelationManager',
+    ];
+
+    private const GRANT_RELATIONS = 'accesses|activeAccesses|userGroupAccesses|groupAccesses|compartmentAccesses|activeCompartmentAccesses|activeGroups|activeMembers|members';
+
+    /**
+     * Classes that may also use the grant relations of the models: the
+     * classes above, and admin views that only show or count grants.
+     */
+    private const ALLOWED_RELATION_CLASSES = [
+        'App\\Filament\\Resources\\CompartmentResource',
+        'App\\Filament\\Resources\\GroupResource',
+        'App\\Filament\\Resources\\GroupResource\\RelationManagers\\MembersRelationManager',
+        'App\\Filament\\Resources\\UserResource\\RelationManagers\\GroupMembershipsRelationManager',
     ];
 
     private const ALLOWED_NAMESPACES = [
@@ -70,6 +85,38 @@ class GrantReadBoundaryTest extends TestCase
             }
         }
 
+        $this->assertNoViolations($violations);
+    }
+
+    /**
+     * Relations such as $compartment->activeAccesses() read the same tables
+     * without naming a model or a table. The test finds the relation as a
+     * method call (->name( or ->name) or as a string ('name' in withCount,
+     * whereHas or with).
+     */
+    public function test_only_allowed_classes_use_the_grant_relations(): void
+    {
+        $pattern = '/->(?:'.self::GRANT_RELATIONS.')\b|[\'"](?:'.self::GRANT_RELATIONS.')[\'"]/';
+        $violations = [];
+
+        foreach ($this->layer()->leaveByNameStart('App\\') as $object) {
+            if ($this->isAllowed($object->name) || in_array($object->name, self::ALLOWED_RELATION_CLASSES, true)) {
+                continue;
+            }
+
+            if (preg_match($pattern, (string) file_get_contents($object->path), $match) === 1) {
+                $violations[] = "$object->name <- relation $match[0]";
+            }
+        }
+
+        $this->assertNoViolations($violations);
+    }
+
+    /**
+     * @param  list<string>  $violations
+     */
+    private function assertNoViolations(array $violations): void
+    {
         $this->assertSame(
             [],
             $violations,
