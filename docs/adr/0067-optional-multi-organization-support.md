@@ -57,9 +57,13 @@ Constraints from the current code:
    - At write time, the services refuse a grant or a group membership for a
      user who is not a member.
    - At read time, `CompartmentAccessService` ignores a grant of a user who
-     is not a member of the organization of the compartment.
-   - An architecture test (`GrantReadBoundaryTest`) fails when other code
-     reads the grant tables.
+     is not a member of the organization of the compartment. It is the only
+     class that applies this rule.
+   - An architecture test (`GrantReadBoundaryTest`) fails when code outside
+     the allowed classes reads the grant tables, their models or their
+     relations. The allowed classes are `CompartmentAccessService`,
+     `GroupAccessService`, the projectors, the aggregates, the models and
+     the admin views that only list or count grants.
 4. **Membership is required.** Users get compartments only from organizations
    they belong to. Removing a member revokes their grants and group
    memberships in that organization through events.
@@ -237,6 +241,17 @@ Migrations create the default organization, backfill memberships and roles
 through aggregates, backfill `organization_id` on owned rows, and then add
 non-null composite foreign keys. Historical events stay unchanged; projectors
 map them as decision 7 says.
+
+The #489 migration also changes stored data:
+
+- For each active direct grant and group membership of a user who is not a
+  member of its organization, it records a revoke event with a null
+  `actorUserId`. The rows stay, revoked.
+- For each group grant across organizations, it records a revoke event and
+  then deletes the row.
+- `actorUserId` is now nullable on `CompartmentAccessRevoked`,
+  `GroupCompartmentAccessRevoked` and `UserRemovedFromGroup`. Code from
+  before #489 cannot read these events after a rollback.
 
 To enable multi-organization mode, a platform admin sets the flag and creates
 organizations. The switch cannot be reverted once a second organization exists.
