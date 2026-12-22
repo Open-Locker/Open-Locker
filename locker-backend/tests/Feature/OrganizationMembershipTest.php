@@ -10,6 +10,7 @@ use App\Filament\Resources\UserResource\Pages\CreateUser;
 use App\Models\Organization;
 use App\Models\User;
 use App\Notifications\Auth\WebResetPasswordNotification;
+use App\Notifications\Organizations\AddedToOrganizationNotification;
 use App\Projectors\OrganizationMembershipProjector;
 use App\Services\OrganizationContext;
 use App\Services\OrganizationMembershipService;
@@ -21,7 +22,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\Password;
 use Livewire\Livewire;
 use Spatie\EventSourcing\StoredEvents\Models\EloquentStoredEvent;
 use Tests\TestCase;
@@ -171,30 +171,72 @@ class OrganizationMembershipTest extends TestCase
             'user_id' => $existing->id,
             'added_by_user_id' => $admin->id,
         ]);
-        Notification::assertSentTo($existing, WebResetPasswordNotification::class);
+        // #490: an existing account gets a notice, not a password reset link.
+        Notification::assertNotSentTo($existing, WebResetPasswordNotification::class);
+        Notification::assertSentTo($existing, AddedToOrganizationNotification::class);
     }
 
-    public function test_creating_an_existing_email_keeps_the_password_reset_throttle(): void
+    /**
+     * #490: the admin sees the same success notification for a new and an
+     * existing email (ADR-0067 decision 20).
+     */
+    public function test_the_admin_sees_the_same_notification_for_a_new_and_an_existing_email(): void
+    {
+        Notification::fake();
+        User::factory()->create(['email' => 'grace@example.test']);
+        $expected = FilamentNotification::make()
+            ->title(__('User created'))
+            ->body(__('An email was sent to the user.'))
+            ->success();
+
+        foreach (['grace@example.test', 'new@example.test'] as $email) {
+            Livewire::actingAs($this->admin())
+                ->test(CreateUser::class)
+                ->fillForm(['first_name' => 'Someone', 'last_name' => 'Else', 'email' => $email])
+                ->call('create')
+                ->assertHasNoFormErrors()
+                ->assertNotified($expected);
+        }
+    }
+
+    public function test_the_notice_names_the_organization_and_has_no_reset_link(): void
     {
         Notification::fake();
         $existing = User::factory()->create(['email' => 'grace@example.test']);
-        Password::createToken($existing);
+        $organization = Organization::query()->create(['name' => 'Stadtwerke', 'slug' => 'stadtwerke']);
+        app(OrganizationContext::class)->set($organization);
 
-        Livewire::actingAs($this->admin())
-            ->test(CreateUser::class)
-            ->fillForm([
-                'first_name' => 'Someone',
-                'last_name' => 'Else',
-                'email' => 'grace@example.test',
-            ])
-            ->call('create')
-            ->assertHasNoFormErrors()
-            ->assertNotified(FilamentNotification::make()
-                ->title(__('User created'))
-                ->body(trans(Password::RESET_THROTTLED))
-                ->success());
+        app(UserAdministrationService::class)->createMember([
+            'email' => 'grace@example.test',
+            'first_name' => 'Someone',
+            'last_name' => 'Else',
+            'password' => 'irrelevant-password',
+        ]);
 
-        Notification::assertNotSentTo($existing, WebResetPasswordNotification::class);
+        Notification::assertSentTo($existing, AddedToOrganizationNotification::class, function (AddedToOrganizationNotification $notice) use ($existing): bool {
+            $mail = $notice->toMail($existing);
+            $text = implode(' ', [...$mail->introLines, ...$mail->outroLines, (string) $mail->subject]);
+
+            return str_contains($text, 'Stadtwerke')
+                && $mail->actionUrl === null
+                && ! str_contains($text, 'token')
+                && ! str_contains(strtolower($text), 'reset');
+        });
+    }
+
+    public function test_adding_an_existing_member_again_sends_no_notice(): void
+    {
+        Notification::fake();
+        $existing = User::factory()->create(['email' => 'grace@example.test']);
+
+        app(UserAdministrationService::class)->createMember([
+            'email' => 'grace@example.test',
+            'first_name' => 'Someone',
+            'last_name' => 'Else',
+            'password' => 'irrelevant-password',
+        ]);
+
+        Notification::assertNotSentTo($existing, AddedToOrganizationNotification::class);
     }
 
     public function test_creating_a_user_fails_without_an_organization_context(): void

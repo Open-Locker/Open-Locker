@@ -10,6 +10,7 @@ use App\Enums\Role;
 use App\Exceptions\LastAdminException;
 use App\Exceptions\MissingOrganizationContextException;
 use App\Models\User;
+use App\Notifications\Organizations\AddedToOrganizationNotification;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -25,7 +26,8 @@ class UserAdministrationService
     /**
      * Create a user in the context organization. If the email already has an
      * account, that account joins the organization and its profile stays
-     * unchanged (ADR-0067).
+     * unchanged (ADR-0067 decision 20). An account that joins gets a notice;
+     * `wasRecentlyCreated` tells the caller that the account is new.
      *
      * @param  array{email: string, first_name: string, last_name: string, password: string}  $attributes
      *
@@ -35,13 +37,20 @@ class UserAdministrationService
     {
         $organization = $this->organizationContext->require();
 
-        return DB::transaction(function () use ($attributes, $organization, $actorUserId): User {
+        [$user, $joined] = DB::transaction(function () use ($attributes, $organization, $actorUserId): array {
             $user = User::query()->firstOrCreate(['email' => Str::lower($attributes['email'])], $attributes);
+            $joined = ! $user->wasRecentlyCreated && ! $user->isMemberOfOrganization($organization->id);
 
             $this->memberships->addMember($organization, $user, $actorUserId);
 
-            return $user;
+            return [$user, $joined];
         });
+
+        if ($joined) {
+            $user->notify(new AddedToOrganizationNotification($organization->name));
+        }
+
+        return $user;
     }
 
     public function canManageUser(User $actor, User $target): bool

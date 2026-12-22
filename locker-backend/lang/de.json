@@ -53,7 +53,6 @@
     "Note updated": "Notiz aktualisiert",
     "Password reset email could not be sent": "Passwort-Reset-Mail konnte nicht gesendet werden",
     "Password reset email sent": "Passwort-Reset-Mail gesendet",
-    "Password reset link sent.": "Link zum Zurücksetzen des Passworts versendet.",
     "Please try again. Details are in the server log.": "Bitte erneut versuchen. Details stehen im Server-Log.",
     "Provisioning reply failed": "Senden der Zugangsdaten fehlgeschlagen",
     "Provisioning reset": "Provisionierung zurückgesetzt",
@@ -650,5 +649,9 @@
     "Not granted: :records. :reason": "Nicht gewährt: :records. :reason",
     "The compartment belongs to another organization than the group.": "Das Fach gehört zu einer anderen Organisation als die Gruppe.",
     "The user is not a member of the organization of the compartment.": "Der Benutzer ist kein Mitglied der Organisation des Fachs.",
-    "The user is not a member of the organization of the group.": "Der Benutzer ist kein Mitglied der Organisation der Gruppe."
+    "The user is not a member of the organization of the group.": "Der Benutzer ist kein Mitglied der Organisation der Gruppe.",
+    "An email was sent to the user.": "Eine E-Mail wurde an den Benutzer gesendet.",
+    "You were added to :organization": "Sie wurden zu :organization hinzugefügt",
+    "An administrator added your account to the organization :organization.": "Ein Administrator hat Ihr Konto zur Organisation :organization hinzugefügt.",
+    "Sign in with your existing account. You do not need a new password.": "Melden Sie sich mit Ihrem bestehenden Konto an. Sie brauchen kein neues Passwort."
 }

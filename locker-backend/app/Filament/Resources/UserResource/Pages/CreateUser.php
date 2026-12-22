@@ -32,14 +32,16 @@ class CreateUser extends CreateRecord
             'password' => Hash::make($tempPassword),
         ], $actor instanceof User ? $actor->id : null);
 
-        $passwordResetService = app(AuthService::class);
-        $status = $passwordResetService->sendResetLink($user->email);
+        // A new account sets its password through the reset link. An existing
+        // account keeps its password and gets a notice instead (#490). The
+        // admin sees the same notification in both cases (ADR-0067 decision 20).
+        $status = $user->wasRecentlyCreated
+            ? app(AuthService::class)->sendResetLink($user->email)
+            : Password::RESET_LINK_SENT;
 
-        // Same title whether the email was new or already had an account. The body
-        // reports the broker, which throttles a link requested in the last minute.
         Notification::make()
             ->title(__('User created'))
-            ->body($status === Password::RESET_LINK_SENT ? __('Password reset link sent.') : trans($status))
+            ->body($status === Password::RESET_LINK_SENT ? __('An email was sent to the user.') : trans($status))
             ->success()
             ->send();
 
