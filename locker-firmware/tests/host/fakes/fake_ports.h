@@ -175,6 +175,18 @@ typedef struct {
 void fake_settings_store_init(fake_settings_store_t *store);
 lc_settings_store_port_t fake_settings_store_port(fake_settings_store_t *store);
 
+typedef struct {
+    bool has;
+    lc_trace_settings_t settings;
+    bool save_ok;
+    bool clear_ok;
+    unsigned save_count;
+    unsigned clear_count;
+} fake_trace_store_t;
+
+void fake_trace_store_init(fake_trace_store_t *store);
+lc_trace_settings_store_port_t fake_trace_store_port(fake_trace_store_t *store);
+
 /* ---- Hasher: a real SHA-256 ---- */
 
 lc_hasher_port_t fake_hasher_port(void);

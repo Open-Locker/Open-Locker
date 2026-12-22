@@ -178,6 +178,14 @@ class PayloadTest(unittest.TestCase):
         payload = ol_config_payload("mqtts://broker.example:8883", "bootstrap", "bootstrap-secret", "one-time-token")
         self.assertEqual(self.GOLDEN, payload.hex())
 
+    def test_S9_H21_a_collector_adds_two_items_after_the_four(self):
+        payload = ol_config_payload(
+            "mqtts://broker.example:8883", "bootstrap", "bootstrap-secret", "one-time-token",
+            "https://collector.example", "Key=S3CRET",
+        )
+        added = b"\x05\x19https://collector.example\x06\x0aKey=S3CRET"
+        self.assertEqual(self.GOLDEN + added.hex(), payload.hex())
+
     def test_the_golden_payload_is_the_one_the_firmware_test_decodes(self):
         # tests/host/test_ol_config.c decodes this exact hex string; both sides must agree.
         source = pathlib.Path(__file__).resolve().parent.parent / "tests" / "host" / "test_ol_config.c"

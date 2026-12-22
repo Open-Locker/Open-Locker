@@ -22,6 +22,7 @@ typedef struct {
     lc_settings_store_port_t settings_store;
     lc_identity_store_port_t identity_store;
     lc_config_store_port_t config_store;
+    lc_trace_settings_store_port_t trace_store;
 } lc_boot_ports_t;
 
 typedef struct {

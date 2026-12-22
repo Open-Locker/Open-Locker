@@ -12,3 +12,32 @@ menu "Locker reset button"
             the chip uses itself, and the console and RS485 pins.
 
 endmenu
+
+menu "Locker tracing"
+
+    config LC_TRACING
+        bool "Record traces and logs for an OpenTelemetry collector"
+        depends on SPIRAM
+        default y
+        help
+            Records what happens to each command, and the log, in PSRAM and
+            sends both to the collector that was entered at commissioning
+            (ADR-0092). Without a collector nothing is recorded or sent.
+
+    config LC_TRACING_SPANS
+        int "Spans kept while the collector cannot be reached"
+        depends on LC_TRACING
+        range 64 4096
+        default 4096
+        help
+            About 800 bytes of PSRAM each. One command makes about seven spans.
+
+    config LC_TRACING_LOGS
+        int "Log lines kept while the collector cannot be reached"
+        depends on LC_TRACING
+        range 64 4096
+        default 4096
+        help
+            About 250 bytes of PSRAM each.
+
+endmenu

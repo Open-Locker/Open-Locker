@@ -1,0 +1,11 @@
+        :cmock:
+          :plugins:
+            - expect
+            - expect_any_args
+            - return_thru_ptr
+            - ignore
+            - ignore_arg
+            - callback
+          :when_ptr: :compare_ptr
+          :strippables:
+            - '(?:ESP_EVENT_DECLARE_BASE\s*\([^)]*\);)'

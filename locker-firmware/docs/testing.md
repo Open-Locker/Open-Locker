@@ -391,6 +391,35 @@ Host suite `test_button`, and `scripts/test_commission.py` for S7-H03:
 | S8-H04 | An open-all request is counted and named as a firmware error |
 | S8-H05 | A record made with a simulated panel is refused by `hwtest.py check` and is not committed |
 
+### Tracing (S9)
+
+`tests/host/test_trace.c`, and the suites of the parts that take the collector's
+address. S9-H20 and S9-H21 are tests of `scripts/commission.py`:
+
+| ID | Behavior |
+| --- | --- |
+| S9-H01 | A `traceparent` is read and written as W3C Trace Context defines it |
+| S9-H02 | A command runs the same with a good, a bad or no `traceparent` |
+| S9-H03 | Responses and events carry a `traceparent` only when there is one, and match their schemas |
+| S9-H04 | One open gives one trace: it continues the backend's, with a span for each step in order |
+| S9-H05 | Tracing changes no unlock and no result: one bus call with the same target, after the claim |
+| S9-H06 | A door event after the command joins its trace; an uncommanded open starts a new one |
+| S9-H07 | A message the broker did not take, a failed command and a failed journal write are marked |
+| S9-H08 | Polls, heartbeats and snapshots make no span |
+| S9-H09 | A full ring loses the oldest entries and counts them |
+| S9-H10 | A trace that is not sampled is passed on and not recorded |
+| S9-H11 | Spans are written as OTLP JSON; a document that does not fit is reported, not cut |
+| S9-H12 | Log lines are written as OTLP JSON with the trace they belong to |
+| S9-H13 | An ESP-IDF log line is read, bounded and reduced to printable ASCII |
+| S9-H14 | Data waits for a collector that is away, and is given up only when its content is refused |
+| S9-H15 | Commissioning stores a valid collector, keeps a stored one, and removes it on `off` |
+| S9-H16 | A reset removes the collector before the network settings |
+| S9-H17 | The repair of a half-finished reset removes the collector too |
+| S9-H18 | The setup network takes a collector and does not need one |
+| S9-H19 | The console takes a collector in `configure`, and `trace` shows the recorded spans |
+| S9-H20 | `commission.py --traces` asks for the collector, reads its header without echo and never prints it |
+| S9-H21 | The `ol-config` payload with a collector has the layout the device decodes |
+
 ## Hardware acceptance
 
 Everything that needs the real board, converter, panel, lock, Wi-Fi or broker

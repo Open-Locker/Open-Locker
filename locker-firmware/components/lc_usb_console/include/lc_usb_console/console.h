@@ -34,6 +34,11 @@ typedef struct {
     /* Must not use the bus: `self-test` sends nothing to the panel. */
     bool (*self_test)(void *ctx);
     /*
+     * `trace`: writes the newest spans, one line each and none starting with
+     * `ok` or `error`, then the one reply line. May be NULL.
+     */
+    void (*trace)(void *ctx);
+    /*
      * `command <json>`: hands one command payload to the owner task, as if the
      * broker had delivered it. False when it was not accepted. May be NULL.
      */

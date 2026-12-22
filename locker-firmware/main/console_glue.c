@@ -3,8 +3,10 @@
 
 #include "console_glue.h"
 #include "esp_heap_caps.h"
+#include "esp_timer.h"
 #include "lc_mqtt_codec/codec.h"
 #include "sdkconfig.h"
+#include "tracing.h"
 
 /*
  * The console's connections to the rest of the device. Called on the console
@@ -39,6 +41,7 @@ static bool submit_command(void *ctx, const char *json)
         owner_command_discard(slot);
         return false;
     }
+    slot->received_us = esp_timer_get_time();
     return owner_command_submit(slot);
 }
 
@@ -71,6 +74,11 @@ static bool memory(void *ctx, uint32_t *min_free_heap, uint32_t *owner_stack)
     return owner_stack_free(owner_stack);
 }
 
+static void trace(void *ctx)
+{
+    tracing_show(write_line, ctx);
+}
+
 void console_glue_init(lc_console_t *console, const lc_locker_bus_port_t *bus,
                        uint32_t (*unlock_transmissions)(void *ctx),
                        bool (*self_test)(void *ctx))
@@ -82,6 +90,7 @@ void console_glue_init(lc_console_t *console, const lc_locker_bus_port_t *bus,
         .unlock_transmissions = unlock_transmissions,
         .memory = memory,
         .self_test = self_test,
+        .trace = trace,
         .submit_command = submit_command,
         .submit_setup = submit_setup,
         .request_reset = request_reset,

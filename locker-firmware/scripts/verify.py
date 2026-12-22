@@ -37,7 +37,7 @@ SCHEMAS = REPO / "docs" / "asyncapi" / "schemas"
 EMITTED_MESSAGES = BUILD / "emitted-messages.jsonl"
 
 # Test ID prefixes (S<n>) whose catalogue entries must all have a test.
-IMPLEMENTED_SLICES = [1, 2, 3, 4, 5, 6, 7, 8]
+IMPLEMENTED_SLICES = [1, 2, 3, 4, 5, 6, 7, 8, 9]
 
 MIN_LINE_COVERAGE = 95.0
 
@@ -52,6 +52,8 @@ ALLOWED_DEPENDENCIES = {
     "lc_softap_espidf": ["lc_domain", "lc_softap_portal"],
     "lc_ports": ["lc_domain"],
     "lc_application": ["lc_domain", "lc_ports"],
+    # Wraps the ports the application uses; the application does not know it.
+    "lc_trace": ["lc_domain", "lc_ports"],
 }
 ADAPTER_DEPENDENCIES = ["lc_domain", "lc_ports"]
 
@@ -65,6 +67,7 @@ PURE_COMPONENTS = [
     "lc_journal",
     "lc_button",
     "lc_softap_portal",
+    "lc_trace",
 ]
 HEADER_ONLY_PURE_COMPONENTS = ["lc_ports"]
 # Components that wrap the SDK and are not measured by the host gate. A new
@@ -72,6 +75,7 @@ HEADER_ONLY_PURE_COMPONENTS = ["lc_ports"]
 ADAPTER_COMPONENTS = [
     "lc_mqtt_espidf",
     "lc_net_wifi",
+    "lc_otlp_http",
     "lc_panel_bridge",
     "lc_serial_uart",
     "lc_softap_espidf",

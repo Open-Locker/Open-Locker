@@ -5,7 +5,7 @@
 #include "cJSON.h"
 #include "lc_domain/text.h"
 #include "lc_mqtt_codec/internal.h"
-#include "lc_mqtt_codec/json_writer.h"
+#include "lc_domain/json_writer.h"
 
 /* ---- Inbound: payload checks before parsing ---- */
 
@@ -296,6 +296,9 @@ bool lc_mqtt_decode_command(const char *payload, size_t length, lc_command_t *ou
     if (usable) {
         (void)lc_text_copy(out->transaction_id, sizeof(out->transaction_id), transaction_id);
         out->defect = parse_body(root, out);
+        /* A missing or malformed trace context is no defect: the command runs all the same. */
+        const char *traceparent = lc_codec_get_string(root, "traceparent");
+        out->has_trace = traceparent != NULL && lc_traceparent_parse(traceparent, &out->trace);
     }
     cJSON_Delete(root);
     return usable;
@@ -345,6 +348,7 @@ void lc_mqtt_envelope(const uint8_t random[16], int64_t unix_seconds, lc_mqtt_en
 {
     uint8_t bytes[16];
     memcpy(bytes, random, sizeof(bytes));
+    out->traceparent[0] = '\0';
     bytes[6] = (uint8_t)((bytes[6] & 0x0F) | 0x40);
     bytes[8] = (uint8_t)((bytes[8] & 0x3F) | 0x80);
 
@@ -441,6 +445,15 @@ void lc_codec_begin_message(lc_json_writer_t *writer, char *out, size_t capacity
     lc_json_string(writer, envelope->message_id);
     lc_json_key(writer, "timestamp", false);
     lc_json_string(writer, envelope->timestamp);
+    lc_codec_traceparent(writer, envelope);
+}
+
+void lc_codec_traceparent(lc_json_writer_t *writer, const lc_mqtt_envelope_t *envelope)
+{
+    if (envelope->traceparent[0] != '\0') {
+        lc_json_key(writer, "traceparent", false);
+        lc_json_string(writer, envelope->traceparent);
+    }
 }
 
 size_t lc_mqtt_encode_response(const lc_command_result_t *result,

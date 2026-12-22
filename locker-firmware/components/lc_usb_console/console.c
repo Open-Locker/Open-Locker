@@ -176,6 +176,13 @@ void lc_console_execute(const lc_console_t *console, const char *line)
         reply(console, console->self_test(console->ctx) ? "ok self-test passed\n"
                                                         : "error self-test failed\n");
         break;
+    case LC_CONSOLE_TRACE:
+        if (console->trace != NULL) {
+            console->trace(console->ctx);
+        } else {
+            reply(console, "error trace unavailable\n");
+        }
+        break;
     case LC_CONSOLE_UNLOCK:
         if (bench_commands_allowed(console)) {
             unlock(console, command.board, command.address);

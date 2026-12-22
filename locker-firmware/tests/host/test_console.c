@@ -4,6 +4,7 @@
 #include "lc_rs485_lock_board/bus.h"
 #include "lc_rs485_lock_board/codec.h"
 #include "lc_usb_console/console.h"
+#include "lc_usb_console/setup_json.h"
 #include "unity.h"
 
 /* Console commands run against the real bus adapter over the scripted serial fake. */
@@ -221,6 +222,31 @@ void test_codec_self_test_passes(void)
     TEST_ASSERT_TRUE(lc_rs485_codec_self_test());
 }
 
+static void show_trace(void *ctx)
+{
+    (void)ctx;
+    capture(NULL, "ok trace=on\n");
+}
+
+void test_S9_H19_the_console_takes_a_collector_and_shows_the_trace(void)
+{
+    lc_setup_request_t request;
+
+    TEST_ASSERT_TRUE(lc_console_parse_setup("{\"ssid\":\"a\",\"trace_endpoint\":\"https://c\","
+                                            "\"trace_header\":\"K=v\"}",
+                                            &request));
+    TEST_ASSERT_EQUAL_STRING("https://c", request.trace_endpoint);
+    TEST_ASSERT_EQUAL_STRING("K=v", request.trace_header);
+
+    lc_console_execute(&console, "trace");
+    TEST_ASSERT_EQUAL_STRING("error trace unavailable\n", replies);
+    replies[0] = '\0';
+    console.trace = show_trace;
+    lc_console_execute(&console, "trace");
+    TEST_ASSERT_EQUAL_STRING("ok trace=on\n", replies);
+    TEST_ASSERT_EQUAL_UINT(0, fake_serial_write_count(&serial));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -235,5 +261,6 @@ int main(void)
     RUN_TEST(test_diagnostics_reports_heap_and_stack_headroom_when_it_can_read_them);
     RUN_TEST(test_invalid_and_rejected_lines_get_one_error_reply_and_write_nothing);
     RUN_TEST(test_codec_self_test_passes);
+    RUN_TEST(test_S9_H19_the_console_takes_a_collector_and_shows_the_trace);
     return UNITY_END();
 }

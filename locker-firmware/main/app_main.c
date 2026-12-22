@@ -24,6 +24,7 @@
 #include "psa/crypto.h"
 #include "runtime.h"
 #include "sdkconfig.h"
+#include "tracing.h"
 
 /*
  * Composition root: the only place that constructs adapters and wires them to
@@ -235,6 +236,24 @@ static lc_command_journal_port_t create_journal(void)
     return lc_journal_port(&journal);
 }
 
+/* Before the ports are made: tracing wraps them. */
+static void start_tracing(const lc_trace_settings_store_port_t *trace_store,
+                          const lc_identity_store_port_t *identity_store, bool configured)
+{
+    tracing_config_t config = {.configured = configured};
+    lc_identity_t identity;
+
+    if (!trace_store->load(trace_store->ctx, &config.settings)) {
+        memset(&config.settings, 0, sizeof(config.settings));
+    }
+    const bool enrolled =
+        identity_store->load(identity_store->ctx, &identity) == LC_LOAD_FOUND && identity.enrolled;
+    config.locker_uuid = enrolled ? identity.locker_uuid : "";
+    tracing_start(&config);
+    memset(&identity, 0, sizeof(identity));
+    memset(&config, 0, sizeof(config));
+}
+
 void app_main(void)
 {
     if (!lc_storage_init()) {
@@ -243,6 +262,7 @@ void app_main(void)
     const lc_settings_store_port_t settings_store = lc_storage_settings_store();
     const lc_identity_store_port_t identity_store = lc_storage_identity_store();
     const lc_config_store_port_t config_store = lc_storage_config_store();
+    const lc_trace_settings_store_port_t trace_store = lc_storage_trace_store();
     const lc_clock_port_t clock_port = {.ctx = NULL, .now_ms = monotonic_ms};
 
     ensure_client_id(&identity_store);
@@ -252,6 +272,7 @@ void app_main(void)
         .settings_store = settings_store,
         .identity_store = identity_store,
         .config_store = config_store,
+        .trace_store = trace_store,
     };
     const lc_boot_result_t boot = lc_boot_decide(&boot_ports);
     if (boot.repaired) {
@@ -263,11 +284,18 @@ void app_main(void)
     lc_network_settings_t settings;
     const bool configured = settings_store.load(settings_store.ctx, &settings);
 
+    start_tracing(&trace_store, &identity_store, configured);
+
+    /* The console task uses this one: spans belong to the owner task. */
+    const lc_locker_bus_port_t bus = create_bus();
+    const lc_command_journal_port_t command_journal = create_journal();
     /* Without network settings there is no broker: the console stands in for it. */
+    const lc_outbound_port_t untraced = configured ? mqtt_session_outbound() : bench_outbound();
+    const lc_outbound_port_t outbound = tracing_outbound(&untraced);
     const lc_app_ports_t app_ports = {
-        .bus = create_bus(),
-        .journal = create_journal(),
-        .outbound = configured ? mqtt_session_outbound() : bench_outbound(),
+        .bus = tracing_bus(&bus),
+        .journal = tracing_journal(&command_journal),
+        .outbound = outbound,
         .config_store = config_store,
         .hasher = {.ctx = NULL, .sha256_hex = sha256_hex},
         .clock = clock_port,
@@ -291,7 +319,8 @@ void app_main(void)
         .settings_store = settings_store,
         .identity_store = identity_store,
         .config_store = config_store,
-        .outbound = configured ? mqtt_session_outbound() : bench_outbound(),
+        .trace_store = trace_store,
+        .outbound = outbound,
         .system = system,
         .ctx = NULL,
         .stop_commands = stop_commands,
@@ -299,7 +328,7 @@ void app_main(void)
     };
     lc_commission_init(&commission, &commission_ports);
 #if CONFIG_LC_ALLOW_PLAINTEXT_MQTT
-    lc_commission_allow_plaintext_broker(&commission, true);
+    lc_commission_allow_plaintext(&commission, true);
 #endif
 
     const owner_context_t owner = {
@@ -316,7 +345,7 @@ void app_main(void)
         return;
     }
 
-    console_glue_init(&console, &app_ports.bus, unlock_transmissions, self_test);
+    console_glue_init(&console, &bus, unlock_transmissions, self_test);
     lc_usb_console_start(&console);
     if (!button_task_start()) {
         ESP_LOGE(TAG, "the reset button could not be started");

@@ -79,9 +79,11 @@ bool lc_mqtt_decode_provisioning_reply(const char *payload, size_t length,
 typedef struct {
     char message_id[LC_MQTT_MESSAGE_ID_SIZE];
     char timestamp[LC_MQTT_TIMESTAMP_SIZE];
+    /* Written only when it is not empty (ADR-0042). */
+    char traceparent[LC_TRACEPARENT_SIZE];
 } lc_mqtt_envelope_t;
 
-/* A version 4 UUID from 16 random bytes, and a UTC timestamp to the second. */
+/* A version 4 UUID from 16 random bytes, a UTC timestamp to the second, and no traceparent. */
 void lc_mqtt_envelope(const uint8_t random[16], int64_t unix_seconds, lc_mqtt_envelope_t *out);
 
 /* The wire string of an error, such as "HARDWARE_ERROR". */

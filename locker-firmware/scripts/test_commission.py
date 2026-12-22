@@ -96,7 +96,46 @@ class Device:
 SAVED = {"status": "saved", "enrolled": False, "pending": False, "configured": True}
 
 
+class CollectorPrompt(Device):
+    header = "Key=S3CRET-COLLECTOR-KEY"
+    endpoint = "https://collector.example"
+
+    def ask(self, label, default):
+        return self.endpoint if "Collector" in label else super().ask(label, default)
+
+    def ask_secret(self, label):
+        answer = super().ask_secret(label)
+        return self.header if "Collector" in label else answer
+
+    def run(self, traces=True):
+        return commission(UsbLink(self), self, self, None, lambda host, port: True, traces=traces)
+
+
 class CommissionTest(unittest.TestCase):
+    def test_S9_H20_the_collector_is_asked_for_on_request_and_its_header_is_never_shown(self):
+        device = CollectorPrompt(SAVED)
+        self.assertEqual(device.run(), "saved")
+        sent = json.loads(device.configures[0][len("configure ") :])
+        self.assertEqual(sent, {**ANSWERS, "trace_endpoint": device.endpoint, "trace_header": device.header})
+        self.assertIn(device.endpoint, device.output)
+        self.assertNotIn("S3CRET", device.output)
+
+        device = CollectorPrompt(SAVED)
+        self.assertEqual(device.run(traces=False), "saved")
+        self.assertEqual(json.loads(device.configures[0][len("configure ") :]), ANSWERS)
+
+        device = CollectorPrompt(SAVED)
+        device.endpoint = "off"
+        self.assertEqual(device.run(), "saved")
+        self.assertNotIn("trace_header", json.loads(device.configures[0][len("configure ") :]))
+
+        for endpoint, header in (("collector.example", ""), ("https://c.example", "S3CRET no equals sign")):
+            device = CollectorPrompt(SAVED)
+            device.endpoint, device.header = endpoint, header
+            self.assertEqual(device.run(), "refused")
+            self.assertEqual(device.configures, [])
+            self.assertNotIn("S3CRET", device.output)
+
     def test_S5_H16_secrets_are_read_without_echo_and_never_written_to_disk_or_to_output(self):
         device = Device(SAVED)
         no_disk = AssertionError("the tool must not open a file for writing")

@@ -529,6 +529,53 @@ lc_settings_store_port_t fake_settings_store_port(fake_settings_store_t *store)
         .ctx = store, .load = settings_load, .save = settings_save, .clear = settings_clear};
 }
 
+static bool trace_store_load(void *ctx, lc_trace_settings_t *out)
+{
+    const fake_trace_store_t *store = ctx;
+    if (store->has) {
+        *out = store->settings;
+    }
+    return store->has;
+}
+
+static bool trace_store_save(void *ctx, const lc_trace_settings_t *settings)
+{
+    fake_trace_store_t *store = ctx;
+    if (!store->save_ok) {
+        return false;
+    }
+    store->settings = *settings;
+    store->has = true;
+    ++store->save_count;
+    return true;
+}
+
+static bool trace_store_clear(void *ctx)
+{
+    fake_trace_store_t *store = ctx;
+    ++store->clear_count;
+    if (!store->clear_ok) {
+        return false;
+    }
+    store->has = false;
+    return true;
+}
+
+void fake_trace_store_init(fake_trace_store_t *store)
+{
+    memset(store, 0, sizeof(*store));
+    store->save_ok = true;
+    store->clear_ok = true;
+}
+
+lc_trace_settings_store_port_t fake_trace_store_port(fake_trace_store_t *store)
+{
+    return (lc_trace_settings_store_port_t){.ctx = store,
+                                            .load = trace_store_load,
+                                            .save = trace_store_save,
+                                            .clear = trace_store_clear};
+}
+
 /* ---- Hasher ---- */
 
 static const uint32_t SHA256_K[64] = {

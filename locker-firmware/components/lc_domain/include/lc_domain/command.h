@@ -5,6 +5,7 @@
 
 #include "lc_domain/config.h"
 #include "lc_domain/errors.h"
+#include "lc_domain/trace_context.h"
 
 /* A command from the backend and the result the device reports for it. */
 
@@ -29,6 +30,11 @@ typedef struct {
     uint16_t compartment_number;
     /* LC_ACTION_APPLY_CONFIG */
     lc_config_request_t config;
+    /* The trace the command belongs to, if it names one. Never decides what is executed. */
+    bool has_trace;
+    lc_trace_context_t trace;
+    /* Monotonic time the message arrived, in microseconds. 0 when it is not known. */
+    int64_t received_us;
 } lc_command_t;
 
 typedef struct {
