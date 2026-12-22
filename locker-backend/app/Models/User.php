@@ -333,9 +333,27 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
 
         // The same accounts as isAdminAnywhere(): installation admins and
         // organization admins.
-        return $query
+        $query
             ->whereNotIn('id', UserRole::query()->where('role', Role::Admin->value)->select('user_id'))
             ->whereNotIn('id', DB::table('organization_user')->where('role', OrganizationRole::Admin->value)->select('user_id'));
+
+        // An actor without an installation role does not reach a user who has
+        // one (ADR-0067 decision 20).
+        if ($actor === null || ! $actor->hasInstallationRole()) {
+            $query->whereNotIn('id', UserRole::query()->select('user_id'));
+        }
+
+        return $query;
+    }
+
+    /**
+     * Whether the user holds an installation role (manager or admin). Such a
+     * role is valid in every organization, so a user whose rights come only
+     * from an organization role must not act on this account.
+     */
+    public function hasInstallationRole(): bool
+    {
+        return $this->roleNames() !== [];
     }
 
     public static function adminRoleCount(): int

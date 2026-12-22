@@ -520,6 +520,55 @@ class OrganizationPanelScopingTest extends TestCase
         $this->assertSame([$this->organizationB->id], $user->organizationIds());
     }
 
+    /**
+     * Review round 2: one rule for installation roles. An organization admin
+     * does not grant access to a user with an installation role, directly or
+     * through a group. The pickers do not offer such a user.
+     */
+    public function test_an_organization_admin_cannot_grant_access_to_an_installation_manager(): void
+    {
+        $managerOfB = $this->memberOf($this->organizationB);
+        $this->grantInstallationRole($managerOfB, Role::Manager);
+        $userOfB = $this->memberOf($this->organizationB);
+        $compartmentOfB = $this->compartmentIn($this->organizationB);
+        $groupOfB = Group::factory()->create(['organization_id' => $this->organizationB->id]);
+        $this->actingInTenantB();
+
+        $userOptions = (new ReflectionMethod(UserAccessesRelationManager::class, 'grantableUserOptions'))->invoke(
+            Livewire::test(UserAccessesRelationManager::class, ['ownerRecord' => $compartmentOfB, 'pageClass' => ViewCompartment::class])->instance(),
+        );
+        $memberOptions = (new ReflectionMethod(MembersRelationManager::class, 'addableUserOptions'))->invoke(
+            Livewire::test(MembersRelationManager::class, ['ownerRecord' => $groupOfB, 'pageClass' => EditGroup::class])->instance(),
+        );
+
+        foreach ([$userOptions, $memberOptions] as $options) {
+            $this->assertArrayHasKey((string) $userOfB->id, $options);
+            $this->assertArrayNotHasKey((string) $managerOfB->id, $options);
+        }
+
+        $this->assertThrows(
+            fn () => app(CompartmentAccessService::class)->grantAccess($managerOfB, $compartmentOfB, actor: $this->adminB),
+            AuthorizationException::class,
+        );
+        $this->assertThrows(
+            fn () => app(GroupAccessService::class)->addUser($groupOfB, $managerOfB, actor: $this->adminB),
+            AuthorizationException::class,
+        );
+    }
+
+    public function test_an_installation_admin_still_grants_access_to_an_installation_manager(): void
+    {
+        $managerOfB = $this->memberOf($this->organizationB);
+        $this->grantInstallationRole($managerOfB, Role::Manager);
+        $compartmentOfB = $this->compartmentIn($this->organizationB);
+        $installationAdmin = User::factory()->create();
+        $installationAdmin->makeAdmin();
+
+        app(CompartmentAccessService::class)->grantAccess($managerOfB, $compartmentOfB, actor: $installationAdmin);
+
+        $this->assertTrue(app(CompartmentAccessService::class)->hasActiveDirectAccess($managerOfB, $compartmentOfB));
+    }
+
     private function actingInTenantB(): void
     {
         $this->actingAs($this->adminB);
