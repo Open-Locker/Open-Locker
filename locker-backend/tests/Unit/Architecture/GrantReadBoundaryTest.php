@@ -136,6 +136,7 @@ class GrantReadBoundaryTest extends TestCase
         yield 'dotted path' => ["LockerBank::query()->whereHas('compartments.accesses')", true];
         yield 'column list' => ["User::query()->with('groups:id,name')", true];
         yield 'alias' => ["User::query()->withCount('groups as group_count')", true];
+        yield 'upper case alias' => ["User::query()->withCount('groups AS group_count')", true];
         yield 'permission value' => ["case GroupsManage = 'groups.manage';", false];
         yield 'Filament table groups' => ['$table->groups([Group::make(\'lockerBank.name\')])', false];
         yield 'static picker builder' => ['AccessPickerOptions::groups($query)', false];
@@ -160,7 +161,7 @@ class GrantReadBoundaryTest extends TestCase
         $source = str_replace(self::NOT_RELATION_LITERALS, '', $source);
         $relations = '(?:'.self::GRANT_RELATIONS.')';
         $pattern = '/->'.$relations.'\b(?!\s*\(\s*\[)'
-            .'|[\'"](?:\w+\.)*'.$relations.'(?:\.\w+)*(?::[\w,\s]*|\s+as\s+\w+)?[\'"]/';
+            .'|[\'"](?:\w+\.)*'.$relations.'(?:\.\w+)*(?::[\w,\s]*|\s+(?i:as)\s+\w+)?[\'"]/';
 
         return preg_match($pattern, $source, $match) === 1 ? $match[0] : null;
     }
