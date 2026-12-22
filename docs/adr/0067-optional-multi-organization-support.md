@@ -5,6 +5,9 @@
 Accepted
 
 - 2026-12-05: PHPUnit and backend CI now run on PostgreSQL 17.
+- 2026-12-22: Decision 3 no longer links direct grants and group memberships
+  to the organization membership. Decision 7 maps old grant events to the
+  organization of their group or compartment (#489).
 
 ## Date
 
@@ -42,10 +45,21 @@ Constraints from the current code:
    all existing data. Single- and multi-organization mode use the same
    ownership and authorization code.
 3. **Composite foreign keys** enforce same-organization relations:
-   compartment to locker bank, group grants to group and compartment, and
-   direct grants and group memberships to the organization membership
-   `(user_id, organization_id)`. A test proves the constraint fires on SQLite;
-   a PostgreSQL CI job is the fallback if SQLite cannot express it.
+   compartment to locker bank, group grants to group and compartment, direct
+   grants to compartment, and group memberships to group. A test proves the
+   constraint fires on SQLite; a PostgreSQL CI job is the fallback if SQLite
+   cannot express it.
+   No foreign key links direct grants and group memberships to the
+   organization membership `(user_id, organization_id)`. Revoked rows stay,
+   so such a key stops the removal of a member (decision 4). Old grant
+   events also come before the membership events, so a replay fails on it
+   (decision 8). Three checks replace it:
+   - At write time, the services refuse a grant or a group membership for a
+     user who is not a member.
+   - At read time, `CompartmentAccessService` ignores a grant of a user who
+     is not a member of the organization of the compartment.
+   - An architecture test (`GrantReadBoundaryTest`) fails when other code
+     reads the grant tables.
 4. **Membership is required.** Users get compartments only from organizations
    they belong to. Removing a member revokes their grants and group
    memberships in that organization through events.
@@ -59,7 +73,10 @@ Constraints from the current code:
    aggregate. The migration backfills existing users through the aggregate.
 7. **Events carry the organization.** Each slice that adds `organization_id`
    to a projected table adds an optional `organizationId` to the matching
-   events. Projectors map a missing value to the default organization.
+   events. Projectors map a missing value to the organization of the parent
+   record: a group membership or group grant takes the organization of its
+   group, and a direct grant the organization of its compartment. A record
+   without a parent, such as a group, takes the default organization.
 8. **Projectors never read ambient state**: no organization context, no
    Filament tenant, no model global scopes. A replay must produce the same
    read models as the live run.
@@ -182,8 +199,10 @@ are unchanged; inbound handlers derive the organization from the locker bank.
 
 - Single-organization installations keep their behavior; existing admins
   become `admin` of the default organization and `platform_admin`.
-- The database rejects cross-organization relationships, not only services.
-  Read isolation still depends on scoped queries.
+- The database rejects relationships between records of two organizations,
+  not only services. It accepts a grant or a group membership of a user who
+  is not a member; the services refuse one, and `CompartmentAccessService`
+  ignores one. Read isolation still depends on scoped queries.
 - Replays stay deterministic.
 - Each slice can be reviewed and merged on its own.
 
@@ -202,6 +221,8 @@ are unchanged; inbound handlers derive the organization from the locker bank.
 - A role query or Filament resource that skips organization scoping leaks
   data. Mitigation: the `OrganizationRoles` architecture test and the
   resource coverage test.
+- Code that reads grants outside `CompartmentAccessService` gives access to
+  a user who is not a member. Mitigation: `GrantReadBoundaryTest`.
 - SQLite may not enforce composite foreign keys added by table changes.
   Mitigation: constraint tests, with a PostgreSQL CI job as fallback.
 - Old mobile app versions keep working because no app code reads `is_admin`.
@@ -215,7 +236,7 @@ management lands, users and admins see no behavior change, except for the
 Migrations create the default organization, backfill memberships and roles
 through aggregates, backfill `organization_id` on owned rows, and then add
 non-null composite foreign keys. Historical events stay unchanged; projectors
-map them to the default organization.
+map them as decision 7 says.
 
 To enable multi-organization mode, a platform admin sets the flag and creates
 organizations. The switch cannot be reverted once a second organization exists.
