@@ -101,9 +101,8 @@ void test_compaction_keeps_open_and_the_newest_delivered_transactions(void)
     for (unsigned n = 0; n < commands; ++n) {
         run_command(n);
         /*
-         * A few idle ticks per command. The spare takes 33 steps to get ready
-         * and the index is full 30 commands after a compaction, so a faster
-         * burst is refused until the spare is ready.
+         * A few idle ticks per command: the spare takes 33 steps to get ready
+         * after a compaction.
          */
         for (int tick = 0; tick < 4; ++tick) {
             (void)lc_journal_maintain(&journal);
@@ -161,6 +160,37 @@ void test_repeats_under_new_message_ids_never_fill_the_index_for_good(void)
     TEST_ASSERT_TRUE(port.seen_message(port.ctx, "m-tx-450"));
     settle();
     run_command(commands);
+}
+
+/*
+ * A compaction inside a claim holds up the unlock behind it, by about a second
+ * on a real flash. With the IDs a backend sends and a few idle ticks between
+ * commands, the background work always compacts first (ADR-0093).
+ */
+void test_a_claim_does_not_wait_for_a_compaction(void)
+{
+    fake_flash_init(&flash, 256 * 1024);
+    TEST_ASSERT_TRUE(reopen());
+    settle();
+
+    for (unsigned n = 0; n < 2000; ++n) {
+        char transaction_id[37];
+        char message_id[37];
+        snprintf(transaction_id, sizeof(transaction_id), "%08u-2222-4222-8222-222222222222", n);
+        snprintf(message_id, sizeof(message_id), "%08u-1111-4111-8111-111111111111", n);
+
+        const uint32_t generation = journal.generation;
+        TEST_ASSERT_TRUE(port.claim(port.ctx, transaction_id, message_id, "open_compartment"));
+        if (n > 0) {
+            TEST_ASSERT_EQUAL_UINT_MESSAGE(generation, journal.generation, transaction_id);
+        }
+        TEST_ASSERT_TRUE(complete(transaction_id));
+        TEST_ASSERT_TRUE(port.mark_delivered(port.ctx, transaction_id));
+        for (int tick = 0; tick < 4; ++tick) {
+            (void)lc_journal_maintain(&journal);
+        }
+    }
+    TEST_ASSERT_TRUE(journal.generation > 2);
 }
 
 /* Delivered transactions, then one claimed and one completed, filling a small region past 75 %. */
@@ -400,6 +430,7 @@ int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_compaction_keeps_open_and_the_newest_delivered_transactions);
+    RUN_TEST(test_a_claim_does_not_wait_for_a_compaction);
     RUN_TEST(test_repeats_under_new_message_ids_never_fill_the_index_for_good);
     RUN_TEST(test_a_cut_anywhere_in_a_compaction_loses_nothing_that_is_needed);
     RUN_TEST(test_with_two_valid_headers_the_newer_generation_wins);
