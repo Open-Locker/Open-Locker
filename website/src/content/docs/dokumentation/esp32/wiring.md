@@ -32,8 +32,11 @@ flowchart LR
 | 3V3 | VCC |
 | GND | GND |
 
-UART 0 carries the USB console and cannot be used for the bus. To use other pins, change
+These pins are the same on the ESP32-S3. UART 0 carries the USB console and cannot be used for the bus. To use other pins, change
 them with `idf.py menuconfig`, under **Locker RS485 serial line**.
+
+An ESP32-S3 board has two USB functions. Use the USB-serial port (CH343) for the console and for
+flashing. The native USB port of the chip carries only the simulated panel.
 
 ## Converter to lock panel
 

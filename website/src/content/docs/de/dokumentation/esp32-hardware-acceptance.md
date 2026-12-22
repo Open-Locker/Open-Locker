@@ -35,6 +35,18 @@ python scripts/hwtest.py run --port COM3 --image build/locker-firmware.bin
 
 `python scripts/hwtest.py list` zeigt jede Prüfung mit ihrem Status. Strg+C beendet einen Lauf, die bis dahin abgeschlossenen Prüfungen bleiben im Nachweis.
 
+## Mit simuliertem Panel prüfen
+
+Ohne Panel laufen die Gruppen A und B auf einem ESP32-S3 mit dem [Build `simpanel`](/de/dokumentation/esp32-development/#ohne-schlosspanel-arbeiten).
+Vorher `panel_sim.py` beenden: Das Werkzeug bringt sein eigenes Panel mit und braucht niemanden am Prüfaufbau.
+
+```bash
+python scripts/hwtest.py run --port <Konsolen-Port> --image build/simpanel/locker-firmware.bin --simulated-panel
+```
+
+Es führt auch HW-A9 und HW-B6 aus, die auf echter Hardware zurückgestellt sind. Das Ergebnis steht in `hardware-record-simulated.json`. **Es ist kein Hardware-Nachweis**, ein Release
+braucht weiterhin die Prüfungen mit echtem Panel.
+
 ## Regeln für einen Lauf
 
 - Die Gruppen der Reihe nach ausführen. Ein Fehlschlag macht spätere Ergebnisse unzuverlässig: anhalten, beheben und bei der fehlgeschlagenen Gruppe neu beginnen.

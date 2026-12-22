@@ -31,7 +31,7 @@ Das Beobachtete in den Tabellen unten suchen. Zitierter Text ist die genaue Meld
 | `The setup password was not accepted.` | Falsches Setup-Passwort. Fünf fehlgeschlagene Sitzungen schließen das Netzwerk bis zum nächsten Neustart | Etikett prüfen |
 | `The device refused the settings. Nothing was saved.` | Ein Wert hat die Prüfung nicht bestanden | Werte prüfen und das Werkzeug erneut starten |
 | `esp_prov or its dependencies were not found` | Kein Firmware-Build in diesem Checkout oder fehlende Python-Pakete | Firmware bauen, dann `pip install cryptography protobuf` |
-| `No board found (no CH9102 USB-serial chip).` | Das Board hat einen anderen Chip oder steckt nicht | Port angeben: `--usb COM3` |
+| `No board found (no CH9102 or CH343 USB-serial chip).` | Das Board hat einen anderen Chip oder steckt nicht | Port angeben: `--usb COM3` |
 | `An enrollment is pending on this device ...` | Das Token wurde gesendet, und keine Antwort kam. Die Einheit [sendet es nie zweimal](/de/dokumentation/esp32/commissioning/#das-token-gilt-einmal) | **Provisionierung neu starten** wählen, Einheit zurücksetzen und mit dem neuen Token in Betrieb nehmen |
 | Log: `the backend refused the provisioning token` | Das Token wurde benutzt, ersetzt oder ist älter als 24 Stunden | Dieselbe Lösung |
 | `The broker URL must look like mqtts://host:port` oder `error invalid_settings` bei `mqtt://` | Ein Release- oder Production-Build nimmt nur `mqtts://` an | `mqtts://` oder einen [Development-Build](/de/dokumentation/esp32/flashing/#build-wählen) verwenden |
@@ -46,6 +46,15 @@ Das Beobachtete in den Tabellen unten suchen. Zitierter Text ist die genaue Meld
 | Log: `transport error: tls=...` | Das Zertifikat des Brokers geht nicht auf eine öffentliche CA zurück, oder sein Name passt nicht. Die Prüfung lässt sich nicht abschalten | Zertifikat einer öffentlichen CA verwenden. Eine private CA muss in den Build aufgenommen werden |
 | Log: `the broker refused the connection (code ...)` | Falsche Zugangsdaten, oder die Identität wurde durch einen Provisionierungs-Reset widerrufen | Einheit zurücksetzen und mit einem neuen Token in Betrieb nehmen |
 | Log: `the broker refused subscription ... (check its ACL)` | Die Zugriffsregeln des Brokers erlauben das Topic nicht | [Broker-Einrichtung](/de/dokumentation/operations/) prüfen |
+
+### Traces (ESP32-S3)
+
+| Was zu sehen ist | Ursache | Lösung |
+| --- | --- | --- |
+| Log: `the collector did not take ... (HTTP status ...)` | Der Collector ist nicht erreichbar oder hat die Daten abgelehnt. Status 0 heißt keine Antwort. Schlösser öffnen weiterhin | Adresse und Header des Collectors prüfen und mit `commission.py --usb --traces` neu eingeben |
+| Log: `no PSRAM for traces: tracing is off` | Das Board hat keinen PSRAM, oder er ist defekt. Schlösser öffnen weiterhin | Ein Board mit 8 MB PSRAM verwenden |
+| Log: `the PSRAM is defective and not used: replace the board` | Der PSRAM hat den Test beim Start nicht bestanden. Schlösser öffnen weiterhin, die Einheit zeichnet aber keine Traces auf | Das Board austauschen |
+| `ok trace=off` | Ein klassischer ESP32, kein PSRAM, oder eine Einheit im Betrieb ohne Collector | Siehe [Traces lesen](/de/dokumentation/esp32-development/#traces-lesen) |
 
 ### Journal
 

@@ -36,6 +36,18 @@ releases the lock, type `go` or `skip`.
 
 `python scripts/hwtest.py list` shows every check with its status. Ctrl+C ends a run, and the checks finished so far stay in the record.
 
+## Check with a simulated panel
+
+With no panel, run groups A and B on an ESP32-S3 with the [`simpanel` build](/dokumentation/esp32-development/#work-without-a-lock-panel).
+Stop `panel_sim.py` first: the tool brings its own panel and needs no operator.
+
+```bash
+python scripts/hwtest.py run --port <console port> --image build/simpanel/locker-firmware.bin --simulated-panel
+```
+
+It also runs HW-A9 and HW-B6, which are deferred on real hardware. The result goes to `hardware-record-simulated.json`. **It is not a hardware record**, and a release still needs
+the checks with a real panel.
+
 ## Rules for a run
 
 - Run the groups in order. A failure makes later results unreliable: stop, fix it, and restart from the failed group.

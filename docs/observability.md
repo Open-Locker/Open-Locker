@@ -229,6 +229,16 @@ distinguished by `service.instance.id`, which is the locker UUID. Fleet-wide
 questions ("are all clients slow?") work by default; a single locker is a
 filter, not a separate service.
 
+### ESP32-S3 firmware
+
+The firmware has no environment variables. Enter the collector when you commission the unit (ADR-0092):
+
+```bash
+cd locker-firmware && python scripts/commission.py --usb --traces
+```
+
+Its `service.name` is `open-locker-firmware`. A classic ESP32 sends no traces.
+
 ## Walking one open flow
 
 With the overlay running and a locker client (or the fleet simulator)

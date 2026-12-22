@@ -12,44 +12,50 @@ gewählt, die Liste gilt also für einen Testaufbau und ist keine Stückliste f�
 
 | Teil | Anforderung |
 | --- | --- |
-| ESP32 D1 mini | ESP-IDF-Target `esp32`, **mindestens 4 MB Flash**, Chip **Revision 3.0 oder neuer**. Siehe [Chip wählen](#chip-wählen). [Firmware flashen](/de/dokumentation/esp32/flashing/#board-anschließen) zeigt, wie sich beides prüfen lässt |
+| ESP32-S3-DEV-KIT-N8R8 oder N16R8 | ESP-IDF-Target `esp32s3`, mindestens 8 MB Flash, 8 MB PSRAM. Die Portierung ist neu, siehe [ESP32-S3](#esp32-s3) |
+| oder: ESP32 D1 mini | ESP-IDF-Target `esp32`, **mindestens 4 MB Flash**, Chip **Revision 3.0 oder neuer**. Siehe [Chip wählen](#chip-wählen). [Firmware flashen](/de/dokumentation/esp32/flashing/#board-anschließen) zeigt, wie sich beides prüfen lässt |
 | XY-485-Wandler | Automatische Richtungsumschaltung, es gibt also keinen DE/RE-Pin anzusteuern. Versorgung über 3V3 des ESP32 |
-| USB-Datenkabel | Reine Ladekabel funktionieren nicht. Der USB-Seriell-Chip des Bench-Boards ist ein CH9102 |
+| USB-Datenkabel | Reine Ladekabel funktionieren nicht. Der USB-Seriell-Chip ist auf dem ESP32-Board ein CH9102, auf dem ESP32-S3-Board ein CH343 |
 | Taster | Schließer, von GPIO 4 nach GND. Der einzige Weg, einen Production-Build zurückzusetzen |
 
 ## Chip wählen
 
-Die Firmware braucht einen klassischen ESP32 (Target `esp32`) mit **Revision 3.0 oder neuer** und
-**mindestens 4 MB Flash**. Sie lief bisher nur auf einem Chip der Revision 3.1 mit 4 MB. Das
+Die Firmware läuft auf zwei Chips: dem ESP32-S3 und dem klassischen ESP32. Der klassische ESP32
+(Target `esp32`) braucht **Revision 3.0 oder neuer** und **mindestens 4 MB Flash**. Dort lief sie bisher nur auf einem Chip der Revision 3.1 mit 4 MB. Das
 [Flash-Layout](/de/dokumentation/esp32/reference/#flash-layout) nutzt die ersten 4 MB. Ein größerer Chip
 sollte es also ausführen und den Rest ungenutzt lassen, an einem Board wurde das aber noch nicht ausprobiert.
 
 | Chip oder Modul | Verwenden? |
 | --- | --- |
+| ESP32-S3-Modul mit 8 MB Flash und 8 MB PSRAM (`N8R8`) oder `N16R8` | Ja, am Prüfaufbau. Die Firmware lief bisher nur auf einem `N16R8` mit simuliertem Panel |
 | [ESP32-WROOM-32E](https://documentation.espressif.com/esp32-wroom-32e_esp32-wroom-32ue_datasheet_en.html), ESP32-D0WD-V3, ESP32-U4WDH | Ja. Sie erfüllen das Minimum, wurden aber noch nicht ausprobiert |
 | ESP32 D1 mini | Erst prüfen. Der Prüfaufbau nutzt eines, aber wir konnten nicht bestätigen, mit welcher Chip-Revision und Flash-Größe diese Boards ausgeliefert werden. Vor dem Einsatz `flash-id` ausführen |
 | [ESP32-WROOM-32](https://documentation.espressif.com/esp32-wroom-32_datasheet_en.html), ESP32-D0WDQ6-V3 | Für neue Aufbauten vermeiden. [Espressif](https://documentation.espressif.com/esp32_datasheet_en.html) markiert beide als nicht für neue Designs empfohlen |
 | Ein Chip unter Revision 3.0 | Nein. [Die Image-Signierung braucht Revision 3.0](https://docs.espressif.com/projects/esp-idf/en/v6.1/esp32/security/secure-boot-v2.html), und der Build erzwingt sie |
 
-### Kandidat für ein neues Board
+### ESP32-S3
 
-Wer ein Board entwirft, sollte sich das
-[ESP32-S3-WROOM-1-N16](https://documentation.espressif.com/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf)
-ansehen oder die 1U-Version mit Anschluss für eine externe Antenne. Das ist eine Empfehlung, keine Entscheidung.
-**Die Firmware lässt sich für den S3 kompilieren, lief aber noch nie auf einem**, und
-[weitere Arbeit ist bekannt](/de/dokumentation/esp32-development/#auf-einen-anderen-chip-portieren).
+Das passende Board ist das [Waveshare ESP32-S3-DEV-KIT-N8R8](https://www.waveshare.com/esp32-s3-dev-kit-n8r8.htm). Die Version `N16R8` hat mehr
+Flash, führt dasselbe Image aus und lässt den Rest ungenutzt. Beides legt [ADR-0091](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0091-esp32-s3-with-psram-as-second-target.md) fest.
 
-- **Schlüsselwechsel:** Ein klassischer ESP32 hält einen Signierschlüssel, ein kompromittierter Schlüssel bedeutet also
-  einen USB-Besuch an jeder Einheit
+**Gelaufen sind:** die Prüfungen für Bus, Kommandos und Journal, auf einem `N16R8` mit
+[simuliertem Schlosspanel](/de/dokumentation/esp32-development/#ohne-schlosspanel-arbeiten).
+**Nicht gelaufen sind:** ein echtes Schlosspanel, WLAN, MQTT und das Setup-Netzwerk.
+
+- **Flash:** mindestens 8 MB. In weniger passt das
+  [Flash-Layout](/de/dokumentation/esp32/reference/#flash-layout) nicht.
+- **PSRAM:** 8 MB Octal-PSRAM (`R8`). Darin liegen
+  [Traces und Logs](/de/dokumentation/esp32-development/#traces-lesen) und große Netzwerkpuffer. Auch ohne PSRAM öffnet die
+  Einheit Schlösser.
+- **Temperatur:** `R8`-Module sind bis 65 °C spezifiziert, mit PSRAM-ECC bis 85 °C
+  ([Datenblatt](https://documentation.espressif.com/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf)). Die Firmware schaltet ECC ein.
+- **Schlüsselwechsel:** Der S3
+  [speichert bis zu drei Schlüssel und kann sie widerrufen](https://docs.espressif.com/projects/esp-idf/en/v6.1/esp32s3/api-reference/system/ota.html),
+  sobald Hardware-Secure-Boot aktiv ist. Ein klassischer ESP32 hält einen, ein kompromittierter
+  Schlüssel bedeutet also einen USB-Besuch an jeder Einheit
   ([ADR-0084](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0084-esp32-firmware-image-signing.md)).
-  Der S3 [speichert bis zu drei Schlüssel und kann sie widerrufen](https://docs.espressif.com/projects/esp-idf/en/v6.1/esp32s3/api-reference/system/ota.html),
-  sobald Hardware-Secure-Boot aktiv ist.
-- **Kein PSRAM:** Die Firmware braucht keinen. Module mit 8 MB Octal-PSRAM (`R8`) sind standardmäßig bis 65 °C
-  spezifiziert, das N16 bis 85 °C.
-- **16 MB Flash:** Das lässt später Platz für ein größeres Journal oder Image. Aktuelle Preise mit der 8-MB-Version
-  vergleichen, da wir keine verlässlichen gefunden haben.
-- **Externe Antenne:** Die 1U-Version scheint in einem Metallschrank die sicherere Wahl. Das ist eine Einschätzung und
-  wurde nicht getestet.
+- **Externe Antenne:** Ein Modul mit Antennenanschluss (`1U`) scheint in einem Metallschrank die
+  sicherere Wahl. Das ist eine Einschätzung und wurde nicht getestet.
 
 ### Chips vergleichen
 

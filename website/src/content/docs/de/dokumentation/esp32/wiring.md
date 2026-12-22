@@ -32,8 +32,11 @@ flowchart LR
 | 3V3 | VCC |
 | GND | GND |
 
-UART 0 führt die USB-Konsole und lässt sich nicht für den Bus nutzen. Andere Pins lassen sich mit
+Am ESP32-S3 sind es dieselben Pins. UART 0 führt die USB-Konsole und lässt sich nicht für den Bus nutzen. Andere Pins lassen sich mit
 `idf.py menuconfig` unter **Locker RS485 serial line** einstellen.
+
+Ein ESP32-S3-Board hat zwei USB-Funktionen. Für Konsole und Flashen den USB-Seriell-Port (CH343)
+verwenden. Der native USB-Port des Chips dient nur dem simulierten Panel.
 
 ## Wandler an Schlosspanel
 

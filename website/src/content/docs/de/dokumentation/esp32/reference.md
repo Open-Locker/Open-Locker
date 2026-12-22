@@ -10,15 +10,16 @@ Alles hier ist gegen den Firmware-Quellcode geprüft. Der MQTT-Vertrag selbst st
 
 ## Konsolenbefehle
 
-Die Konsole läuft auf UART 0 über USB mit 115200 Baud. Ein Befehl pro Zeile, die mit CR, LF oder CRLF endet, höchstens 1024 Bytes.
+Die Konsole läuft auf UART 0 über USB mit 115200 Baud. Ein Befehl pro Zeile, die mit CR, LF oder CRLF endet, höchstens 1536 Bytes.
 Eine unvollständige Zeile wird nach 10 Sekunden Leerlauf verworfen. Die Eingabe wird nicht angezeigt, und keine Antwort wiederholt
 einen gesendeten Wert.
 
 | Befehl | Funktion | Antworten | Builds |
 | --- | --- | --- | --- |
 | `status` | Buszustand, Registrierung und Einstellungen | `ok bus=<state> enrolled=<0\|1> pending=<0\|1> configured=<0\|1>` | Alle |
-| `diagnostics` | Buszustand, Freigaben auf der Leitung seit dem Boot, geringster freier Heap seit dem Boot, freier Stack des Owner-Tasks in Bytes | `ok bus=<state> unlock_transmissions=<n> min_free_heap=<n> owner_stack_free=<n>` | Alle |
+| `diagnostics` | Buszustand, Freigaben auf der Leitung seit dem Boot, geringster freier interner Heap seit dem Boot, freier Stack des Owner-Tasks in Bytes | `ok bus=<state> unlock_transmissions=<n> min_free_heap=<n> owner_stack_free=<n>` | Alle |
 | `self-test` | Prüft den Frame-Encoder. Sendet nichts an das Panel | `ok self-test passed`, `error self-test failed` | Alle |
+| `trace` | Die neuesten Spans und der Stand des [Tracings](/de/dokumentation/esp32-development/#traces-lesen). Auf einem klassischen ESP32 `off` | `ok trace=<off\|recording\|sending>`, danach die Zähler, außer bei `off` | Alle |
 | `query <board>` | Liest die Türen an den Adressen 0 bis 31: `c` geschlossen, `o` offen, `?` unbekannt | `ok doors=<32 characters>`, `error query no_valid_reply` | Alle |
 | `unlock <board> <address>` | **Gibt dieses Schloss frei**, einmal, am Journal vorbei. Abgelehnt, sobald die Einheit registriert ist oder Einstellungen hat | `ok unlock acknowledged`, `error unlock not_sent`, `error unlock refused`, `error unlock outcome_unknown`, `error unlock disabled` | Release, Development |
 | `command <json>` | Übergibt der Anwendung ein MQTT-Kommando, als käme es vom Broker. Abgelehnt, sobald Einstellungen gespeichert sind | `ok command queued`, `error command not accepted` | Release, Development |
@@ -86,6 +87,8 @@ Die Grenzen von `commission.py` für Werte:
 | WLAN-Passwort | Leer, oder 8 bis 63 Zeichen im Setup-Netzwerk und 8 bis 64 über USB |
 | Broker-URL | Bis 192 Bytes, `mqtts://` (oder `mqtt://` bei einem Development-Build), Standardports 8883 und 1883 |
 | Bootstrap-Benutzer, Bootstrap-Passwort, Token | Je 1 bis 128 Bytes |
+| Collector-URL (`--traces`) | Bis 192 Zeichen, `https://` (oder `http://` bei einem Development-Build) |
+| Collector-Header (`--traces`) | `Name=Wert`, bis 255 Zeichen |
 
 ## Fehlercodes für Kommandos
 
@@ -121,7 +124,7 @@ umgesetzt.
   eines Kommandos läuft erneut.
 - **Höchstens 32 Antworten können auf den Broker warten.** Neue Kommandos werden dann mit `UNKNOWN_ERROR` abgelehnt, und das Zustellen der
   gespeicherten Antworten hebt die Grenze auf.
-- **Ein Schub von mehr als etwa 30 Kommandos in 3 s kann abgelehnt werden.** Nach einer Kompaktierung wird der freie Journal-Bereich sektorweise
+- **Ein Schub von mehr als etwa 250 Kommandos in 3 s kann abgelehnt werden.** Nach einer Kompaktierung wird der freie Journal-Bereich sektorweise
   gelöscht, je ein Sektor pro untätigem 100-ms-Tick.
 - **Der Boot kann den freien Journal-Bereich löschen**, bevor Kommandos angenommen werden, falls er Einträge enthält: bis zu 32 Sektorlöschungen,
   etwa 1,5 s und im schlimmsten Fall 16 s.
@@ -138,7 +141,7 @@ also nicht von selbst erhöhen. Kommandos laufen außerdem nacheinander, eine l�
 
 ## Flash-Layout
 
-Das Layout ist fest ([ADR-0078](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0078-esp32-flash-layout.md)) und lässt sich nicht
+Auf dem klassischen ESP32 ist das Layout fest ([ADR-0078](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0078-esp32-flash-layout.md)) und lässt sich nicht
 Over-the-Air ändern. Es nutzt die ersten 4 MB des Flash. Ein größerer Chip sollte es ausführen und den Rest ungenutzt lassen, an einem Board wurde das
 aber noch nicht ausprobiert. Die Partitionstabelle liegt bei `0xC000`, der Bootloader beginnt bei `0x1000`.
 
@@ -152,6 +155,20 @@ aber noch nicht ausprobiert. Die Partitionstabelle liegt bei `0xC000`, der Bootl
 | `ota_0` | `0x20000` | 1856 KiB | Firmware. Ein USB-Flash schreibt sie hierher |
 | `ota_1` | `0x1F0000` | 1856 KiB | Zweiter Slot, von einem Update geschrieben |
 | `journal` | `0x3C0000` | 256 KiB | Das Kommando-Journal, roh, Subtyp `0x40` |
+
+### ESP32-S3
+
+Der ESP32-S3 braucht 8 MB Flash ([ADR-0091](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0091-esp32-s3-with-psram-as-second-target.md)). Der Bootloader beginnt bei `0x0`. Alles unterhalb von
+`0x20000` liegt an derselben Stelle wie oben, auch `lc_setup`.
+
+| Partition | Offset | Größe |
+| --- | --- | --- |
+| `ota_0` | `0x20000` | 3072 KiB |
+| `ota_1` | `0x320000` | 3072 KiB |
+| `journal` | `0x620000` | 256 KiB |
+| `coredump` | `0x660000` | 128 KiB |
+
+Ab `0x680000` ist der Flash frei.
 
 Die [interaktive Flash- und Speicherkarte](/de/dokumentation/esp32/memory/) zeigt den Platzbedarf eines Images in Production-Konfiguration und den
 Unterschied zwischen reservierter Kapazität und gemessener Nutzung.

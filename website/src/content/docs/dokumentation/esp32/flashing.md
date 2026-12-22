@@ -43,14 +43,17 @@ flowchart TD
 
 ## Before you start
 
-- **The board:** an ESP32 D1 mini or another ESP32 (target `esp32`) with
-  **at least 4 MB flash** and chip **revision 3.0 or later**. The flash layout
-  uses the first 4 MB, and the firmware's image signing needs that revision.
+- **The board:** one of the two targets below.
+  - **ESP32-S3** (target `esp32s3`): **at least 8 MB flash** and 8 MB PSRAM, for
+    example the ESP32-S3-DEV-KIT-N8R8.
+  - **ESP32** (target `esp32`): **at least 4 MB flash** and chip **revision 3.0
+    or later**. The firmware's image signing needs that revision.
+
   See [Choose a chip](/dokumentation/esp32/parts/#choose-a-chip).
 - **A USB data cable.** Many cheap cables only charge. If the laptop does not
   see a new serial port when you plug the board in, try another cable first.
-- **A USB-serial driver**, if your system needs one. The bench board uses a
-  CH9102 chip. Linux has the driver built in; Windows and macOS may need the
+- **A USB-serial driver**, if your system needs one. The ESP32 board uses a
+  CH9102 chip, the ESP32-S3 board a CH343. Linux has the driver built in; Windows and macOS may need the
   vendor's driver.
 - **Python 3** and the firmware's tools, once per laptop:
 
@@ -119,6 +122,13 @@ The first build fetches the firmware's dependencies and takes a few minutes.
 | Development | `idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.dev" build` |
 | Production | `idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.production" build` |
 
+These commands build for the classic ESP32. **For the ESP32-S3**, add
+`-D IDF_TARGET=esp32s3` after `idf.py`, for example:
+
+```bash
+idf.py -D IDF_TARGET=esp32s3 build
+```
+
 With Docker, put the same `idf.py` command after
 `docker run --rm -v "$PWD:/project" -w /project espressif/idf:v6.1`, for
 example:
@@ -143,7 +153,7 @@ does not watch the environment, so run `idf.py reconfigure` after you change it.
 
 :::caution[Switching builds]
 Delete the file `sdkconfig` (and the `build/` folder) before you build another
-configuration. Otherwise the values of the previous build stay, and for example
+configuration or another chip. Otherwise the values of the previous build stay, and for example
 a release build keeps accepting `mqtt://`, or a development build keeps
 refusing it.
 :::
@@ -205,7 +215,8 @@ python -m esptool --port COM3 flash-id
 ```
 
 The output should show `revision v3.0` or later under `Chip type:`, and
-`Detected flash size: 4MB` or larger.
+`Detected flash size: 4MB` or larger. An ESP32-S3 shows `ESP32-S3`, any
+revision, and must have `8MB` or larger.
 
 ## Erase the flash
 
@@ -301,6 +312,10 @@ python -m esptool --chip esp32 -p COM3 -b 460800 --before default-reset --after 
 cd ..
 ```
 
+That command is for the classic ESP32. On the ESP32-S3, use `--chip esp32s3`,
+`--flash-freq 80m` and `0x0 bootloader/bootloader.bin`. The other addresses are
+the same.
+
 **An unsigned image, for a bench unit only.** In an ESP-IDF shell, right after the
 build:
 
@@ -316,6 +331,8 @@ cd build
 python -m esptool --chip esp32 -p COM3 -b 460800 write-flash "@flash_args"
 cd ..
 ```
+
+On the ESP32-S3, use `--chip esp32s3`.
 
 If it fails with `Failed to connect`, hold the board's **BOOT** button (if it
 has one) while the tool connects, or add `-b 115200` for a slower, more
@@ -351,7 +368,7 @@ flowchart LR
         idf["«artifact» firmware image<br/>(ESP-IDF 6.1 or Docker)"]
         esptool["«artifact» esptool or idf.py"]
     end
-    subgraph esp["«device» ESP32, at least 4 MB flash"]
+    subgraph esp["«device» ESP32 or ESP32-S3"]
         boot["bootloader"]
         pt["partition table @ 0xC000"]
         ota["otadata"]
@@ -389,8 +406,8 @@ in service, see [Maintain and reset](/dokumentation/esp32/maintenance/#update-th
 | No new serial port appears | Charge-only cable, or missing USB-serial driver | Try another cable; install the driver for the board's chip |
 | `Permission denied` on the port (Linux) | Not in the `dialout` group | `sudo usermod -aG dialout $USER`, then log in again |
 | `Failed to connect to ESP32` | Board did not enter download mode | Hold **BOOT** while connecting, or use `-b 115200` |
-| Flash size is below 4 MB | Different board | Use a board with at least 4 MB flash; the layout does not fit in less |
-| Chip revision is below v3.0 | Older chip | Use a newer board; the build's minimum is revision 3.0 |
+| Flash size is below 4 MB, or below 8 MB on an ESP32-S3 | Different board | Use a board with more flash; the layout does not fit in less |
+| ESP32 chip revision is below v3.0 | Older chip | Use a newer board; the build's minimum is revision 3.0 |
 | `is inside the repository; keep signing keys outside it` | The key path is in the repository | Move the key outside the repository |
 | `LC_FIRMWARE_VERSION is '...', which is not a version the firmware accepts.` | For example a leading `v`, or `0.2` | Use a version like `0.2.0` or `0.2.0-rc.1` |
 | `mqtt://` refused, or accepted when it should not be | Old `sdkconfig` from another build | Delete `sdkconfig` and `build/`, build again |
@@ -402,6 +419,7 @@ More in [Troubleshooting](/dokumentation/esp32/troubleshooting/).
 
 The gates, host tests and target build are in
 [Develop the ESP32 firmware](/dokumentation/esp32-development/). The flash layout is fixed by
-[ADR-0078](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0078-esp32-flash-layout.md),
+[ADR-0078](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0078-esp32-flash-layout.md)
+and, for the ESP32-S3, [ADR-0091](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0091-esp32-s3-with-psram-as-second-target.md),
 the setup secrets by
 [ADR-0083](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0083-esp32-setup-session-security-2.md).

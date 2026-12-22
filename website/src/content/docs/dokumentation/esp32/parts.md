@@ -12,44 +12,49 @@ chosen, so treat it as a list for a test rig, not a bill of materials for a cabi
 
 | Part | Requirement |
 | --- | --- |
-| ESP32 D1 mini | ESP-IDF target `esp32`, **at least 4 MB flash**, chip **revision 3.0 or later**. See [Choose a chip](#choose-a-chip). [Flash the firmware](/dokumentation/esp32/flashing/#connect-the-board) shows how to check both |
+| ESP32-S3-DEV-KIT-N8R8 or N16R8 | ESP-IDF target `esp32s3`, 8 MB flash or more, 8 MB PSRAM. The port is new: see [ESP32-S3](#esp32-s3) |
+| or: ESP32 D1 mini | ESP-IDF target `esp32`, **at least 4 MB flash**, chip **revision 3.0 or later**. See [Choose a chip](#choose-a-chip). [Flash the firmware](/dokumentation/esp32/flashing/#connect-the-board) shows how to check both |
 | XY-485 converter | Automatic direction, so there is no DE/RE pin to drive. Powered from the ESP32's 3V3 |
-| USB data cable | Charge-only cables do not work. The bench board's USB-serial chip is a CH9102 |
+| USB data cable | Charge-only cables do not work. The USB-serial chip is a CH9102 on the ESP32 board and a CH343 on the ESP32-S3 board |
 | Push button | Normally open, from GPIO 4 to GND. It is the only way to reset a production build |
 
 ## Choose a chip
 
-The firmware needs a classic ESP32 (target `esp32`) at **revision 3.0 or later** with
-**at least 4 MB of flash**. It has only run on a revision 3.1 chip with 4 MB. The
+The firmware runs on two chips: the ESP32-S3 and the classic ESP32. The classic ESP32
+(target `esp32`) needs **revision 3.0 or later** and **at least 4 MB of flash**. It has only run on a revision 3.1 chip with 4 MB. The
 [flash layout](/dokumentation/esp32/reference/#flash-layout) uses the first 4 MB, so a
 larger chip should run it with the rest unused, but this has not been tried on a board.
 
 | Chip or module | Use it? |
 | --- | --- |
+| ESP32-S3 module with 8 MB flash and 8 MB PSRAM (`N8R8`), or `N16R8` | Yes, on a bench. It has run on an `N16R8` with a simulated panel only |
 | [ESP32-WROOM-32E](https://documentation.espressif.com/esp32-wroom-32e_esp32-wroom-32ue_datasheet_en.html), ESP32-D0WD-V3, ESP32-U4WDH | Yes. These meet the minimum, but have not been tried |
 | ESP32 D1 mini | Check first. The bench uses one, but we could not confirm which chip revision and flash size these boards ship with. Run `flash-id` before you rely on one |
 | [ESP32-WROOM-32](https://documentation.espressif.com/esp32-wroom-32_datasheet_en.html), ESP32-D0WDQ6-V3 | Avoid for new builds. [Espressif](https://documentation.espressif.com/esp32_datasheet_en.html) marks both not recommended for new designs |
 | A chip below revision 3.0 | No. [Image signing needs revision 3.0](https://docs.espressif.com/projects/esp-idf/en/v6.1/esp32/security/secure-boot-v2.html), and the build enforces it |
 
-### Candidate for a new board
+### ESP32-S3
 
-If you are designing a board, look at the
-[ESP32-S3-WROOM-1-N16](https://documentation.espressif.com/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf),
-or the 1U version with an external antenna connector. This is a recommendation, not a
-decision. **The firmware compiles for the S3 but has never run on one**, and
-[more work is known](/dokumentation/esp32-development/#port-to-another-chip).
+The [Waveshare ESP32-S3-DEV-KIT-N8R8](https://www.waveshare.com/esp32-s3-dev-kit-n8r8.htm) is the board to use. The `N16R8` version has more
+flash and runs the same image, with the rest unused. Both decisions are in [ADR-0091](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0091-esp32-s3-with-psram-as-second-target.md).
 
-- **Key rotation:** a classic ESP32 holds one signing key, so a leaked key means a USB
-  visit to every unit
-  ([ADR-0084](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0084-esp32-firmware-image-signing.md)).
-  The S3 [stores up to three keys and can revoke them](https://docs.espressif.com/projects/esp-idf/en/v6.1/esp32s3/api-reference/system/ota.html),
-  once hardware secure boot is on.
-- **No PSRAM:** the firmware does not need it. Modules with 8 MB of Octal PSRAM (`R8`)
-  are rated to 65 °C by default, against 85 °C for the N16.
-- **16 MB of flash:** leaves room for a bigger journal or image later. Compare current
-  prices against the 8 MB version, as we found no reliable ones.
-- **External antenna:** the 1U seems the safer choice inside a metal cabinet. This is a
-  judgment and has not been tested.
+**What has run:** the bus, command and journal checks, on an `N16R8` with a
+[simulated lock panel](/dokumentation/esp32-development/#work-without-a-lock-panel).
+**What has not run:** a real lock panel, Wi-Fi, MQTT and the setup network.
+
+- **Flash:** at least 8 MB. The [flash layout](/dokumentation/esp32/reference/#flash-layout) does
+  not fit in less.
+- **PSRAM:** 8 MB of Octal PSRAM (`R8`). It holds the
+  [traces and logs](/dokumentation/esp32-development/#read-traces) and large network buffers. Without PSRAM the unit still
+  opens locks.
+- **Temperature:** `R8` modules are rated to 65 °C, or to 85 °C with PSRAM ECC
+  ([datasheet](https://documentation.espressif.com/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf)). The firmware turns ECC on.
+- **Key rotation:** the S3
+  [stores up to three keys and can revoke them](https://docs.espressif.com/projects/esp-idf/en/v6.1/esp32s3/api-reference/system/ota.html),
+  once hardware secure boot is on. A classic ESP32 holds one, so a leaked key means a USB visit to
+  every unit ([ADR-0084](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0084-esp32-firmware-image-signing.md)).
+- **External antenna:** a module with an antenna connector (`1U`) seems the safer choice inside a
+  metal cabinet. This is a judgment and has not been tested.
 
 ### Compare the chips
 
