@@ -1,0 +1,557 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Enums\OrganizationRole;
+use App\Enums\Role;
+use App\Exceptions\OrganizationMismatchException;
+use App\Filament\Resources\GroupResource;
+use App\Filament\Resources\GroupResource\Pages\EditGroup;
+use App\Filament\Resources\GroupResource\RelationManagers\MembersRelationManager;
+use App\Filament\Resources\UserResource;
+use App\Filament\Resources\UserResource\Pages\EditUser;
+use App\Filament\Resources\UserResource\Pages\ListUsers;
+use App\Filament\Resources\UserResource\RelationManagers\CompartmentAccessesRelationManager;
+use App\Models\Compartment;
+use App\Models\CompartmentAccess;
+use App\Models\Group;
+use App\Models\LockerBank;
+use App\Models\Organization;
+use App\Models\User;
+use App\Notifications\Auth\WebResetPasswordNotification;
+use App\Notifications\Auth\WebVerifyEmailNotification;
+use App\Services\CompartmentAccessService;
+use App\Services\GroupAccessService;
+use App\Services\OrganizationContext;
+use App\Services\OrganizationMembershipService;
+use App\Services\UserAdministrationService;
+use Closure;
+use Filament\Actions\Testing\TestAction;
+use Filament\Facades\Filament;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
+use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
+use ReflectionMethod;
+use Tests\TestCase;
+use Throwable;
+
+/**
+ * The executable specification of who may do what to which user account
+ * (ADR-0067 decisions 10, 13, 17 and 20 as amended in #490, and ADR-0022 for
+ * installation admin accounts).
+ *
+ * Each table row is a target user, each column an action. Each cell runs
+ * twice: against the services, which hold the real authorization, and
+ * against the admin panel (HTTP and Livewire), which must not offer more.
+ *
+ * Codes:
+ * - Y: allowed. The service allows it, and the panel offers it and it works.
+ * - N: refused. The service refuses it, and the panel does not offer it; a
+ *   crafted call changes nothing.
+ * - S: service only. An installation-wide right allows it, but the panel of
+ *   this tenant does not show the user (decision 17).
+ * - M: not a member. The service refuses the grant because the user is not a
+ *   member of the organization (decision 4); the panel does not offer it.
+ * - -: not applicable, for example a revoke when the user can hold no grant.
+ *
+ * The world of every case: organization A (the default) and B. All actors
+ * and targets exist in every case. The other installation admins and
+ * organization admins keep every last-admin rule satisfied, except for the
+ * one organization admin of A (decision 13).
+ */
+class OrganizationAuthorizationMatrixTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const ACTIONS = ['view', 'edit profile', 'change email', 'delete', 'send password reset', 'send verification email', 'grant access', 'revoke access', 'add to group', 'remove from group', 'change role'];
+
+    /** Actions that use only the account, run in tenant A too. */
+    private const ACCOUNT_ACTIONS = ['view', 'edit profile', 'change email', 'delete', 'send password reset', 'send verification email', 'change role'];
+
+    /**
+     * Tenant B. Grants use a compartment of B, groups are groups of B.
+     */
+    private const TENANT_B = [
+        //                                            view edit mail del  reset verif grant revok add  rem  role
+        'installation admin' => [
+            'user only in A' => '                      N    S    S    S    S     S     M     -     M    -    S',
+            'user only in B' => '                      Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    Y',
+            'user in A and B' => '                     Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    Y',
+            'installation manager in B' => '           Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    Y',
+            'installation admin' => '                  Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    Y',
+            'the actor' => '                           N    S    S    S    S     -     M     -     M    -    S',
+        ],
+        'installation manager' => [
+            'user only in A' => '                      N    S    S    S    S     S     M     -     M    -    N',
+            'user only in B' => '                      N    S    S    S    S     S     S     S     S    S    N',
+            'user in A and B' => '                     N    S    S    S    S     S     S     S     S    S    N',
+            'installation manager in B' => '           N    S    S    S    S     S     S     S     S    S    N',
+            'installation admin' => '                  N    N    N    N    N     N     N     N     N    N    N',
+            'the actor' => '                           N    S    S    S    S     -     M     -     M    -    N',
+        ],
+        'organization admin of B' => [
+            'user only in A' => '                      N    N    N    N    N     N     M     -     M    -    N',
+            'user only in B' => '                      Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    N',
+            'user in A and B' => '                     Y    N    N    N    N     N     Y     Y     Y    Y    N',
+            'installation manager in B' => '           Y    N    N    N    N     N     N     Y     N    Y    N',
+            'installation admin' => '                  Y    N    N    N    N     N     N     Y     N    Y    N',
+            'the actor' => '                           Y    Y    Y    Y    Y     -     Y     Y     Y    Y    N',
+        ],
+        'organization admin of A and B' => [
+            'user only in A' => '                      N    S    S    S    S     S     M     -     M    -    N',
+            'user only in B' => '                      Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    N',
+            'user in A and B' => '                     Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    N',
+            'installation manager in B' => '           Y    N    N    N    N     N     N     Y     N    Y    N',
+            'installation admin' => '                  Y    N    N    N    N     N     N     Y     N    Y    N',
+            'the actor' => '                           Y    Y    Y    N    Y     -     Y     Y     Y    Y    N',
+        ],
+        'member of B' => [
+            'user only in A' => '                      N    N    N    N    N     N     N     -     N    -    N',
+            'user only in B' => '                      N    N    N    N    N     N     N     N     N    N    N',
+            'user in A and B' => '                     N    N    N    N    N     N     N     N     N    N    N',
+            'installation manager in B' => '           N    N    N    N    N     N     N     N     N    N    N',
+            'installation admin' => '                  N    N    N    N    N     N     N     N     N    N    N',
+            'the actor' => '                           N    N    N    N    N     -     N     N     N    N    N',
+        ],
+    ];
+
+    /**
+     * Tenant A, account actions only. An organization admin of B has no
+     * access to tenant A and no rights in it.
+     */
+    private const TENANT_A = [
+        //                                            view edit mail del  reset verif role
+        'installation manager' => [
+            'user only in A' => '                      Y    Y    Y    Y    Y     Y     N',
+            'user only in B' => '                      N    S    S    S    S     S     N',
+            'user in A and B' => '                     Y    Y    Y    Y    Y     Y     N',
+            'installation manager in B' => '           N    S    S    S    S     S     N',
+            'installation admin' => '                  Y    N    N    N    N     N     N',
+            'the actor' => '                           Y    Y    Y    Y    Y     -     N',
+        ],
+        'organization admin of B' => [
+            'user only in A' => '                      N    N    N    N    N     N     N',
+            'user only in B' => '                      N    N    N    N    N     N     N',
+            'user in A and B' => '                     N    N    N    N    N     N     N',
+            'installation manager in B' => '           N    N    N    N    N     N     N',
+            'installation admin' => '                  N    N    N    N    N     N     N',
+            'the actor' => '                           N    N    N    N    N     -     N',
+        ],
+        'organization admin of A and B' => [
+            'user only in A' => '                      Y    Y    Y    Y    Y     Y     N',
+            'user only in B' => '                      N    S    S    S    S     S     N',
+            'user in A and B' => '                     Y    Y    Y    Y    Y     Y     N',
+            'installation manager in B' => '           N    N    N    N    N     N     N',
+            'installation admin' => '                  Y    N    N    N    N     N     N',
+            'the actor' => '                           Y    Y    Y    N    Y     -     N',
+        ],
+    ];
+
+    /**
+     * Cells where the current code and the ADRs disagree, or where the ADRs
+     * disagree with each other. The table keeps the ADR-0067 expectation; the
+     * test reports the observed result and skips the cell until the maintainer
+     * decides.
+     *
+     * @var array<string, string>
+     */
+    private const OPEN = [
+        // ADR-0067 decision 20 allows an organization admin to change an account
+        // when they administer every organization of the user. The code refuses
+        // every admin account (User::isAdminAnywhere(), from ADR-0022 and #452),
+        // also the own organization admin account.
+        'B|organization admin of B|the actor|edit profile' => 'org admin on an org admin account',
+        'B|organization admin of B|the actor|change email' => 'org admin on an org admin account',
+        'B|organization admin of B|the actor|delete' => 'org admin on an org admin account',
+        'B|organization admin of B|the actor|send password reset' => 'org admin on an org admin account',
+        'B|organization admin of B|the actor|grant access' => 'org admin on an org admin account',
+        'B|organization admin of B|the actor|revoke access' => 'org admin on an org admin account',
+        'B|organization admin of B|the actor|add to group' => 'org admin on an org admin account',
+        'B|organization admin of A and B|the actor|edit profile' => 'org admin on an org admin account',
+        'B|organization admin of A and B|the actor|change email' => 'org admin on an org admin account',
+        'B|organization admin of A and B|the actor|send password reset' => 'org admin on an org admin account',
+        'B|organization admin of A and B|the actor|grant access' => 'org admin on an org admin account',
+        'B|organization admin of A and B|the actor|revoke access' => 'org admin on an org admin account',
+        'B|organization admin of A and B|the actor|add to group' => 'org admin on an org admin account',
+        'A|organization admin of A and B|the actor|edit profile' => 'org admin on an org admin account',
+        'A|organization admin of A and B|the actor|change email' => 'org admin on an org admin account',
+        'A|organization admin of A and B|the actor|send password reset' => 'org admin on an org admin account',
+        // ADR-0067 decision 20 lets a revoke through for an installation role
+        // holder. ADR-0022 forbids any change to an installation admin account
+        // by an actor without roles.manage, and the code follows ADR-0022.
+        'B|organization admin of B|installation admin|revoke access' => 'revoke of an installation admin grant',
+        'B|organization admin of A and B|installation admin|revoke access' => 'revoke of an installation admin grant',
+        // ADR-0022 forbids an installation manager any change to an admin
+        // account. The code still lets the manager remove an admin from a
+        // group, because a removal reduces access (GroupAccessService).
+        'B|installation manager|installation admin|remove from group' => 'manager removes an installation admin from a group',
+    ];
+
+    private Organization $organizationA;
+
+    private Organization $organizationB;
+
+    /** @var array<string, User> */
+    private array $actors = [];
+
+    /** @var array<string, User> */
+    private array $targets = [];
+
+    private Compartment $grantCompartment;
+
+    private Compartment $revokeCompartment;
+
+    private Group $addGroup;
+
+    private Group $removeGroup;
+
+    private User $setupAdmin;
+
+    /**
+     * @return iterable<string, array{0: string, 1: string, 2: string, 3: string, 4: string}>
+     */
+    public static function cells(): iterable
+    {
+        foreach (['B' => [self::TENANT_B, self::ACTIONS], 'A' => [self::TENANT_A, self::ACCOUNT_ACTIONS]] as $tenant => [$table, $actions]) {
+            foreach ($table as $actor => $rows) {
+                foreach ($rows as $target => $line) {
+                    $codes = preg_split('/\s+/', trim($line)) ?: [];
+                    self::assertCount(count($actions), $codes, "Tenant $tenant, $actor, $target: wrong number of cells.");
+
+                    foreach ($actions as $index => $action) {
+                        $code = $codes[$index];
+
+                        if ($code === '-') {
+                            continue;
+                        }
+
+                        yield sprintf('%s · %s · %s → %s (tenant %s)', $actor, $target, $action, self::describe($code), $tenant) => [$tenant, $actor, $target, $action, $code];
+                    }
+                }
+            }
+        }
+    }
+
+    #[DataProvider('cells')]
+    public function test_cell(string $tenant, string $actor, string $target, string $action, string $code): void
+    {
+        $actual = $this->observe($tenant, $actor, $target, $action);
+        $this->assertCell($tenant, $actor, $target, $action, $code, $actual);
+    }
+
+    /**
+     * @param  array{service: ?string, panel: string}  $actual
+     */
+    protected function assertCell(string $tenant, string $actor, string $target, string $action, string $code, array $actual): void
+    {
+        $key = "$tenant|$actor|$target|$action";
+        $expected = self::expectedFor($action, $code);
+
+        if (array_key_exists($key, self::OPEN)) {
+            $this->markTestSkipped(sprintf('Open question (%s): ADR expects %s, observed %s.', self::OPEN[$key], json_encode($expected), json_encode($actual)));
+        }
+
+        $this->assertSame($expected, $actual);
+    }
+
+    /**
+     * @return array{service: ?string, panel: string}
+     */
+    protected static function expectedFor(string $action, string $code): array
+    {
+        return [
+            'service' => $action === 'view' ? null : match ($code) {
+                'Y', 'S' => 'allowed',
+                'M' => 'not a member',
+                default => 'refused',
+            },
+            'panel' => $code === 'Y' ? 'allowed' : 'refused',
+        ];
+    }
+
+    protected static function describe(string $code): string
+    {
+        return match ($code) {
+            'Y' => 'allowed',
+            'S' => 'service only',
+            'M' => 'not a member',
+            default => 'refused',
+        };
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config()->set('organizations.multi_organization', true);
+        Filament::setCurrentPanel('admin');
+        Notification::fake();
+
+        $this->organizationA = Organization::query()->where('slug', Organization::DEFAULT_SLUG)->firstOrFail();
+        $this->organizationB = Organization::query()->create(['name' => 'Stadtwerke', 'slug' => 'stadtwerke']);
+
+        $this->setupAdmin = User::factory()->create();
+        $this->setupAdmin->makeAdmin();
+
+        $this->actors['installation admin'] = User::factory()->create();
+        $this->actors['installation admin']->makeAdmin();
+        $this->actors['installation manager'] = User::factory()->create();
+        app(UserAdministrationService::class)->changeRole($this->setupAdmin, $this->actors['installation manager'], Role::Manager);
+        $this->actors['organization admin of B'] = $this->userIn([$this->organizationB], OrganizationRole::Admin);
+        $this->actors['organization admin of A and B'] = $this->userIn([$this->organizationA, $this->organizationB], OrganizationRole::Admin);
+        $this->actors['member of B'] = $this->userIn([$this->organizationB]);
+
+        $this->targets['user only in A'] = $this->userIn([$this->organizationA], verified: false);
+        $this->targets['user only in B'] = $this->userIn([$this->organizationB], verified: false);
+        $this->targets['user in A and B'] = $this->userIn([$this->organizationA, $this->organizationB], verified: false);
+        $this->targets['installation manager in B'] = $this->userIn([$this->organizationB], verified: false);
+        app(UserAdministrationService::class)->changeRole($this->setupAdmin, $this->targets['installation manager in B'], Role::Manager);
+        $this->targets['installation admin'] = $this->userIn([$this->organizationA, $this->organizationB], verified: false);
+        $this->targets['installation admin']->makeAdmin();
+
+        $this->grantCompartment = $this->compartmentInB();
+        $this->revokeCompartment = $this->compartmentInB();
+        $groups = app(GroupAccessService::class);
+        $this->addGroup = Group::query()->findOrFail($groups->createGroup('Add', actor: $this->setupAdmin, organization: $this->organizationB)->id);
+        $this->removeGroup = Group::query()->findOrFail($groups->createGroup('Remove', actor: $this->setupAdmin, organization: $this->organizationB)->id);
+    }
+
+    /**
+     * @return array{service: ?string, panel: string}
+     */
+    protected function observe(string $tenant, string $actorName, string $targetName, string $action): array
+    {
+        $organization = $tenant === 'A' ? $this->organizationA : $this->organizationB;
+        $targetId = ($targetName === 'the actor' ? $this->actors[$actorName] : $this->targets[$targetName])->id;
+        $actorId = $this->actors[$actorName]->id;
+        $this->prepareTarget($targetId, $action);
+
+        DB::beginTransaction();
+        $panel = $this->panelResult($organization, $this->fresh($actorId), $this->fresh($targetId), $action);
+        DB::rollBack();
+
+        $service = null;
+        if ($action !== 'view') {
+            Notification::fake();
+            $this->actingAs($this->fresh($actorId));
+            app(OrganizationContext::class)->set($organization);
+            $service = $this->serviceResult($this->fresh($actorId), $this->fresh($targetId), $action);
+        }
+
+        return ['service' => $service, 'panel' => $panel];
+    }
+
+    /**
+     * Give the target the grant or the group membership that a revoke or a
+     * removal needs.
+     */
+    private function prepareTarget(int $targetId, string $action): void
+    {
+        $target = $this->fresh($targetId);
+
+        if ($action === 'revoke access') {
+            app(CompartmentAccessService::class)->grantAccess($target, $this->revokeCompartment, actor: $this->setupAdmin);
+        }
+
+        if ($action === 'remove from group') {
+            app(GroupAccessService::class)->addUser($this->removeGroup, $target, actor: $this->setupAdmin);
+        }
+    }
+
+    private function serviceResult(User $actor, User $target, string $action): string
+    {
+        $administration = app(UserAdministrationService::class);
+        $access = app(CompartmentAccessService::class);
+        $groups = app(GroupAccessService::class);
+
+        try {
+            $allowed = match ($action) {
+                'edit profile', 'change email' => $administration->canManageAccount($actor, $target),
+                'delete' => $administration->deleteUser($actor, $target),
+                'send password reset' => $administration->sendPasswordResetLink($actor, $target) !== '',
+                'send verification email' => $administration->sendVerificationEmail($actor, $target),
+                'grant access' => $this->succeeds(fn () => $access->grantAccess($target, $this->grantCompartment, actor: $actor)),
+                'revoke access' => $this->succeeds(fn () => $access->revokeAccess($target, $this->revokeCompartment, $actor)),
+                'add to group' => $this->succeeds(fn () => $groups->addUser($this->addGroup, $target, actor: $actor)),
+                'remove from group' => $this->succeeds(fn () => $groups->removeUser($this->removeGroup, $target, $actor)),
+                'change role' => $administration->changeRole($actor, $target, Role::Manager),
+            };
+        } catch (AuthorizationException) {
+            return 'refused';
+        } catch (OrganizationMismatchException) {
+            return 'not a member';
+        }
+
+        return $allowed ? 'allowed' : 'refused';
+    }
+
+    private function panelResult(Organization $tenant, User $actor, User $target, string $action): string
+    {
+        // The real entry: panel access, tenant access and the record lookup.
+        if ($this->actingAs($actor)->get(UserResource::getUrl('index', tenant: $tenant))->status() !== 200) {
+            return 'refused';
+        }
+
+        $page = $this->actingAs($actor)->get(UserResource::getUrl('edit', ['record' => $target], tenant: $tenant))->status();
+        Filament::setTenant($tenant);
+        $this->actingAs($actor);
+
+        if (in_array($action, ['add to group', 'remove from group'], true)) {
+            return $this->groupPanelResult($target, $action === 'add to group') ? 'allowed' : 'refused';
+        }
+
+        if ($page !== 200) {
+            return 'refused';
+        }
+
+        $done = match ($action) {
+            'view' => $this->listShows($target),
+            'edit profile' => $this->saves($target, ['first_name' => 'Changed'], fn (User $user): bool => $user->first_name === 'Changed'),
+            'change email' => $this->saves($target, ['email' => 'changed-'.$target->id.'@example.test'], fn (User $user): bool => $user->email === 'changed-'.$target->id.'@example.test'),
+            'delete' => $this->editPageAction($target, 'delete', [], fn (): bool => User::query()->whereKey($target->id)->doesntExist()),
+            'send password reset' => $this->editPageAction($target, 'sendPasswordResetLink', [], fn (): bool => $this->wasNotified($target, WebResetPasswordNotification::class)),
+            'send verification email' => $this->editPageAction($target, 'sendVerificationEmail', [], fn (): bool => $this->wasNotified($target, WebVerifyEmailNotification::class)),
+            'change role' => $this->editPageAction($target, 'changeRole', ['role' => Role::Manager->value], fn (): bool => $this->fresh($target->id)->roleNames() === [Role::Manager->value]),
+            'grant access' => $this->grantsOnUserPage($target),
+            'revoke access' => $this->revokesOnUserPage($target),
+        };
+
+        return $done ? 'allowed' : 'refused';
+    }
+
+    private function listShows(User $target): bool
+    {
+        $records = Livewire::test(ListUsers::class)->instance()->getTableRecords();
+
+        return collect($records->items())->contains(fn (User $user): bool => $user->is($target));
+    }
+
+    /**
+     * @param  array<string, string>  $data
+     * @param  Closure(User): bool  $changed
+     */
+    private function saves(User $target, array $data, Closure $changed): bool
+    {
+        $this->attempt(fn () => Livewire::test(EditUser::class, ['record' => $target->getKey()])->fillForm($data)->call('save'));
+
+        return $changed($this->fresh($target->id));
+    }
+
+    /**
+     * The action counts as offered when it is visible and its call has the
+     * effect. A hidden action is still called, as a crafted request would.
+     *
+     * @param  array<string, string>  $data
+     * @param  Closure(): bool  $effect
+     */
+    private function editPageAction(User $target, string $name, array $data, Closure $effect): bool
+    {
+        $visible = $this->attempt(fn () => Livewire::test(EditUser::class, ['record' => $target->getKey()])->assertActionVisible($name));
+        $this->attempt(fn () => Livewire::test(EditUser::class, ['record' => $target->getKey()])->callAction($name, $data));
+
+        return $effect() && $visible;
+    }
+
+    private function grantsOnUserPage(User $target): bool
+    {
+        $component = Livewire::test(CompartmentAccessesRelationManager::class, ['ownerRecord' => $target, 'pageClass' => EditUser::class]);
+        $visible = $this->attempt(fn () => $component->assertActionVisible(TestAction::make('grantAccess')->table()));
+        $offered = array_key_exists((string) $this->grantCompartment->id, (new ReflectionMethod(CompartmentAccessesRelationManager::class, 'grantableCompartmentOptions'))->invoke($component->instance()));
+        $this->attempt(fn () => $component->callAction(TestAction::make('grantAccess')->table(), data: ['compartment_ids' => [(string) $this->grantCompartment->id]]));
+
+        return $visible && $offered && app(CompartmentAccessService::class)->hasActiveDirectAccess($target, $this->grantCompartment);
+    }
+
+    private function revokesOnUserPage(User $target): bool
+    {
+        $grant = CompartmentAccess::query()->where('user_id', $target->id)->where('compartment_id', $this->revokeCompartment->id)->sole();
+        $component = Livewire::test(CompartmentAccessesRelationManager::class, ['ownerRecord' => $target, 'pageClass' => EditUser::class]);
+        $visible = $this->attempt(fn () => $component->assertActionVisible(TestAction::make('revokeAccess')->table($grant)));
+        $this->attempt(fn () => $component->callAction(TestAction::make('revokeAccess')->table($grant)));
+
+        return $visible && ! app(CompartmentAccessService::class)->hasActiveDirectAccess($target, $this->revokeCompartment);
+    }
+
+    private function groupPanelResult(User $target, bool $add): bool
+    {
+        $group = $add ? $this->addGroup : $this->removeGroup;
+
+        if ($this->get(GroupResource::getUrl('edit', ['record' => $group], tenant: $this->organizationB))->status() !== 200) {
+            return false;
+        }
+
+        Filament::setTenant($this->organizationB);
+        $component = Livewire::test(MembersRelationManager::class, ['ownerRecord' => $group, 'pageClass' => EditGroup::class]);
+        $isMember = fn (): bool => $group->activeMembers()->whereKey($target->id)->exists();
+
+        if ($add) {
+            $visible = $this->attempt(fn () => $component->assertActionVisible(TestAction::make('addMember')->table()));
+            $offered = array_key_exists((string) $target->id, (new ReflectionMethod(MembersRelationManager::class, 'addableUserOptions'))->invoke($component->instance()));
+            $this->attempt(fn () => $component->callAction(TestAction::make('addMember')->table(), data: ['user_ids' => [(string) $target->id]]));
+
+            return $visible && $offered && $isMember();
+        }
+
+        $visible = $this->attempt(fn () => $component->assertActionVisible(TestAction::make('removeMember')->table($target)));
+        $this->attempt(fn () => $component->callAction(TestAction::make('removeMember')->table($target)));
+
+        return $visible && ! $isMember();
+    }
+
+    /**
+     * @param  class-string  $notification
+     */
+    private function wasNotified(User $target, string $notification): bool
+    {
+        return Notification::sent($target, $notification)->isNotEmpty();
+    }
+
+    private function attempt(Closure $call): bool
+    {
+        try {
+            $call();
+
+            return true;
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    private function succeeds(Closure $call): bool
+    {
+        $call();
+
+        return true;
+    }
+
+    private function fresh(int $id): User
+    {
+        return User::query()->findOrFail($id);
+    }
+
+    /**
+     * @param  list<Organization>  $organizations
+     */
+    private function userIn(array $organizations, OrganizationRole $role = OrganizationRole::Member, bool $verified = true): User
+    {
+        $user = User::factory()->withoutOrganization()->create($verified ? [] : ['email_verified_at' => null]);
+
+        foreach ($organizations as $organization) {
+            app(OrganizationMembershipService::class)->addMember($organization, $user, null, $role);
+        }
+
+        return $user;
+    }
+
+    private function compartmentInB(): Compartment
+    {
+        return Compartment::factory()
+            ->for(LockerBank::factory()->create(['organization_id' => $this->organizationB->id]))
+            ->create();
+    }
+}
