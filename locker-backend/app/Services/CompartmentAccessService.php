@@ -31,7 +31,7 @@ class CompartmentAccessService
         ?string $notes = null,
         ?User $actor = null,
     ): void {
-        $actor = $this->ensureCanManageAccess($actor, $user, $compartment);
+        $actor = $this->ensureCanManageAccess($actor, $user, $compartment, isGrant: true);
 
         if (! $user->isMemberOfOrganization($compartment->organization_id)) {
             throw OrganizationMismatchException::userNotMemberOfCompartmentOrganization();
@@ -339,9 +339,13 @@ class CompartmentAccessService
     }
 
     /**
+     * @param  bool  $isGrant  A grant adds access. A revoke reduces it, so the
+     *                         installation-role rule does not apply to it,
+     *                         as for GroupAccessService::removeUser().
+     *
      * @throws AuthorizationException
      */
-    private function ensureCanManageAccess(?User $actor, User $target, Compartment $compartment): User
+    private function ensureCanManageAccess(?User $actor, User $target, Compartment $compartment, bool $isGrant = false): User
     {
         $resolvedActor = $this->resolveActor($actor);
 
@@ -365,9 +369,9 @@ class CompartmentAccessService
         );
 
         // ADR-0067 decision 20: an actor without an installation role does not
-        // act on a user who has one.
+        // grant access to a user who has one.
         throw_unless(
-            $resolvedActor->mayActOnInstallationRolesOf($target),
+            ! $isGrant || $resolvedActor->mayActOnInstallationRolesOf($target),
             AuthorizationException::class,
             'You are not allowed to grant or revoke compartment access for this user.'
         );

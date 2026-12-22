@@ -595,6 +595,30 @@ class OrganizationPanelScopingTest extends TestCase
         );
     }
 
+    /**
+     * Review round 3: a revoke reduces access, so an organization admin may
+     * revoke the grant of an installation manager in the own organization.
+     * A grant stays refused.
+     */
+    public function test_an_organization_admin_revokes_but_does_not_grant_access_of_an_installation_manager(): void
+    {
+        $managerOfB = $this->memberOf($this->organizationB);
+        $this->grantInstallationRole($managerOfB, Role::Manager);
+        $compartmentOfB = $this->compartmentIn($this->organizationB);
+        $otherCompartmentOfB = $this->compartmentIn($this->organizationB);
+        $installationAdmin = User::factory()->create();
+        $installationAdmin->makeAdmin();
+        $access = app(CompartmentAccessService::class);
+        $access->grantAccess($managerOfB, $compartmentOfB, actor: $installationAdmin);
+        app(OrganizationContext::class)->set($this->organizationB);
+
+        $access->revokeAccess($managerOfB, $compartmentOfB, $this->adminB);
+        $this->assertFalse($access->hasActiveDirectAccess($managerOfB, $compartmentOfB));
+
+        $this->expectException(AuthorizationException::class);
+        $access->grantAccess($managerOfB, $otherCompartmentOfB, actor: $this->adminB);
+    }
+
     private function actingInTenantB(): void
     {
         $this->actingAs($this->adminB);
