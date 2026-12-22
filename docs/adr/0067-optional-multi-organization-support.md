@@ -63,7 +63,7 @@ Constraints from the current code:
      the allowed classes reads the grant tables, their models or their
      relations. The allowed classes are `CompartmentAccessService`,
      `GroupAccessService`, the projectors, the aggregates, the models and
-     the admin views that only list or count grants.
+     the admin views that only list or count grants or warn about them.
 4. **Membership is required.** Users get compartments only from organizations
    they belong to. Removing a member revokes their grants and group
    memberships in that organization through events.
@@ -81,6 +81,9 @@ Constraints from the current code:
    record: a group membership or group grant takes the organization of its
    group, and a direct grant the organization of its compartment. A record
    without a parent, such as a group, takes the default organization.
+   A projector skips an event that a composite foreign key refuses: a group
+   grant across organizations, or an `organizationId` that differs from the
+   one of the group or compartment.
 8. **Projectors never read ambient state**: no organization context, no
    Filament tenant, no model global scopes. A replay must produce the same
    read models as the live run.

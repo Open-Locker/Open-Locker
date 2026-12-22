@@ -50,7 +50,8 @@ class GrantReadBoundaryTest extends TestCase
 
     /**
      * Classes that may also use the grant relations of the models: the
-     * classes above, and admin views that only show or count grants.
+     * classes above, and admin views that only list or count grants or warn
+     * about them.
      */
     private const ALLOWED_RELATION_CLASSES = [
         'App\\Filament\\Resources\\CompartmentResource',
@@ -123,8 +124,8 @@ class GrantReadBoundaryTest extends TestCase
         $this->assertSame(
             [],
             $violations,
-            'Decide access through CompartmentAccessService (use CompartmentAccessService::hasActiveAccess or '
-            .'accessibleLockerBanksFor). It also checks the organization membership.',
+            'Decide access through CompartmentAccessService (use CompartmentAccessService::hasActiveAccess, '
+            .'accessibleLockerBanksFor or userIdsWithActiveAccess). It also checks the organization membership.',
         );
     }
 

@@ -48,8 +48,8 @@ compartments and coordinates asynchronous compartment opening.
   organization of the compartment. The database does not enforce this; only
   this service checks it. Outside `CompartmentAccessService`,
   `GroupAccessService`, the projectors, the aggregates, the models and the
-  admin views that list grants, do not read the grant tables
-  (`compartment_accesses`, `group_compartment_accesses`,
+  admin views that only list or count grants or warn about them, do not read
+  the grant tables (`compartment_accesses`, `group_compartment_accesses`,
   `user_group_compartment_accesses`, `group_user`), their models or their
   relations. `GrantReadBoundaryTest` enforces this and lists the allowed
   classes.
