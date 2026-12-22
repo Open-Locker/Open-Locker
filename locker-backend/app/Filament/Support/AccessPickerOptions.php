@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Support;
 
+use App\Exceptions\OrganizationMismatchException;
 use App\Models\Compartment;
 use App\Models\Group;
 use App\Models\User;
@@ -12,6 +13,7 @@ use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Text;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -84,6 +86,20 @@ final class AccessPickerOptions
         }
 
         return $fields;
+    }
+
+    /**
+     * The service refused a grant across organizations (#489). The picker
+     * offers only records of the right organization, but a membership can end
+     * between the form check and the grant.
+     */
+    public static function notifyRefusedGrant(OrganizationMismatchException $exception): void
+    {
+        Notification::make()
+            ->title(__('Access not granted'))
+            ->body(__($exception->getMessage()))
+            ->danger()
+            ->send();
     }
 
     /**

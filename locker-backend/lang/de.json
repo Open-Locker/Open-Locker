@@ -645,5 +645,9 @@
     "Terms and conditions": "Nutzungsbedingungen",
     "terms and conditions version": "Version der Nutzungsbedingungen",
     "terms and conditions versions": "Versionen der Nutzungsbedingungen",
-    "This server has not published terms and conditions yet.": "Dieser Server hat noch keine Nutzungsbedingungen veröffentlicht."
+    "This server has not published terms and conditions yet.": "Dieser Server hat noch keine Nutzungsbedingungen veröffentlicht.",
+    "Access not granted": "Zugang nicht gewährt",
+    "The compartment belongs to another organization than the group.": "Das Fach gehört zu einer anderen Organisation als die Gruppe.",
+    "The user is not a member of the organization of the compartment.": "Der Benutzer ist kein Mitglied der Organisation des Fachs.",
+    "The user is not a member of the organization of the group.": "Der Benutzer ist kein Mitglied der Organisation der Gruppe."
 }

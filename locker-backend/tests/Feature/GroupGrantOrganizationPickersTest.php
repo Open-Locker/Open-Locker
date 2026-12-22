@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Exceptions\OrganizationMismatchException;
 use App\Filament\Resources\CompartmentResource\Pages\ViewCompartment;
 use App\Filament\Resources\CompartmentResource\RelationManagers\GroupAccessesRelationManager;
 use App\Filament\Resources\CompartmentResource\RelationManagers\UserAccessesRelationManager;
@@ -17,17 +18,21 @@ use App\Models\Group;
 use App\Models\LockerBank;
 use App\Models\Organization;
 use App\Models\User;
+use App\Services\CompartmentAccessService;
 use App\Services\GroupAccessService;
 use App\Services\OrganizationMembershipService;
+use Filament\Actions\Testing\TestAction;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Mockery\MockInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionMethod;
 use Tests\TestCase;
 
 /**
  * Multi-org 2.3 (#489): a grant picker offers only groups, compartments and
- * users that the service and the composite foreign keys accept.
+ * users that the services accept.
  */
 class GroupGrantOrganizationPickersTest extends TestCase
 {
@@ -104,6 +109,50 @@ class GroupGrantOrganizationPickersTest extends TestCase
 
         $this->assertArrayHasKey((string) $compartmentOfB->id, $options);
         $this->assertArrayNotHasKey((string) $compartmentOfDefault->id, $options);
+    }
+
+    /**
+     * The picker checks the organization when the form is sent. A membership
+     * can still end before the service runs. The service then refuses the
+     * grant, and the action shows a danger notification, not an error page.
+     *
+     * @return iterable<string, array{0: string}>
+     */
+    public static function grantActions(): iterable
+    {
+        yield 'compartment to a group' => ['groupCompartment'];
+        yield 'member to a group' => ['groupMember'];
+        yield 'group to a compartment' => ['compartmentGroup'];
+        yield 'user to a compartment' => ['compartmentUser'];
+        yield 'compartment to a user' => ['userCompartment'];
+    }
+
+    #[DataProvider('grantActions')]
+    public function test_a_refused_grant_shows_a_danger_notification(string $case): void
+    {
+        $group = $this->groupIn($this->organizationB);
+        $compartment = $this->compartmentIn($this->organizationB);
+        $member = $this->memberOf($this->organizationB);
+
+        [$relationManager, $ownerRecord, $pageClass, $field, $value, $service, $method] = match ($case) {
+            'groupCompartment' => [GroupCompartmentAccessesRelationManager::class, $group, EditGroup::class, 'compartment_ids', (string) $compartment->id, GroupAccessService::class, 'grantCompartmentAccess'],
+            'groupMember' => [MembersRelationManager::class, $group, EditGroup::class, 'user_ids', (string) $member->id, GroupAccessService::class, 'addUser'],
+            'compartmentGroup' => [GroupAccessesRelationManager::class, $compartment, ViewCompartment::class, 'group_ids', (string) $group->id, GroupAccessService::class, 'grantCompartmentAccess'],
+            'compartmentUser' => [UserAccessesRelationManager::class, $compartment, ViewCompartment::class, 'user_ids', (string) $member->id, CompartmentAccessService::class, 'grantAccess'],
+            'userCompartment' => [UserCompartmentAccessesRelationManager::class, $member, EditUser::class, 'compartment_ids', (string) $compartment->id, CompartmentAccessService::class, 'grantAccess'],
+        };
+        $this->partialMock($service, function (MockInterface $mock) use ($method): void {
+            $mock->shouldReceive($method)->andThrow(OrganizationMismatchException::userNotMemberOfGroupOrganization());
+        });
+
+        Livewire::actingAs($this->admin)
+            ->test($relationManager, [
+                'ownerRecord' => $ownerRecord,
+                'pageClass' => $pageClass,
+            ])
+            ->callAction(TestAction::make($case === 'groupMember' ? 'addMember' : 'grantAccess')->table(), data: [$field => [$value]])
+            ->assertHasNoActionErrors()
+            ->assertNotified(__('Access not granted'));
     }
 
     /**
