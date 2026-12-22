@@ -12,19 +12,15 @@ use App\Filament\Resources\PrivacyPolicyVersionResource;
 use App\Filament\Resources\TermsDocumentVersionResource;
 use App\Filament\Resources\UserResource;
 use App\Models\Compartment;
-use App\Models\CompartmentOpenRequest;
 use App\Models\Group;
-use App\Models\LockerBank;
 use App\Models\Organization;
 use App\Models\User;
-use App\Services\OrganizationMembershipService;
-use Closure;
 use Filament\Facades\Filament;
 use Filament\Resources\Resource;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Str;
+use Tests\Support\CreatesOrganizationRecords;
 use Tests\TestCase;
 
 /**
@@ -41,6 +37,7 @@ use Tests\TestCase;
  */
 class TenantScopedResourcesTest extends TestCase
 {
+    use CreatesOrganizationRecords;
     use RefreshDatabase;
 
     /**
@@ -102,11 +99,10 @@ class TenantScopedResourcesTest extends TestCase
             }
 
             $model = $resource::getModel();
-            $factory = $this->recordFactories()[$model] ?? null;
-            $this->assertNotNull($factory, "$resource shows $model. Scope it to the tenant and add a record factory to this test, or list it as installation-wide with a reason.");
-
-            $recordOfA = $factory($this->organizationA);
-            $recordOfB = $factory($this->organizationB);
+            // A model without a record factory fails here: scope the resource
+            // and add the factory, or list the resource as installation-wide.
+            $recordOfA = $this->recordIn($model, $this->organizationA);
+            $recordOfB = $this->recordIn($model, $this->organizationB);
             Filament::setTenant($this->organizationB);
 
             $keys = $resource::getEloquentQuery()
@@ -152,37 +148,5 @@ class TenantScopedResourcesTest extends TestCase
 
             $this->assertFalse(Schema::hasColumn($table, 'organization_id'), "$resource shows $table, which has an organization.");
         }
-    }
-
-    /**
-     * One record of the model in the given organization, for each model that
-     * a scoped resource shows.
-     *
-     * @return array<class-string<Model>, Closure(Organization): Model>
-     */
-    private function recordFactories(): array
-    {
-        $compartmentIn = fn (Organization $organization): Compartment => Compartment::factory()
-            ->for(LockerBank::factory()->create(['organization_id' => $organization->id]))
-            ->create();
-
-        return [
-            LockerBank::class => fn (Organization $organization): Model => LockerBank::factory()->create(['organization_id' => $organization->id]),
-            Compartment::class => $compartmentIn,
-            Group::class => fn (Organization $organization): Model => Group::factory()->create(['organization_id' => $organization->id]),
-            User::class => function (Organization $organization): Model {
-                $user = User::factory()->withoutOrganization()->create();
-                app(OrganizationMembershipService::class)->addMember($organization, $user);
-
-                return $user;
-            },
-            CompartmentOpenRequest::class => fn (Organization $organization): Model => CompartmentOpenRequest::query()->create([
-                'command_id' => (string) Str::uuid(),
-                'compartment_id' => $compartmentIn($organization)->id,
-                'authorization_type' => 'admin',
-                'status' => 'requested',
-                'requested_at' => now(),
-            ]),
-        ];
     }
 }
