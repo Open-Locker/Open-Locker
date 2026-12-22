@@ -20,10 +20,12 @@ use Illuminate\Support\Facades\DB;
 use Spatie\EventSourcing\EventHandlers\Projectors\Projector;
 
 /**
- * ADR-0067 decision 8: never reads the organization context or another
- * projector's table. Events from before #489 have no organizationId: a group
- * then belongs to the default organization, and a membership or a grant to
- * the organization of its group.
+ * ADR-0067 decision 8: never reads the organization context or the
+ * membership. Outside its own tables, it reads only organization_id of
+ * compartments and the id of the default organization, which never change.
+ * Events from before #489 have no organizationId: a group then belongs to
+ * the default organization, and a membership or a grant to the organization
+ * of its group.
  *
  * The projector does not check the membership of the user. Old group events
  * come before the membership events, and the read paths check the

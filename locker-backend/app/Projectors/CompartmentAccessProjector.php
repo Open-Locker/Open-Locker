@@ -12,9 +12,10 @@ use Illuminate\Support\Facades\DB;
 use Spatie\EventSourcing\EventHandlers\Projectors\Projector;
 
 /**
- * ADR-0067 decision 8: never reads the organization context or another
- * projector's table. Events from before #489 have no organizationId; the
- * grant then takes the organization of its compartment.
+ * ADR-0067 decision 8: never reads the organization context or the
+ * membership. Outside its own table, it reads only organization_id of
+ * compartments, which never changes. Events from before #489 have no
+ * organizationId; the grant then takes the organization of its compartment.
  *
  * The projector does not check the membership of the user. Old grant events
  * come before the membership events, and the read paths check the
