@@ -82,10 +82,10 @@ class UserAdministrationService
             return true;
         }
 
-        $organizationIds = $target->organizations()->pluck('organizations.id')->map(static fn (mixed $id): int => (int) $id);
+        $organizationIds = $target->organizationIds();
 
-        return $organizationIds->isNotEmpty()
-            && $organizationIds->diff($actor->administeredOrganizationIds())->isEmpty();
+        return $organizationIds !== []
+            && array_diff($organizationIds, $actor->administeredOrganizationIds()) === [];
     }
 
     /**

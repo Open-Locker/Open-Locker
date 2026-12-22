@@ -147,14 +147,43 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
      */
     public function administeredOrganizationIds(): array
     {
-        return array_values(array_map(
-            static fn (mixed $id): int => (int) $id,
-            DB::table('organization_user')
-                ->where('user_id', $this->getKey())
-                ->where('role', OrganizationRole::Admin->value)
-                ->pluck('organization_id')
-                ->all(),
+        return array_keys(array_filter(
+            $this->organizationRoles(),
+            static fn (string $role): bool => $role === OrganizationRole::Admin->value,
         ));
+    }
+
+    /**
+     * The organizations this user is a member of.
+     *
+     * @return list<int>
+     */
+    public function organizationIds(): array
+    {
+        return array_keys($this->organizationRoles());
+    }
+
+    /**
+     * The role of each membership, by organization id. Admin panel tables
+     * check every row, so this reads the loaded `organizations` relation, or
+     * else one query per user instance. Call flushPermissionCache() after a
+     * membership of this user changes in the same request.
+     *
+     * @return array<int, string>
+     */
+    private function organizationRoles(): array
+    {
+        if ($this->relationLoaded('organizations')) {
+            return $this->organizations
+                ->mapWithKeys(static fn (Organization $organization): array => [(int) $organization->getKey() => (string) $organization->getRelationValue('pivot')?->getAttribute('role')])
+                ->all();
+        }
+
+        return $this->cachedOrganizationRoles ??= DB::table('organization_user')
+            ->where('user_id', $this->getKey())
+            ->pluck('role', 'organization_id')
+            ->mapWithKeys(static fn (mixed $role, mixed $organizationId): array => [(int) $organizationId => (string) $role])
+            ->all();
     }
 
     /**

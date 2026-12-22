@@ -160,7 +160,8 @@ class UserResource extends Resource
         $currentTermsVersion = TermsDocument::currentActiveVersionNumber();
 
         return $table
-            ->modifyQueryUsing(fn ($query) => $query->with(['userRoles', 'latestTermsAcceptance.acceptedVersion']))
+            // The row actions check the roles and the organizations of each user.
+            ->modifyQueryUsing(fn ($query) => $query->with(['userRoles', 'organizations', 'latestTermsAcceptance.acceptedVersion']))
             ->columns([
                 Tables\Columns\TextColumn::make('first_name')
                     ->label(__('First name'))

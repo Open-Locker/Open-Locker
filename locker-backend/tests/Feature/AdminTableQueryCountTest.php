@@ -4,16 +4,20 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Enums\OrganizationRole;
 use App\Filament\Resources\AuditLogResource\Pages\ListAuditLog;
 use App\Filament\Resources\UserResource\Pages\ListUsers;
 use App\Models\AuditEvent;
 use App\Models\Compartment;
+use App\Models\Organization;
 use App\Models\TermsDocument;
 use App\Models\TermsDocumentVersion;
 use App\Models\User;
 use App\Models\UserTermsAcceptance;
+use App\Services\OrganizationMembershipService;
 use App\StorableEvents\CompartmentAccessGranted;
 use App\Support\Audit\AuditEventPresenter;
+use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -65,6 +69,33 @@ class AdminTableQueryCountTest extends TestCase
 
         $few = $this->countQueries(fn () => Livewire::test(ListUsers::class));
         $this->createUsersWithAcceptedTerms(4, $version);
+        $many = $this->countQueries(fn () => Livewire::test(ListUsers::class));
+
+        $this->assertSame($few, $many);
+    }
+
+    /**
+     * #490: for an organization admin, the row actions check the account
+     * rule of each user. It reads the organizations and roles of the user.
+     */
+    public function test_user_list_query_count_does_not_grow_with_rows_for_an_organization_admin(): void
+    {
+        $organizationAdmin = User::factory()->withoutOrganization()->create();
+        app(OrganizationMembershipService::class)->addMember(
+            Organization::query()->where('slug', Organization::DEFAULT_SLUG)->firstOrFail(),
+            $organizationAdmin,
+            null,
+            OrganizationRole::Admin,
+        );
+        $this->actingAs($organizationAdmin);
+        Filament::setCurrentPanel('admin');
+        Filament::setTenant(Organization::query()->where('slug', Organization::DEFAULT_SLUG)->firstOrFail());
+
+        User::factory()->count(2)->create();
+        $this->countQueries(fn () => Livewire::test(ListUsers::class));
+
+        $few = $this->countQueries(fn () => Livewire::test(ListUsers::class));
+        User::factory()->count(4)->create();
         $many = $this->countQueries(fn () => Livewire::test(ListUsers::class));
 
         $this->assertSame($few, $many);
