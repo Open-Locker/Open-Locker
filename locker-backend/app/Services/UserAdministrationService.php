@@ -70,7 +70,7 @@ class UserAdministrationService
         // An organization admin holds users.manage only through the
         // organization role. An installation role holds rights in every
         // organization, so such an account stays with the installation roles.
-        return $actor->hasPermission(Permission::UsersManage) || ! $target->hasInstallationRole();
+        return $actor->mayActOnInstallationRolesOf($target);
     }
 
     /**

@@ -337,8 +337,7 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
             ->whereNotIn('id', UserRole::query()->where('role', Role::Admin->value)->select('user_id'))
             ->whereNotIn('id', DB::table('organization_user')->where('role', OrganizationRole::Admin->value)->select('user_id'));
 
-        // An actor without an installation role does not reach a user who has
-        // one (ADR-0067 decision 20).
+        // The query form of mayActOnInstallationRolesOf().
         if ($actor === null || ! $actor->hasInstallationRole()) {
             $query->whereNotIn('id', UserRole::query()->select('user_id'));
         }
@@ -354,6 +353,16 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
     public function hasInstallationRole(): bool
     {
         return $this->roleNames() !== [];
+    }
+
+    /**
+     * ADR-0067 decision 20: a user without an installation role does not act
+     * on the account, grants or groups of a user who has one. The query form
+     * of this rule is in scopeManageableBy().
+     */
+    public function mayActOnInstallationRolesOf(self $target): bool
+    {
+        return $this->hasInstallationRole() || ! $target->hasInstallationRole();
     }
 
     public static function adminRoleCount(): int

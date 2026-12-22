@@ -203,7 +203,7 @@ class GroupAccessService
         // ADR-0067 decision 20: an actor without an installation role does not
         // act on a user who has one.
         throw_unless(
-            $target === null || $resolvedActor->hasInstallationRole() || ! $target->hasInstallationRole(),
+            $target === null || $resolvedActor->mayActOnInstallationRolesOf($target),
             AuthorizationException::class,
             'You are not allowed to change group membership for this user.'
         );

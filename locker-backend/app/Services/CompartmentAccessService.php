@@ -367,7 +367,7 @@ class CompartmentAccessService
         // ADR-0067 decision 20: an actor without an installation role does not
         // act on a user who has one.
         throw_unless(
-            $resolvedActor->hasInstallationRole() || ! $target->hasInstallationRole(),
+            $resolvedActor->mayActOnInstallationRolesOf($target),
             AuthorizationException::class,
             'You are not allowed to grant or revoke compartment access for this user.'
         );
