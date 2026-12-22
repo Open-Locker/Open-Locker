@@ -146,9 +146,11 @@ class OrganizationMigrationUpgradeTest extends TestCase
      */
     public function test_the_upgrade_revokes_grants_of_non_members_and_a_replay_gives_the_same_rows(): void
     {
-        $migration = '2026_12_22_000001_add_organization_id_to_groups_and_grants';
-        (require database_path('migrations/'.$migration.'.php'))->down();
-        DB::table('migrations')->where('migration', $migration)->delete();
+        // Roll back this migration and every later one. The migration records
+        // events through today's projectors. If a later migration makes them
+        // write columns that this migration does not know, the test fails.
+        $laterMigrations = DB::table('migrations')->where('migration', '>=', '2026_12_22_000001_add_organization_id_to_groups_and_grants')->count();
+        Artisan::call('migrate:rollback', ['--step' => $laterMigrations, '--force' => true]);
 
         $defaultId = (int) DB::table('organizations')->where('slug', 'default')->value('id');
         $organizationB = (int) DB::table('organizations')->insertGetId(['name' => 'Stadtwerke', 'slug' => 'stadtwerke', 'created_at' => now(), 'updated_at' => now()]);

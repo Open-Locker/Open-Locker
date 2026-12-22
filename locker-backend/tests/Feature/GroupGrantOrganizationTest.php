@@ -29,6 +29,7 @@ use App\StorableEvents\UserRemovedFromGroup;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\EventSourcing\Facades\Projectionist;
 use Spatie\EventSourcing\StoredEvents\Models\EloquentStoredEvent;
 use Tests\TestCase;
@@ -111,19 +112,36 @@ class GroupGrantOrganizationTest extends TestCase
         }
     }
 
-    public function test_the_database_refuses_a_group_grant_across_organizations(): void
+    /**
+     * @return iterable<string, array{0: string}>
+     */
+    public static function compositeForeignKeys(): iterable
     {
-        $group = $this->groupOfDefault();
-        $compartment = $this->compartmentOfB();
+        yield 'group grant to its group' => ['group_compartment_accesses_group_organization_foreign'];
+        yield 'group grant to its compartment' => ['group_compartment_accesses_compartment_organization_foreign'];
+        yield 'direct grant to its compartment' => ['compartment_accesses_compartment_organization_foreign'];
+        yield 'group membership to its group' => ['group_user_group_organization_foreign'];
+    }
+
+    #[DataProvider('compositeForeignKeys')]
+    public function test_the_database_refuses_a_relation_across_organizations(string $foreignKey): void
+    {
+        $groupOfDefault = $this->groupOfDefault();
+        $compartmentOfB = $this->compartmentOfB();
+        $defaultId = $this->defaultOrganization()->id;
+        $member = $this->memberOfB();
+
+        [$table, $row] = match ($foreignKey) {
+            'group_compartment_accesses_group_organization_foreign' => ['group_compartment_accesses', ['group_id' => $groupOfDefault->id, 'compartment_id' => $compartmentOfB->id, 'organization_id' => $this->organizationB->id, 'granted_at' => now()]],
+            'group_compartment_accesses_compartment_organization_foreign' => ['group_compartment_accesses', ['group_id' => $groupOfDefault->id, 'compartment_id' => $compartmentOfB->id, 'organization_id' => $defaultId, 'granted_at' => now()]],
+            'compartment_accesses_compartment_organization_foreign' => ['compartment_accesses', ['user_id' => $member->id, 'compartment_id' => $compartmentOfB->id, 'organization_id' => $defaultId, 'granted_at' => now()]],
+            'group_user_group_organization_foreign' => ['group_user', ['group_id' => $groupOfDefault->id, 'user_id' => $member->id, 'organization_id' => $this->organizationB->id, 'added_at' => now()]],
+        };
 
         $this->expectException(QueryException::class);
+        $this->expectExceptionMessage($foreignKey);
 
-        DB::table('group_compartment_accesses')->insert([
-            'group_id' => $group->id,
-            'compartment_id' => $compartment->id,
-            'organization_id' => $this->organizationB->id,
-            'granted_at' => now(),
-        ]);
+        DB::table($table)->insert($row);
     }
 
     public function test_group_and_grant_events_record_the_organization(): void
