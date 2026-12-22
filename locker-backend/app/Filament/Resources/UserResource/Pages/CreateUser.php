@@ -41,7 +41,7 @@ class CreateUser extends CreateRecord
 
         Notification::make()
             ->title(__('User created'))
-            ->body($status === Password::RESET_LINK_SENT ? __('An email was sent to the user.') : trans($status))
+            ->body($status === Password::RESET_LINK_SENT ? __('The user is a member of this organization.') : trans($status))
             ->success()
             ->send();
 

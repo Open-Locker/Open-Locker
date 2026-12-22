@@ -180,16 +180,17 @@ class OrganizationMembershipTest extends TestCase
      * #490: the admin sees the same success notification for a new and an
      * existing email (ADR-0067 decision 20).
      */
-    public function test_the_admin_sees_the_same_notification_for_a_new_and_an_existing_email(): void
+    public function test_the_admin_sees_the_same_notification_for_a_new_an_existing_and_a_current_member(): void
     {
         Notification::fake();
-        User::factory()->create(['email' => 'grace@example.test']);
+        User::factory()->withoutOrganization()->create(['email' => 'grace@example.test']);
+        User::factory()->create(['email' => 'member@example.test']);
         $expected = FilamentNotification::make()
             ->title(__('User created'))
-            ->body(__('An email was sent to the user.'))
+            ->body(__('The user is a member of this organization.'))
             ->success();
 
-        foreach (['grace@example.test', 'new@example.test'] as $email) {
+        foreach (['grace@example.test', 'new@example.test', 'member@example.test'] as $email) {
             Livewire::actingAs($this->admin())
                 ->test(CreateUser::class)
                 ->fillForm(['first_name' => 'Someone', 'last_name' => 'Else', 'email' => $email])
