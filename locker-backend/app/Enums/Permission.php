@@ -49,7 +49,12 @@ enum Permission: string
             self::AuditLogView,
             self::AuditLogViewAccess,
             self::RolesManage => true,
-            default => false,
+            self::PanelAccess,
+            self::UsersManage,
+            self::GroupsManage,
+            self::CompartmentAccessManage,
+            self::CompartmentOpen,
+            self::LockerBankConfigure => false,
         };
     }
 
