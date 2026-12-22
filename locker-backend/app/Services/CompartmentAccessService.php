@@ -340,8 +340,7 @@ class CompartmentAccessService
 
     /**
      * @param  bool  $isGrant  A grant adds access. A revoke reduces it, so the
-     *                         installation-role rule does not apply to it,
-     *                         as for GroupAccessService::removeUser().
+     *                         installation-role rule applies to a grant only.
      *
      * @throws AuthorizationException
      */
@@ -373,7 +372,7 @@ class CompartmentAccessService
         throw_unless(
             ! $isGrant || $resolvedActor->mayActOnInstallationRolesOf($target),
             AuthorizationException::class,
-            'You are not allowed to grant or revoke compartment access for this user.'
+            'You are not allowed to grant compartment access to this user.'
         );
 
         return $resolvedActor;

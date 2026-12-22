@@ -597,7 +597,7 @@ class OrganizationPanelScopingTest extends TestCase
     }
 
     /**
-     * Review round 3: a revoke reduces access, so an organization admin may
+     * A revoke reduces access, so an organization admin may
      * revoke the grant of an installation manager in the own organization.
      * A grant stays refused.
      */
@@ -621,7 +621,7 @@ class OrganizationPanelScopingTest extends TestCase
     }
 
     /**
-     * Review round 3: an old stored role row `user` is no installation role.
+     * An old stored role row `user` is no installation role.
      * It neither lets an organization admin pass the rule, nor blocks a plain
      * user for an organization admin.
      */
@@ -646,6 +646,29 @@ class OrganizationPanelScopingTest extends TestCase
         );
         $this->assertArrayHasKey((string) $plainUser->id, $options);
         $this->assertArrayNotHasKey((string) $managerOfB->id, $options);
+    }
+
+    /**
+     * The user page follows the same rule as the service: Revoke is shown for
+     * the grant of an installation manager, Grant is not.
+     */
+    public function test_the_user_page_offers_revoke_but_not_grant_for_an_installation_manager(): void
+    {
+        $managerOfB = $this->memberOf($this->organizationB);
+        $this->grantInstallationRole($managerOfB, Role::Manager);
+        $compartmentOfB = $this->compartmentIn($this->organizationB);
+        $installationAdmin = User::factory()->create();
+        $installationAdmin->makeAdmin();
+        app(CompartmentAccessService::class)->grantAccess($managerOfB, $compartmentOfB, actor: $installationAdmin);
+        $grant = $this->grantOf($managerOfB, $this->organizationB);
+        $this->actingInTenantB();
+
+        Livewire::test(CompartmentAccessesRelationManager::class, ['ownerRecord' => $managerOfB, 'pageClass' => EditUser::class])
+            ->assertActionHidden(TestAction::make('grantAccess')->table())
+            ->assertActionVisible(TestAction::make('revokeAccess')->table($grant))
+            ->callAction(TestAction::make('revokeAccess')->table($grant));
+
+        $this->assertFalse(app(CompartmentAccessService::class)->hasActiveDirectAccess($managerOfB, $compartmentOfB));
     }
 
     private function actingInTenantB(): void

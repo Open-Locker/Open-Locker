@@ -145,7 +145,7 @@ class CompartmentAccessesRelationManager extends RelationManager
                     ->label(__('Revoke access'))
                     ->color('danger')
                     ->icon('heroicon-m-no-symbol')
-                    ->visible(fn (): bool => $this->currentUserCanManageAccess())
+                    ->visible(fn (): bool => $this->currentUserCanRevokeAccess())
                     ->requiresConfirmation()
                     ->action(function (CompartmentAccess $record): void {
                         /** @var User $user */
@@ -200,5 +200,24 @@ class CompartmentAccessesRelationManager extends RelationManager
         $owner = $this->getOwnerRecord();
 
         return UserResource::canManageRecord($owner);
+    }
+
+    /**
+     * A revoke reduces access, so the installation-role rule of a grant does
+     * not apply (CompartmentAccessService::revokeAccess). The rule for admin
+     * accounts stays.
+     */
+    private function currentUserCanRevokeAccess(): bool
+    {
+        $user = Filament::auth()->user();
+
+        if (! $user instanceof User || ! $user->can(Permission::CompartmentAccessManage->value)) {
+            return false;
+        }
+
+        /** @var User $owner */
+        $owner = $this->getOwnerRecord();
+
+        return $user->can(Permission::RolesManage->value) || ! $owner->isAdminAnywhere();
     }
 }
