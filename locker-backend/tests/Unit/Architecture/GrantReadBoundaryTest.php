@@ -38,7 +38,6 @@ class GrantReadBoundaryTest extends TestCase
     private const ALLOWED_CLASSES = [
         'App\\Services\\CompartmentAccessService',
         'App\\Services\\GroupAccessService',
-        'App\\Services\\CompartmentStatusBroadcastService',
         'App\\Filament\\Resources\\CompartmentResource\\RelationManagers\\GroupAccessesRelationManager',
         'App\\Filament\\Resources\\CompartmentResource\\RelationManagers\\UserAccessesRelationManager',
         'App\\Filament\\Resources\\GroupResource\\RelationManagers\\CompartmentAccessesRelationManager',
