@@ -251,16 +251,6 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
             && $currentVersion === $acceptedVersion;
     }
 
-    /**
-     * Check if the user currently has access to a compartment.
-     */
-    public function hasAccessToCompartment(Compartment $compartment): bool
-    {
-        return $this->activeCompartmentAccesses()
-            ->where('compartment_id', $compartment->id)
-            ->exists();
-    }
-
     public function fullName(): string
     {
         return trim($this->first_name.' '.($this->last_name ?? ''));
