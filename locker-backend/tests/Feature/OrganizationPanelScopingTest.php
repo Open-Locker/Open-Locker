@@ -29,6 +29,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Notifications\Auth\WebVerifyEmailNotification;
 use App\Services\CompartmentAccessService;
+use App\Services\CompartmentService;
 use App\Services\GroupAccessService;
 use App\Services\OrganizationContext;
 use App\Services\OrganizationMembershipService;
@@ -39,8 +40,10 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification as NotificationFacade;
 use Livewire\Livewire;
+use PhpMqtt\Client\Facades\MQTT;
 use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionMethod;
+use Tests\Fakes\FakeMqttClient;
 use Tests\TestCase;
 
 /**
@@ -567,6 +570,29 @@ class OrganizationPanelScopingTest extends TestCase
         app(CompartmentAccessService::class)->grantAccess($managerOfB, $compartmentOfB, actor: $installationAdmin);
 
         $this->assertTrue(app(CompartmentAccessService::class)->hasActiveDirectAccess($managerOfB, $compartmentOfB));
+    }
+
+    /**
+     * Self-review M1: opening and the compartment note check the permission
+     * in the organization of the compartment, not in the panel context.
+     */
+    public function test_an_organization_admin_opens_and_notes_only_compartments_of_the_own_organization(): void
+    {
+        MQTT::shouldReceive('connection')->andReturn(new FakeMqttClient);
+        $compartmentOfA = $this->compartmentIn($this->organizationA);
+        $compartmentOfB = $this->compartmentIn($this->organizationB);
+        app(OrganizationContext::class)->set($this->organizationB);
+        $access = app(CompartmentAccessService::class);
+
+        $this->assertTrue($access->requestOpen($this->adminB, $compartmentOfB, requireAcceptedTerms: false)['authorized']);
+        $this->assertSame('missing_active_access', $access->requestOpen($this->adminB, $compartmentOfA, requireAcceptedTerms: false)['reason']);
+
+        app(CompartmentService::class)->updateContentNote($this->adminB, $compartmentOfB, 'Tools');
+        $this->assertSame('Tools', $compartmentOfB->fresh()?->content_note);
+        $this->assertThrows(
+            fn () => app(CompartmentService::class)->updateContentNote($this->adminB, $compartmentOfA, 'Tools'),
+            AuthorizationException::class,
+        );
     }
 
     private function actingInTenantB(): void
