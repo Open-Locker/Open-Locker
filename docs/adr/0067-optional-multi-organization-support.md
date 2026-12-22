@@ -8,6 +8,9 @@ Accepted
 - 2026-12-22: Decision 3 no longer links direct grants and group memberships
   to the organization membership. Decision 7 maps old grant events to the
   organization of their group or compartment (#489).
+- 2026-12-22: Decision 10 names four installation-scoped permissions.
+  Decision 20 states when an organization admin may change an account, and
+  that an existing account gets a notice instead of a reset link (#490).
 
 ## Date
 
@@ -92,8 +95,14 @@ Constraints from the current code:
 
 9. **Roles are stored per organization.** A global `platform_admin` role holds
    installation-scoped rights.
-10. **Every permission declares a scope.** `system.configure` and `audit.view`
-    are installation-scoped; all other permissions are organization-scoped.
+10. **Every permission declares a scope.** Four permissions are
+    installation-scoped; all other permissions are organization-scoped:
+    - `system.configure`: legal and system-wide configuration.
+    - `audit.view` and `audit.access.view`: the audit log is not split by
+      organization (decision 18).
+    - `roles.manage`: it grants the installation roles, which are valid in
+      every organization.
+
     `Gate::before` short-circuits only for `platform_admin`. An organization
     `admin` holds every organization-scoped permission in their own
     organization.
@@ -139,8 +148,15 @@ Constraints from the current code:
     creation fails.
 20. **Creating an existing email** adds that user to the organization. The
     existing profile is never changed, and the admin sees the same success
-    notification. Organization admins may edit a user's profile only if the
-    user belongs to no other organization.
+    notification. The existing account gets a notice that names the
+    organization, with no password reset link. A new account gets the reset
+    link to set its password.
+
+    An organization admin may change the account of a user (profile, email,
+    deletion, reset or verification email) only when the admin administers
+    every organization of that user. An organization admin never changes the
+    account of a user who holds an installation role. A changed email loses
+    its verification.
 
 ### Mode switch
 
