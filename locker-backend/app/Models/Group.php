@@ -35,19 +35,6 @@ class Group extends Model
         'archived_at' => 'datetime',
     ];
 
-    public static function booted(): void
-    {
-        // Older code paths create groups without an owner; they belong to the
-        // default organization, like locker banks.
-        static::creating(function (self $group): void {
-            if ($group->getAttribute('organization_id') === null) {
-                $group->setAttribute('organization_id', Organization::query()
-                    ->where('slug', Organization::DEFAULT_SLUG)
-                    ->value('id'));
-            }
-        });
-    }
-
     /**
      * @return BelongsTo<User, Group>
      */

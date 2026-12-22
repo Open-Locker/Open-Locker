@@ -21,6 +21,9 @@ class GroupCompartmentAccessFactory extends Factory
         return [
             'group_id' => Group::factory(),
             'compartment_id' => Compartment::factory(),
+            // ADR-0067 decision 3: a grant belongs to the organization of its
+            // compartment. The composite foreign key refuses any other value.
+            'organization_id' => fn (array $attributes): mixed => Compartment::query()->whereKey($attributes['compartment_id'])->value('organization_id'),
             'granted_at' => now(),
             'expires_at' => null,
             'revoked_at' => null,

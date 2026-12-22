@@ -32,19 +32,6 @@ class CompartmentAccess extends Model
         'revoked_at' => 'datetime',
     ];
 
-    public static function booted(): void
-    {
-        // ADR-0067 decision 3: a grant belongs to the organization of its
-        // compartment. The composite foreign keys refuse any other value.
-        static::creating(function (self $grant): void {
-            if ($grant->getAttribute('organization_id') === null) {
-                $grant->setAttribute('organization_id', Compartment::query()
-                    ->whereKey($grant->getAttribute('compartment_id'))
-                    ->value('organization_id'));
-            }
-        });
-    }
-
     /**
      * @return BelongsTo<User, CompartmentAccess>
      */
