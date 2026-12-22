@@ -15,6 +15,7 @@
 #include "lc_journal/journal.h"
 #include "lc_net_wifi/wifi.h"
 #include "lc_panel_bridge/panel_bridge.h"
+#include "lc_psram/psram.h"
 #include "lc_rs485_lock_board/bus.h"
 #include "lc_rs485_lock_board/codec.h"
 #include "lc_serial_uart/serial_uart.h"
@@ -256,6 +257,9 @@ static void start_tracing(const lc_trace_settings_store_port_t *trace_store,
 
 void app_main(void)
 {
+    /* First: its test overwrites the PSRAM. */
+    (void)lc_psram_start();
+
     if (!lc_storage_init()) {
         ESP_LOGE(TAG, "storage unavailable");
     }

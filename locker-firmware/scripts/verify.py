@@ -77,6 +77,7 @@ ADAPTER_COMPONENTS = [
     "lc_net_wifi",
     "lc_otlp_http",
     "lc_panel_bridge",
+    "lc_psram",
     "lc_serial_uart",
     "lc_softap_espidf",
     "lc_storage_nvs",
