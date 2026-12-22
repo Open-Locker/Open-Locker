@@ -40,6 +40,12 @@ use Laravel\Sanctum\HasApiTokens;
  */
 class User extends Authenticatable implements FilamentUser, HasDefaultTenant, HasName, HasTenants, MustVerifyEmail
 {
+    /**
+     * The installation roles that hold rights. An old stored `user` row
+     * holds none, so it does not count.
+     */
+    private const INSTALLATION_ROLES = [Role::Manager, Role::Admin];
+
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, HasPermissions, Notifiable;
 
@@ -339,7 +345,7 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
 
         // The query form of mayActOnInstallationRolesOf().
         if ($actor === null || ! $actor->hasInstallationRole()) {
-            $query->whereNotIn('id', UserRole::query()->select('user_id'));
+            $query->whereNotIn('id', UserRole::query()->whereIn('role', array_map(static fn (Role $role): string => $role->value, self::INSTALLATION_ROLES))->select('user_id'));
         }
 
         return $query;
@@ -352,7 +358,13 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
      */
     public function hasInstallationRole(): bool
     {
-        return $this->roleNames() !== [];
+        foreach ($this->roleNames() as $roleName) {
+            if (in_array(Role::tryFrom($roleName), self::INSTALLATION_ROLES, true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

@@ -27,6 +27,7 @@ use App\Models\Group;
 use App\Models\LockerBank;
 use App\Models\Organization;
 use App\Models\User;
+use App\Models\UserRole;
 use App\Notifications\Auth\WebVerifyEmailNotification;
 use App\Services\CompartmentAccessService;
 use App\Services\CompartmentService;
@@ -617,6 +618,34 @@ class OrganizationPanelScopingTest extends TestCase
 
         $this->expectException(AuthorizationException::class);
         $access->grantAccess($managerOfB, $otherCompartmentOfB, actor: $this->adminB);
+    }
+
+    /**
+     * Review round 3: an old stored role row `user` is no installation role.
+     * It neither lets an organization admin pass the rule, nor blocks a plain
+     * user for an organization admin.
+     */
+    public function test_a_stored_user_role_row_is_no_installation_role(): void
+    {
+        $plainUser = $this->memberOf($this->organizationB);
+        UserRole::query()->create(['user_id' => $plainUser->id, 'role' => Role::User->value, 'granted_at' => now()]);
+        $managerOfB = $this->memberOf($this->organizationB);
+        $this->grantInstallationRole($managerOfB, Role::Manager);
+        UserRole::query()->create(['user_id' => $this->adminB->id, 'role' => Role::User->value, 'granted_at' => now()]);
+        $this->adminB->flushPermissionCache();
+        $this->adminB->unsetRelation('userRoles');
+        $groupOfB = Group::factory()->create(['organization_id' => $this->organizationB->id]);
+        $this->actingInTenantB();
+
+        $this->assertFalse($plainUser->fresh()?->hasInstallationRole());
+        $this->assertTrue(app(UserAdministrationService::class)->canManageAccount($this->adminB, $plainUser));
+        $this->assertFalse(app(UserAdministrationService::class)->canManageUser($this->adminB, $managerOfB));
+
+        $options = (new ReflectionMethod(MembersRelationManager::class, 'addableUserOptions'))->invoke(
+            Livewire::test(MembersRelationManager::class, ['ownerRecord' => $groupOfB, 'pageClass' => EditGroup::class])->instance(),
+        );
+        $this->assertArrayHasKey((string) $plainUser->id, $options);
+        $this->assertArrayNotHasKey((string) $managerOfB->id, $options);
     }
 
     private function actingInTenantB(): void
