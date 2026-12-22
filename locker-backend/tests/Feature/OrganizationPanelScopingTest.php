@@ -15,16 +15,19 @@ use App\Filament\Resources\GroupResource;
 use App\Filament\Resources\GroupResource\Pages\EditGroup;
 use App\Filament\Resources\GroupResource\RelationManagers\MembersRelationManager;
 use App\Filament\Resources\UserResource;
+use App\Filament\Resources\UserResource\Pages\CreateUser;
 use App\Filament\Resources\UserResource\Pages\EditUser;
 use App\Filament\Resources\UserResource\Pages\ListUsers;
 use App\Filament\Resources\UserResource\RelationManagers\CompartmentAccessesRelationManager;
 use App\Filament\Resources\UserResource\RelationManagers\GroupMembershipsRelationManager;
+use App\Filament\Support\AccessPickerOptions;
 use App\Models\Compartment;
 use App\Models\CompartmentAccess;
 use App\Models\Group;
 use App\Models\LockerBank;
 use App\Models\Organization;
 use App\Models\User;
+use App\Notifications\Auth\WebVerifyEmailNotification;
 use App\Services\CompartmentAccessService;
 use App\Services\GroupAccessService;
 use App\Services\OrganizationContext;
@@ -34,6 +37,7 @@ use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification as NotificationFacade;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionMethod;
@@ -400,6 +404,104 @@ class OrganizationPanelScopingTest extends TestCase
             ->where('user_id', $user->id)
             ->where('organization_id', $organization->id)
             ->sole();
+    }
+
+    /**
+     * Review finding B1: an installation role holds rights in every
+     * organization. An organization admin must not take over such an
+     * account, also when the user is a member of the own organization only.
+     */
+    public function test_an_organization_admin_cannot_change_the_account_of_an_installation_manager(): void
+    {
+        $managerOfB = $this->memberOf($this->organizationB);
+        $this->grantInstallationRole($managerOfB, Role::Manager);
+        $service = app(UserAdministrationService::class);
+        $this->actingInTenantB();
+
+        $this->assertTrue(UserResource::canView($managerOfB));
+        $this->assertFalse(UserResource::canEdit($managerOfB));
+        $this->assertFalse(UserResource::canDelete($managerOfB));
+        $this->assertFalse($service->canManageUser($this->adminB, $managerOfB));
+
+        Livewire::test(EditUser::class, ['record' => $managerOfB->getKey()])
+            ->assertActionHidden('delete')
+            ->assertActionHidden('sendPasswordResetLink')
+            ->assertActionHidden('sendVerificationEmail')
+            ->fillForm(['email' => 'taken-over@example.test'])
+            ->call('save')
+            ->assertForbidden();
+
+        foreach ([
+            fn () => $service->deleteUser($this->adminB, $managerOfB),
+            fn () => $service->sendPasswordResetLink($this->adminB, $managerOfB),
+            fn () => $service->sendVerificationEmail($this->adminB, $managerOfB),
+        ] as $action) {
+            $this->assertThrows($action, AuthorizationException::class);
+        }
+
+        $this->assertNotSame('taken-over@example.test', $managerOfB->fresh()?->email);
+        $this->assertNotNull(User::query()->find($managerOfB->id));
+    }
+
+    /**
+     * Review finding H1: an admin who changes the email of a user must not
+     * keep the old verification. Otherwise the admin of B could set the email
+     * of a verified account to an address in A. When A then adds that email,
+     * the account joins A (decision 20), and A's grant opens the compartment.
+     */
+    public function test_an_email_changed_by_an_admin_must_be_verified_again_before_the_account_opens_anything(): void
+    {
+        NotificationFacade::fake();
+        $installationAdmin = User::factory()->create();
+        $installationAdmin->makeAdmin();
+        $this->actingInTenantB();
+        Livewire::test(CreateUser::class)
+            ->fillForm(['first_name' => 'Mallory', 'last_name' => 'Owned', 'email' => 'mallory@b.example'])
+            ->call('create')
+            ->assertHasNoFormErrors();
+        $account = User::query()->where('email', 'mallory@b.example')->sole();
+        $account->markEmailAsVerified();
+
+        Livewire::test(EditUser::class, ['record' => $account->getKey()])
+            ->fillForm(['email' => 'victim@a.example'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $account->refresh();
+        $this->assertSame('victim@a.example', $account->email);
+        $this->assertNull($account->email_verified_at);
+        NotificationFacade::assertSentTo($account, WebVerifyEmailNotification::class);
+
+        app(OrganizationContext::class)->set($this->organizationA);
+        $joined = app(UserAdministrationService::class)->createMember([
+            'email' => 'victim@a.example',
+            'first_name' => 'Victim',
+            'last_name' => 'A',
+            'password' => 'irrelevant-password',
+        ], $installationAdmin->id);
+        $this->assertTrue($joined->is($account));
+        $compartmentOfA = $this->compartmentIn($this->organizationA);
+        app(CompartmentAccessService::class)->grantAccess($joined, $compartmentOfA, actor: $installationAdmin);
+
+        $result = app(CompartmentAccessService::class)->requestOpen($joined->fresh() ?? $joined, $compartmentOfA, requireAcceptedTerms: false);
+
+        $this->assertFalse($result['authorized']);
+        $this->assertSame('unverified_email', $result['reason']);
+    }
+
+    /**
+     * Review finding L4: the warning reads only compartments of the tenant.
+     */
+    public function test_the_other_groups_warning_ignores_compartments_of_another_organization(): void
+    {
+        $installationAdmin = User::factory()->create();
+        $installationAdmin->makeAdmin();
+        $compartmentOfA = $this->compartmentIn($this->organizationA);
+        $groupOfA = app(GroupAccessService::class)->createGroup('Team A', actor: $installationAdmin, organization: $this->organizationA);
+        app(GroupAccessService::class)->grantCompartmentAccess($groupOfA, $compartmentOfA, actor: $installationAdmin);
+        $this->actingInTenantB();
+
+        $this->assertNull(AccessPickerOptions::otherGroupsWarning([(string) $compartmentOfA->id]));
     }
 
     private function actingInTenantB(): void

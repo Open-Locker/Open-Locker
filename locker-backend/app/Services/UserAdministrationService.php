@@ -54,7 +54,14 @@ class UserAdministrationService
             return true;
         }
 
-        return ! $target->isAdminAnywhere();
+        if ($target->isAdminAnywhere()) {
+            return false;
+        }
+
+        // An organization admin holds users.manage only through the
+        // organization role. An installation role holds rights in every
+        // organization, so such an account stays with the installation roles.
+        return $actor->hasPermission(Permission::UsersManage) || $target->roleNames() === [];
     }
 
     /**
@@ -62,7 +69,8 @@ class UserAdministrationService
      * password, the email verification and the deletion. These reach every
      * organization of the user. An installation role holds this right
      * everywhere. An organization admin holds it only when they administer
-     * each organization of the user (ADR-0067 decision 20).
+     * each organization of the user, and never for a user with an
+     * installation role (ADR-0067 decision 20).
      */
     public function canManageAccount(User $actor, User $target): bool
     {

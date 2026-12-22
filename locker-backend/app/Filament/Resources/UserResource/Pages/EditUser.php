@@ -8,11 +8,13 @@ use App\Enums\Permission;
 use App\Enums\Role;
 use App\Filament\Resources\UserResource;
 use App\Models\User;
+use App\Services\AuthService;
 use App\Services\UserAdministrationService;
 use Filament\Actions;
 use Filament\Forms\Components\Radio;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Password;
 
@@ -39,6 +41,25 @@ class EditUser extends EditRecord
     protected function beforeSave(): void
     {
         abort_unless(UserResource::canEdit($this->getRecord()), 403);
+    }
+
+    /**
+     * Save through the profile rule of the app: a changed email loses its
+     * verification and gets a verification email. Otherwise an admin could
+     * give a verified account an address the admin does not own.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    protected function handleRecordUpdate(Model $record, array $data): Model
+    {
+        abort_unless($record instanceof User, 404);
+
+        return app(AuthService::class)->updateProfile(
+            $record,
+            (string) $data['first_name'],
+            (string) $data['last_name'],
+            (string) $data['email'],
+        );
     }
 
     protected function getHeaderActions(): array
