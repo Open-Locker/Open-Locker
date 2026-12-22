@@ -8,6 +8,7 @@ use App\Models\CompartmentAccess;
 use App\Models\GroupCompartmentAccess;
 use App\Models\UserGroupCompartmentAccess;
 use PHPUnit\Architecture\ArchitectureAsserts;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -61,8 +62,13 @@ class GrantReadBoundaryTest extends TestCase
         // Reads activeGroupAccesses only for the warning that another group
         // already has the compartment.
         'App\\Filament\\Support\\AccessPickerOptions',
-        // The permission name 'groups.manage' looks like a relation path.
-        'App\\Enums\\Permission',
+    ];
+
+    /**
+     * String values that look like a relation path but are not one.
+     */
+    private const NOT_RELATION_LITERALS = [
+        "'groups.manage'", // Permission::GroupsManage
     ];
 
     private const ALLOWED_NAMESPACES = [
@@ -102,7 +108,6 @@ class GrantReadBoundaryTest extends TestCase
      */
     public function test_only_allowed_classes_use_the_grant_relations(): void
     {
-        $pattern = '/->(?:'.self::GRANT_RELATIONS.')\b|[\'"](?:\w+\.)*(?:'.self::GRANT_RELATIONS.')(?:\.\w+)*[\'"]/';
         $violations = [];
 
         foreach ($this->layer()->leaveByNameStart('App\\') as $object) {
@@ -110,12 +115,54 @@ class GrantReadBoundaryTest extends TestCase
                 continue;
             }
 
-            if (preg_match($pattern, (string) file_get_contents($object->path), $match) === 1) {
-                $violations[] = "$object->name <- relation $match[0]";
+            $relationRead = self::relationReadIn((string) file_get_contents($object->path));
+            if ($relationRead !== null) {
+                $violations[] = "$object->name <- relation $relationRead";
             }
         }
 
         $this->assertNoViolations($violations);
+    }
+
+    /**
+     * @return iterable<string, array{0: string, 1: bool}>
+     */
+    public static function relationSources(): iterable
+    {
+        yield 'method call' => ['$user->groups()->exists()', true];
+        yield 'property' => ['$compartment->activeAccesses', true];
+        yield 'whereHas' => ["User::query()->whereHas('groups')", true];
+        yield 'load' => ["\$user->load('groups')", true];
+        yield 'dotted path' => ["LockerBank::query()->whereHas('compartments.accesses')", true];
+        yield 'column list' => ["User::query()->with('groups:id,name')", true];
+        yield 'alias' => ["User::query()->withCount('groups as group_count')", true];
+        yield 'permission value' => ["case GroupsManage = 'groups.manage';", false];
+        yield 'Filament table groups' => ['$table->groups([Group::make(\'lockerBank.name\')])', false];
+        yield 'static picker builder' => ['AccessPickerOptions::groups($query)', false];
+    }
+
+    #[DataProvider('relationSources')]
+    public function test_the_relation_check_finds_each_form_of_a_relation_read(string $source, bool $isRead): void
+    {
+        $this->assertSame($isRead, self::relationReadIn($source) !== null, $source);
+    }
+
+    /**
+     * The first grant relation read in the source, or null.
+     *
+     * A method call is ->name( or ->name, but not ->name([, the form of
+     * Filament's Table::groups([...]). A string is 'name', also in a dotted
+     * path ('compartments.accesses'), with a column list ('groups:id,name')
+     * or with an alias ('groups as group_count').
+     */
+    private static function relationReadIn(string $source): ?string
+    {
+        $source = str_replace(self::NOT_RELATION_LITERALS, '', $source);
+        $relations = '(?:'.self::GRANT_RELATIONS.')';
+        $pattern = '/->'.$relations.'\b(?!\s*\(\s*\[)'
+            .'|[\'"](?:\w+\.)*'.$relations.'(?:\.\w+)*(?::[\w,\s]*|\s+as\s+\w+)?[\'"]/';
+
+        return preg_match($pattern, $source, $match) === 1 ? $match[0] : null;
     }
 
     /**
