@@ -22,6 +22,7 @@ use App\Services\CompartmentAccessService;
 use App\Services\GroupAccessService;
 use App\Services\OrganizationMembershipService;
 use Filament\Actions\Testing\TestAction;
+use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -101,11 +102,18 @@ class GroupGrantOrganizationPickersTest extends TestCase
         $this->assertArrayNotHasKey((string) $memberOfDefault->id, $options);
     }
 
-    public function test_the_compartment_picker_of_a_user_offers_only_compartments_of_their_organizations(): void
+    /**
+     * #490: a user can be a member of several organizations. The picker
+     * offers only compartments of the tenant.
+     */
+    public function test_the_compartment_picker_of_a_user_offers_only_compartments_of_the_tenant(): void
     {
         $user = $this->memberOf($this->organizationB);
+        app(OrganizationMembershipService::class)->addMember(Organization::query()->where('slug', Organization::DEFAULT_SLUG)->firstOrFail(), $user);
         $compartmentOfB = $this->compartmentIn($this->organizationB);
         $compartmentOfDefault = Compartment::factory()->create();
+        $this->actingAs($this->admin);
+        Filament::setTenant($this->organizationB);
 
         $options = $this->pickerOptions(UserCompartmentAccessesRelationManager::class, 'grantableCompartmentOptions', $user, EditUser::class);
 
@@ -147,6 +155,8 @@ class GroupGrantOrganizationPickersTest extends TestCase
             'compartmentUser' => [UserAccessesRelationManager::class, $compartment, ViewCompartment::class, 'user_ids', $member, $refusedMember, $refusedMember->fullName().' ('.$refusedMember->email.')', CompartmentAccessService::class, 'grantAccess'],
             'userCompartment' => [UserCompartmentAccessesRelationManager::class, $member, EditUser::class, 'compartment_ids', $compartment, $refusedCompartment, $refusedCompartment->lockerBank->name.' / #1', CompartmentAccessService::class, 'grantAccess'],
         };
+        $this->actingAs($this->admin);
+        Filament::setTenant($this->organizationB);
         $isRefused = fn (mixed ...$arguments): bool => collect($arguments)->contains(fn (mixed $argument): bool => $argument instanceof Model && $argument->is($refused));
         $this->partialMock($service, function (MockInterface $mock) use ($method, $isRefused): void {
             $mock->shouldReceive($method)->withArgs($isRefused)->andThrow(OrganizationMismatchException::userNotMemberOfGroupOrganization());

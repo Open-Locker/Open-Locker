@@ -9,6 +9,7 @@ use App\Enums\Permission;
 use App\Filament\Concerns\InteractsWithOneTimeProvisioningToken;
 use App\Filament\Resources\LockerBankResource\Pages;
 use App\Filament\Resources\LockerBankResource\RelationManagers;
+use App\Filament\Support\TenantScope;
 use App\Models\LockerBank;
 use App\Models\User;
 use App\Services\LockerProvisioningService;
@@ -65,14 +66,7 @@ class LockerBankResource extends Resource
      */
     public static function getEloquentQuery(): Builder
     {
-        $query = LockerBank::query();
-        $tenant = Filament::getTenant();
-
-        if ($tenant !== null) {
-            $query->where('organization_id', $tenant->getKey());
-        }
-
-        return $query;
+        return TenantScope::apply(LockerBank::query());
     }
 
     public static function canAccess(): bool

@@ -13,6 +13,7 @@ use App\Filament\Support\CompartmentDoorStateColumn;
 use App\Filament\Support\EditContentNoteAction;
 use App\Filament\Support\LockerBankGroupHeading;
 use App\Filament\Support\OpenCompartmentAction;
+use App\Filament\Support\TenantScope;
 use App\Models\Compartment;
 use App\Models\LockerBank;
 use Filament\Actions\Action;
@@ -98,9 +99,13 @@ class CompartmentResource extends Resource
         ]);
     }
 
+    /**
+     * ADR-0067 decision 17: only the compartments of the tenant. A compartment
+     * of another organization is not found, so its URLs return 404.
+     */
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with(['lockerBank', 'latestOpenRequest']);
+        return TenantScope::apply(parent::getEloquentQuery())->with(['lockerBank', 'latestOpenRequest']);
     }
 
     /**

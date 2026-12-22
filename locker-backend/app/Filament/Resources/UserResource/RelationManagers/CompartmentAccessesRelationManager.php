@@ -8,6 +8,7 @@ use App\Enums\CompartmentOpenRequestStatus;
 use App\Enums\Permission;
 use App\Filament\Resources\UserResource;
 use App\Filament\Support\AccessPickerOptions;
+use App\Filament\Support\TenantScope;
 use App\Models\Compartment;
 use App\Models\CompartmentAccess;
 use App\Models\User;
@@ -45,7 +46,9 @@ class CompartmentAccessesRelationManager extends RelationManager
             // sideways instead, resolved inside a per-row closure rather than a
             // dotted column name — easy to miss for that reason, and just as
             // much a query per row.
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with([
+            // ADR-0067 decision 17: a user can be a member of several
+            // organizations. List, and act on, the grants of the tenant only.
+            ->modifyQueryUsing(fn (Builder $query): Builder => TenantScope::apply($query)->with([
                 'compartment.lockerBank',
                 'compartment.latestOpenRequest',
                 'grantedByUser',
@@ -120,7 +123,7 @@ class CompartmentAccessesRelationManager extends RelationManager
 
                         $service = app(CompartmentAccessService::class);
 
-                        $compartments = Compartment::query()
+                        $compartments = TenantScope::apply(Compartment::query())
                             ->whereIn('id', $data['compartment_ids'])
                             ->get();
 
@@ -165,8 +168,9 @@ class CompartmentAccessesRelationManager extends RelationManager
     }
 
     /**
-     * Grantable compartments for the owner user: excludes compartments the
-     * user already has active access to.
+     * Grantable compartments for the owner user: compartments of the tenant
+     * that the user has no active access to. The user is a member of the
+     * tenant, because UserResource lists only members.
      *
      * @return array<string, string>
      */
@@ -176,9 +180,7 @@ class CompartmentAccessesRelationManager extends RelationManager
         $user = $this->getOwnerRecord();
 
         return AccessPickerOptions::compartments(
-            Compartment::query()
-                // #489: only compartments of the organizations of the user.
-                ->whereIn('compartments.organization_id', $user->organizations()->select('organizations.id'))
+            TenantScope::apply(Compartment::query())
                 ->whereDoesntHave(
                     'activeAccesses',
                     fn (Builder $query): Builder => $query->where('user_id', $user->id)

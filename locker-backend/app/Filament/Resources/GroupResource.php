@@ -8,6 +8,7 @@ use App\Enums\Permission;
 use App\Filament\Resources\GroupResource\Pages;
 use App\Filament\Resources\GroupResource\RelationManagers\CompartmentAccessesRelationManager;
 use App\Filament\Resources\GroupResource\RelationManagers\MembersRelationManager;
+use App\Filament\Support\TenantScope;
 use App\Models\Group;
 use App\Services\GroupAccessService;
 use Filament\Actions\Action;
@@ -53,6 +54,17 @@ class GroupResource extends Resource
         // Group management is admin-only; managers manage direct access only (#95).
         // Admin-only is expressed via the admin-exclusive `groups.manage` permission (#48).
         return auth()->user()?->can(Permission::GroupsManage->value) ?? false;
+    }
+
+    /**
+     * ADR-0067 decision 17: only the groups of the tenant. A group of another
+     * organization is not found, so its URLs return 404.
+     *
+     * @return Builder<Group>
+     */
+    public static function getEloquentQuery(): Builder
+    {
+        return TenantScope::apply(Group::query());
     }
 
     public static function form(Schema $form): Schema

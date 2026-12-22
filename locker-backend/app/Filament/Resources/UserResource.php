@@ -9,6 +9,7 @@ use App\Enums\Role;
 use App\Filament\Resources\UserResource\Pages;
 use App\Filament\Resources\UserResource\RelationManagers\CompartmentAccessesRelationManager;
 use App\Filament\Resources\UserResource\RelationManagers\GroupMembershipsRelationManager;
+use App\Filament\Support\TenantScope;
 use App\Models\TermsDocument;
 use App\Models\User;
 use App\Services\UserAdministrationService;
@@ -22,6 +23,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
@@ -84,6 +86,20 @@ class UserResource extends Resource
     public static function canDeleteAny(): bool
     {
         return self::actor()?->can(Permission::UsersManage->value) ?? false;
+    }
+
+    /**
+     * ADR-0067 decision 17: only the members of the tenant. A user who is not
+     * a member is not found, so their URLs return 404. A user can be a member
+     * of several organizations; the relation managers show only the data of
+     * the tenant.
+     *
+     * @return Builder<User>
+     */
+    public static function getEloquentQuery(): Builder
+    {
+        return User::query()
+            ->whereHas('organizations', fn (Builder $organizations): Builder => $organizations->whereKey(TenantScope::organizationId()));
     }
 
     public static function form(Schema $form): Schema
