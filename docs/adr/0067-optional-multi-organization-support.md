@@ -9,8 +9,9 @@ Accepted
   to the organization membership. Decision 7 maps old grant events to the
   organization of their group or compartment (#489).
 - 2026-12-22: Decision 10 names four installation-scoped permissions.
-  Decision 20 states when an organization admin may change an account, and
-  that an existing account gets a notice instead of a reset link (#490).
+  Decision 20 states when an organization admin may change an account or
+  grant access, and that an existing account gets a notice instead of a reset
+  link (#490).
 
 ## Date
 
@@ -155,8 +156,10 @@ Constraints from the current code:
     An organization admin may change the account of a user (profile, email,
     deletion, reset or verification email) only when the admin administers
     every organization of that user. An organization admin never changes the
-    account of a user who holds an installation role. A changed email loses
-    its verification.
+    account of a user who holds an installation role (manager or admin), and
+    never grants such a user compartment access or group membership. A revoke
+    or a removal stays allowed, because it reduces access. A changed email
+    loses its verification.
 
 ### Mode switch
 
