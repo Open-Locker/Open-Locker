@@ -379,6 +379,18 @@ Host suite `test_button`, and `scripts/test_commission.py` for S7-H03:
 | S7-H02 | The default RS485 pins are accepted on both chips, and a flash or PSRAM pin is refused |
 | S7-H03 | The setup tool finds a CH9102 and a CH343 board, and does not take the native USB port of the ESP32-S3 for a console |
 
+### Panel simulator (S8)
+
+`scripts/test_panel_sim.py`, and `scripts/test_hwtest.py` for S8-H05:
+
+| ID | Test |
+| --- | --- |
+| S8-H01 | The simulated panel answers with the frames ADR-0071 captured from the real one |
+| S8-H02 | A jammed door answers an unlock with the failure status and stays closed |
+| S8-H03 | A panel without power, and a request for another board, get no answer |
+| S8-H04 | An open-all request is counted and named as a firmware error |
+| S8-H05 | A record made with a simulated panel is refused by `hwtest.py check` and is not committed |
+
 ## Hardware acceptance
 
 Everything that needs the real board, converter, panel, lock, Wi-Fi or broker

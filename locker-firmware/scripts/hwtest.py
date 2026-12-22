@@ -7,6 +7,7 @@
     python scripts/hwtest.py run --port COM4 --image ... --failed   # only what failed
     python scripts/hwtest.py list           # every check and its status
     python scripts/hwtest.py run --port COM4 --image ... --operator "Name"   # not git's identity
+    python scripts/hwtest.py run --port /dev/ttyACM1 --image ... --simulated-panel   # no panel, no operator
     python scripts/hwtest.py check          # needs no hardware; not in CI until the HIL rig (#342)
 
 `run` drives the USB console, asks the operator for the physical steps, and
@@ -18,6 +19,11 @@ again), when any check failed, or when a required check is missing or not run.
 
 The record is an attestation by the operator, not proof. It only stops a
 change from going in without a run, or with a failed run.
+
+`--simulated-panel` runs groups A and B alone against scripts/panel_sim.py, on a unit
+with the panel bridge build (sdkconfig.simpanel). It also runs A9 and B6, which would
+wear a real lock. Its results go to `hardware-record-simulated.json`, which is not
+committed and which `check` never reads: a simulated pass is no hardware pass.
 
 Needs `pyserial` and `questionary` for `run` (`pip install -r requirements.txt`);
 `check` uses the standard library only. Ctrl+C ends a run; the checks finished
@@ -37,6 +43,7 @@ from datetime import datetime, timezone
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 RECORD = ROOT / "hardware-record.json"
 RECORD_NAME = RECORD.name
+SIMULATED_RECORD = ROOT / "hardware-record-simulated.json"
 REPLY_DEADLINE_MS = 1500  # LC_RS485_REPLY_DEADLINE_MS
 
 # (id, title, how). how: "auto" (script, operator confirms physical effects),
@@ -119,6 +126,8 @@ def problems(record, current_tree):
     if record.get("tree") != current_tree:
         return [f"the firmware changed since the record was made (record {str(record.get('tree'))[:12]}, "
                 f"now {current_tree[:12]}): run `python scripts/hwtest.py run` again and commit the record"]
+    if record.get("panel", "real") != "real":
+        return ["the record was made with a simulated panel: it does not count as a hardware run"]
     results = record.get("results", {})
     found = []
     for check_id in IDS:
@@ -352,9 +361,73 @@ def lock_name(board, address):
     return f"board {board}, channel {address + 1}"
 
 
+class Person:
+    """The bench with a real panel: the operator does the physical steps and says what they saw."""
+
+    def __init__(self, lock):
+        self.lock = lock
+
+    def power_cycle(self, device, prompt):
+        return device.power_cycle(prompt)
+
+    def panel_power(self, on):
+        pause("Switch the panel supply back on" if on
+              else "Switch the PANEL supply off (the ESP32 stays powered)")
+
+    def close_latch(self):
+        pause(f"Push the latch at {self.lock} in, so it is closed")
+
+    def leave_latch_open(self):
+        pause("Leave the latch open (do not push it in)")
+
+    def watching(self, text):
+        return watching(text)
+
+    def released_once(self):
+        return confirm("Did the lock release exactly once?")
+
+    def stayed_still(self):
+        return confirm("Did the lock stay still through all three power cycles?")
+
+
+class Simulation:
+    """The bench without a panel: panel_sim.py does the physical steps and counts the releases."""
+
+    def __init__(self, panel_thread, address):
+        self.thread, self.panel, self.channel = panel_thread, panel_thread.panel, address + 1
+        self.released = 0
+
+    def power_cycle(self, device, prompt):
+        # A restart, not a power cut: nobody unplugs the cable here.
+        lines = device.reset()
+        self.thread.connected.wait(10)
+        return lines
+
+    def panel_power(self, on):
+        self.panel.set_power(on)
+
+    def close_latch(self):
+        self.thread.move_door(self.channel, True)
+
+    def leave_latch_open(self):
+        pass
+
+    def watching(self, text):
+        self.close_latch()
+        self.released = sum(self.panel.releases.values())
+        return True
+
+    def released_once(self):
+        return sum(self.panel.releases.values()) == self.released + 1 and self.panel.open_all_requests == 0
+
+    def stayed_still(self):
+        return sum(self.panel.releases.values()) == 0
+
+
 class Session:
-    def __init__(self, device, board, address):
+    def __init__(self, device, board, address, bench=None):
         self.device, self.board, self.address = device, board, address
+        self.bench = bench or Person(lock_name(board, address))
         self.b = fixtures()
         self.open_pair = None  # (transaction_id, message_id) of the last open
 
@@ -376,12 +449,12 @@ class Session:
 
 def a1(s):
     for i in range(3):
-        s.device.power_cycle(f"Power cycle {i + 1} of 3")
+        s.bench.power_cycle(s.device, f"Power cycle {i + 1} of 3")
         count = s.device.counter()
         if count != 0:
             return "fail", f"power cycle {i + 1}: unlock counter is {count}"
-    ok = confirm("Did the lock stay still through all three power cycles?")
-    return ("pass" if ok else "fail"), "3 power cycles by unplugging USB"
+    ok = s.bench.stayed_still()
+    return ("pass" if ok else "fail"), "3 power cycles by unplugging USB" if isinstance(s.bench, Person) else "3 restarts"
 
 
 def a2(s):
@@ -396,7 +469,7 @@ def a3(s):
 
 
 def a4(s):
-    if not watching(f"This releases the lock at {lock_name(s.board, s.address)}."):
+    if not s.bench.watching(f"This releases the lock at {lock_name(s.board, s.address)}."):
         return "not_run", "operator declined to actuate"
 
     def door():
@@ -404,12 +477,12 @@ def a4(s):
         states = reply.split("=", 1)[1] if reply.startswith("ok doors=") else ""
         return states[s.address] if len(states) > s.address else "?"
 
-    pause(f"Push the latch at {lock_name(s.board, s.address)} in, so it is closed")
+    s.bench.close_latch()
     closed = door()
     s.device.ask(f"unlock {s.board} {s.address}")
-    pause("Leave the latch open (do not push it in)")
+    s.bench.leave_latch_open()
     opened = door()
-    pause("Push the latch in again")
+    s.bench.close_latch()
     closed_again = door()
     ok = (closed, opened, closed_again) == ("c", "o", "c")
     return ("pass" if ok else "fail"), (
@@ -432,9 +505,9 @@ def wait_for_bus(s, attempts=40):
 
 
 def a5(s):
-    pause("Switch the PANEL supply off (the ESP32 stays powered)")
+    s.bench.panel_power(False)
     reply = s.device.ask("query " + str(s.board), 10)
-    pause("Switch the panel supply back on")
+    s.bench.panel_power(True)
     # The next checks need a working bus, not one still in its cooldown.
     recovered = wait_for_bus(s)
     ok = reply.startswith("error query") and recovered is not None
@@ -442,12 +515,12 @@ def a5(s):
 
 
 def a6(s):
-    if not watching(f"This releases the lock at {lock_name(s.board, s.address)}."):
+    if not s.bench.watching(f"This releases the lock at {lock_name(s.board, s.address)}."):
         return "not_run", "operator declined to actuate"
     before = s.device.counter()
     reply = s.device.ask(f"unlock {s.board} {s.address}")
     after = s.device.counter()
-    once = confirm("Did the lock release exactly once?")
+    once = s.bench.released_once()
     ok = reply.startswith("ok") and after == before + 1 and once
     return ("pass" if ok else "fail"), f"{reply}; counter {before}->{after}"
 
@@ -466,27 +539,27 @@ def a7(s):
 
 
 def a8(s):
-    pause("Switch the PANEL supply off")
+    s.bench.panel_power(False)
     for _ in range(6):  # failures are counted before the bus reports disconnected
         s.device.ask("query " + str(s.board), 10)
     # After the failures-before-cooldown limit the bus reads "unreachable"; both mean not connected.
     state = s.device.ask("diagnostics").split()[1]
     down = state in ("bus=disconnected", "bus=unreachable")
-    pause("Switch the panel supply back on")
+    s.bench.panel_power(True)
     recovered = wait_for_bus(s)
     return ("pass" if down and recovered is not None else "fail"), \
         f"after power loss {state}, recovered without restart after {recovered} s"
 
 
 def b1(s):
-    if not watching(f"This releases the lock at {lock_name(s.board, s.address)}."):
+    if not s.bench.watching(f"This releases the lock at {lock_name(s.board, s.address)}."):
         return "not_run", "operator declined to actuate"
     if not s.apply_config():
         return "fail", "apply_config was not acknowledged with success"
     before = s.device.counter()
     replies = s.open()
     after = s.device.counter()
-    once = confirm("Did the lock release exactly once?")
+    once = s.bench.released_once()
     ok = bool(replies) and replies[0]["result"] == "success" and after == before + 1 and once
     return ("pass" if ok else "fail"), f"responses {[r['result'] for r in replies]}; counter {before}->{after}"
 
@@ -506,7 +579,7 @@ def b2(s):
 def b3(s):
     if not s.open_pair:
         return "fail", "needs B1 to have run in this session"
-    if not watching(f"If the journal lost B1's open, this releases the lock at {lock_name(s.board, s.address)}."):
+    if not s.bench.watching(f"If the journal lost B1's open, this releases the lock at {lock_name(s.board, s.address)}."):
         return "not_run", "operator declined to actuate"
     txn, _ = s.open_pair
     s.apply_config()
@@ -523,8 +596,55 @@ def b3(s):
                                         f"B1 replayed: {[r.get('result') for r in replay]}; unlock counter {count}")
 
 
+# Only with a simulated panel: hundreds of releases would wear a real lock.
+
+def a9(s, rounds=200):
+    worst = {"unlock": 0.0, "query": 0.0}
+    before = s.device.counter()
+    for i in range(rounds):
+        s.bench.close_latch()
+        # A door event that meets a poll makes it fail, and the settle period after that is no
+        # reply time. This query is not measured and waits for it.
+        s.device.ask(f"query {s.board}")
+        for kind, line in (("unlock", f"unlock {s.board} {s.address}"), ("query", f"query {s.board}")):
+            start = time.time()
+            reply = s.device.ask(line)
+            worst[kind] = max(worst[kind], (time.time() - start) * 1000)
+            if not reply.startswith("ok"):
+                return "fail", f"{kind} {i + 1}: {reply}"
+    sent = s.device.counter() - before
+    ok = sent == rounds and max(worst.values()) < REPLY_DEADLINE_MS
+    return ("pass" if ok else "fail"), (f"{rounds} unlocks and {rounds} queries, {sent} on the wire; worst round trip ms: "
+                                        f"unlock {worst['unlock']:.0f}, query {worst['query']:.0f}")
+
+
+def b6(s, commands=600):
+    if not s.apply_config():
+        return "fail", "apply_config was not acknowledged with success"
+    pairs = []
+    before = s.device.counter()
+    for i in range(commands):
+        replies = s.open()
+        if len(replies) != 1 or replies[0]["result"] != "success":
+            return "fail", f"command {i + 1}: {[(r['result'], r.get('error_code')) for r in replies]}"
+        pairs.append(s.open_pair[0])
+        # The spare region is erased on idle ticks (ADR-0081). A backend leaves far longer gaps.
+        time.sleep(0.3)
+    ran = s.device.counter() - before
+    # The apply_config above takes one of the 256 places only if it is newer; it is older.
+    replayed = [s.open(transaction=t) for t in (pairs[-1], pairs[-128], pairs[-250])]
+    after_replays = s.device.counter() - before
+    s.open(transaction=pairs[0])
+    after_old = s.device.counter() - before
+    ok = (ran == commands and after_replays == commands and after_old == commands + 1
+          and all(len(r) == 1 and r[0]["result"] == "success" for r in replayed))
+    return ("pass" if ok else "fail"), (f"{commands} commands, {ran} unlocks; after 3 replays of recent ones "
+                                        f"{after_replays}; after the oldest one again {after_old}")
+
+
 AUTO = {"A1": a1, "A2": a2, "A3": a3, "A4": a4, "A5": a5, "A6": a6, "A7": a7, "A8": a8,
         "B1": b1, "B2": b2, "B3": b3}
+SIMULATED_ONLY = {"A9": a9, "B6": b6}
 
 
 def manual(check_id, title):
@@ -539,9 +659,9 @@ def manual(check_id, title):
 
 # ---- run ----
 
-def load_record(tree):
-    if RECORD.exists():
-        record = json.loads(RECORD.read_text(encoding="utf8"))
+def load_record(tree, file=RECORD):
+    if file.exists():
+        record = json.loads(file.read_text(encoding="utf8"))
         if record.get("tree") == tree:
             return record
         print("The record belongs to another firmware tree; starting a new one.")
@@ -559,6 +679,21 @@ def git_operator(config=git_config):
     if not name:
         return None
     return f"{name} <{email}>" if email else name
+
+
+def open_session(args):
+    device = Device(args.port)
+    bench = None
+    if args.simulated_panel:
+        import panel_sim
+        thread = panel_sim.PanelThread(panel_sim.Panel(args.board), args.panel_port)
+        thread.start()
+        bench = Simulation(thread, args.address)
+    session = Session(device, args.board, args.address, bench)
+    device.reset()
+    if bench and not bench.thread.connected.wait(10):
+        raise SystemExit("The panel bridge does not show up on USB: flash the build with sdkconfig.simpanel.")
+    return session
 
 
 def run(args):
@@ -579,7 +714,10 @@ def run(args):
         return 2
 
     tree = tree_hash()
-    record = load_record(tree)
+    file = SIMULATED_RECORD if args.simulated_panel else RECORD
+    record = load_record(tree, file)
+    if args.simulated_panel:
+        record["panel"] = "simulated"
     record.update(operator=operator, firmware_sha256=hashlib.sha256(image.read_bytes()).hexdigest(),
                   commit=subprocess.run(["git", "-C", str(ROOT.parent), "rev-parse", "HEAD"],
                                         capture_output=True, text=True).stdout.strip(),
@@ -590,11 +728,15 @@ def run(args):
         print("No such check or group: " + ", ".join(unknown))
         return 2
     planned = checks_to_run(record["results"], only, args.resume, args.failed)
+    automatic = AUTO
+    if args.simulated_panel:
+        # What needs a backend, a phone or a person stays out.
+        automatic = {**AUTO, **SIMULATED_ONLY}
+        planned = [i for i in planned if i in automatic]
     if not planned:
         print("Nothing to run: no selected check " + ("failed." if args.failed else "is left open."))
         return 1 if problems(record, tree) else 0
-    session = Session(Device(args.port), args.board, args.address)
-    session.device.reset()
+    session = open_session(args)
     print(f"Firmware tree {tree[:12]}, image {record['firmware_sha256'][:12]}. The image must be the one flashed.")
     print(f"Operator: {operator}" + ("" if args.operator else " (from git config; --operator overrides)"))
     print("Runs: " + ", ".join(planned))
@@ -609,9 +751,9 @@ def run(args):
         print()
         for member in together:
             print(f"{member}: {details[member][0]}")
-        if how == "auto":
+        if check_id in automatic:
             try:
-                status, note = AUTO[check_id](session)
+                status, note = automatic[check_id](session)
             except Exception as error:  # a lost port or a bad reply is a failed check, not a crash
                 status, note = "fail", f"{type(error).__name__}: {error}"
         elif how == "manual":
@@ -622,7 +764,14 @@ def run(args):
         for member in together:
             record["results"][member] = {"status": status, "note": note, "at": now()}
         answered.update(together)
-        RECORD.write_text(json.dumps(record, indent=2) + "\n", encoding="utf8")
+        file.write_text(json.dumps(record, indent=2) + "\n", encoding="utf8")
+
+    if args.simulated_panel:
+        failed = [i for i in planned if record["results"][i]["status"] != "pass"]
+        print(f"\nSimulated panel: {len(planned) - len(failed)} of {len(planned)} passed"
+              + (f", not {', '.join(failed)}" if failed else "")
+              + f". Written to {file.name}. This is not a hardware record.")
+        return 1 if failed else 0
 
     bad = problems(record, tree)
     print("\n" + ("Record complete." if not bad else "Record not yet acceptable:\n  " + "\n  ".join(bad)))
@@ -645,6 +794,9 @@ def main(argv):
                             help="run only the checks that failed in the record of this tree")
     run_parser.add_argument("--board", type=int, default=1)
     run_parser.add_argument("--address", type=int, default=0)
+    run_parser.add_argument("--simulated-panel", action="store_true",
+                            help="groups A and B against panel_sim.py, with no operator; not a hardware record")
+    run_parser.add_argument("--panel-port", help="with --simulated-panel; default: the ESP32-S3's native USB port")
     run_parser.add_argument("--allow-dirty", action="store_true", help="for developing this script only")
     args = parser.parse_args(argv)
     if args.command == "check":

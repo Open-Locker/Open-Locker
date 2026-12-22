@@ -6,6 +6,7 @@ sdkconfig.*
 !sdkconfig.simpanel
 !sdkconfig.dev
 !sdkconfig.production
+hardware-record-simulated.json
 __pycache__/
 managed_components/
 tests/idf_host/dependencies.lock

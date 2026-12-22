@@ -37,7 +37,7 @@ SCHEMAS = REPO / "docs" / "asyncapi" / "schemas"
 EMITTED_MESSAGES = BUILD / "emitted-messages.jsonl"
 
 # Test ID prefixes (S<n>) whose catalogue entries must all have a test.
-IMPLEMENTED_SLICES = [1, 2, 3, 4, 5, 6, 7]
+IMPLEMENTED_SLICES = [1, 2, 3, 4, 5, 6, 7, 8]
 
 MIN_LINE_COVERAGE = 95.0
 
@@ -72,6 +72,7 @@ HEADER_ONLY_PURE_COMPONENTS = ["lc_ports"]
 ADAPTER_COMPONENTS = [
     "lc_mqtt_espidf",
     "lc_net_wifi",
+    "lc_panel_bridge",
     "lc_serial_uart",
     "lc_softap_espidf",
     "lc_storage_nvs",

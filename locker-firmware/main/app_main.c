@@ -14,6 +14,7 @@
 #include "lc_application/provision_device.h"
 #include "lc_journal/journal.h"
 #include "lc_net_wifi/wifi.h"
+#include "lc_panel_bridge/panel_bridge.h"
 #include "lc_rs485_lock_board/bus.h"
 #include "lc_rs485_lock_board/codec.h"
 #include "lc_serial_uart/serial_uart.h"
@@ -197,6 +198,14 @@ static lc_locker_bus_port_t create_bus(void)
     if (!lc_serial_uart_init(&rs485_uart, &uart_config)) {
         ESP_LOGE(TAG, "RS485 line unavailable");
     }
+#if CONFIG_LC_PANEL_BRIDGE
+    (void)lc_panel_bridge_start(&(lc_panel_bridge_config_t){
+        .rs485_uart_num = uart_config.uart_num,
+        .rs485_tx_pin = uart_config.tx_pin,
+        .rs485_rx_pin = uart_config.rx_pin,
+        .baud_rate = (int)uart_config.baud_rate,
+    });
+#endif
     lc_rs485_bus_init(&rs485_bus,
                       (lc_rs485_serial_t){.ctx = &rs485_uart,
                                           .write = lc_serial_uart_write,
