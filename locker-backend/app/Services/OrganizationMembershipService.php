@@ -23,5 +23,9 @@ class OrganizationMembershipService
         OrganizationMembershipAggregate::retrieve(OrganizationMembershipAggregate::aggregateUuidFor($organization->id, $user->id))
             ->addMember($organization->id, $user->id, $actorUserId, now(), $role)
             ->persist();
+
+        // The user memoizes the memberships (User::organizationRoles()).
+        $user->flushPermissionCache();
+        $user->unsetRelation('organizations');
     }
 }

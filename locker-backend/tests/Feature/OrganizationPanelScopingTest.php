@@ -504,6 +504,22 @@ class OrganizationPanelScopingTest extends TestCase
         $this->assertNull(AccessPickerOptions::otherGroupsWarning([(string) $compartmentOfA->id]));
     }
 
+    /**
+     * Review round 2: the membership cache of a user instance follows a new
+     * membership in the same request.
+     */
+    public function test_a_new_membership_clears_the_membership_cache_of_the_user(): void
+    {
+        $user = User::factory()->withoutOrganization()->create();
+        $this->assertSame([], $user->administeredOrganizationIds());
+        $user->load('organizations');
+
+        app(OrganizationMembershipService::class)->addMember($this->organizationB, $user, null, OrganizationRole::Admin);
+
+        $this->assertSame([$this->organizationB->id], $user->administeredOrganizationIds());
+        $this->assertSame([$this->organizationB->id], $user->organizationIds());
+    }
+
     private function actingInTenantB(): void
     {
         $this->actingAs($this->adminB);
