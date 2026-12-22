@@ -46,7 +46,7 @@ class GrantReadBoundaryTest extends TestCase
         'App\\Filament\\Resources\\UserResource\\RelationManagers\\CompartmentAccessesRelationManager',
     ];
 
-    private const GRANT_RELATIONS = 'accesses|activeAccesses|userGroupAccesses|groupAccesses|compartmentAccesses|activeCompartmentAccesses|activeGroups|activeMembers|members|activeGroupAccesses';
+    private const GRANT_RELATIONS = 'accesses|activeAccesses|userGroupAccesses|groupAccesses|compartmentAccesses|activeCompartmentAccesses|activeGroups|activeMembers|members|activeGroupAccesses|groups';
 
     /**
      * Classes that may also use the grant relations of the models: the
@@ -61,6 +61,8 @@ class GrantReadBoundaryTest extends TestCase
         // Reads activeGroupAccesses only for the warning that another group
         // already has the compartment.
         'App\\Filament\\Support\\AccessPickerOptions',
+        // The permission name 'groups.manage' looks like a relation path.
+        'App\\Enums\\Permission',
     ];
 
     private const ALLOWED_NAMESPACES = [
