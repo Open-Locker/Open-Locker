@@ -43,12 +43,16 @@ compartments and coordinates asynchronous compartment opening.
 - Reserve role checks such as `isAdmin()` for role-identity rules, including
   last-admin protection.
 - Decide access only through `CompartmentAccessService`
-  (`hasActiveAccess`, `accessibleLockerBanksFor`). A stored grant gives
-  access only when the user is a member of the organization of the
-  compartment. The database does not enforce this; the service checks it.
-  Do not query `CompartmentAccess`, `GroupCompartmentAccess` or
-  `UserGroupCompartmentAccess` for an access decision.
-  `GrantReadBoundaryTest` enforces this.
+  (`hasActiveAccess`, `accessibleLockerBanksFor`, `userIdsWithActiveAccess`).
+  A stored grant gives access only when the user is a member of the
+  organization of the compartment. The database does not enforce this; only
+  this service checks it. Outside `CompartmentAccessService`,
+  `GroupAccessService`, the projectors, the aggregates, the models and the
+  admin views that list grants, do not read the grant tables
+  (`compartment_accesses`, `group_compartment_accesses`,
+  `user_group_compartment_accesses`, `group_user`), their models or their
+  relations. `GrantReadBoundaryTest` enforces this and lists the allowed
+  classes.
 - Cover access grants, expiry/revocation, opening authorization, asynchronous
   command outcomes, and projector/reactor effects with feature tests.
 - Mock MQTT-facing boundaries; backend tests must not require hardware.
