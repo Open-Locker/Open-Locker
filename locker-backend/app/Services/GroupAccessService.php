@@ -30,8 +30,8 @@ class GroupAccessService
      */
     public function createGroup(string $name, ?string $description = null, ?User $actor = null, ?Organization $organization = null): Group
     {
-        $actor = $this->ensureCanManageAccess($actor);
         $organization ??= $this->organizationContext->require();
+        $actor = $this->ensureCanManageAccess($actor, $organization);
 
         $groupUuid = (string) Str::uuid();
 
@@ -63,7 +63,7 @@ class GroupAccessService
 
     public function addUser(Group $group, User $user, ?CarbonInterface $expiresAt = null, ?User $actor = null): void
     {
-        $actor = $this->ensureCanManageAccess($actor, $user);
+        $actor = $this->ensureCanManageAccess($actor, $group, $user);
         $this->ensureGroupIsActive($group);
 
         if (! $user->isMemberOfOrganization($group->organization_id)) {
@@ -86,7 +86,7 @@ class GroupAccessService
     {
         // Not guarded against admin targets: removal reduces access, so it is
         // not the escalation addUser prevents.
-        $actor = $this->ensureCanManageAccess($actor);
+        $actor = $this->ensureCanManageAccess($actor, $group);
 
         GroupAggregate::retrieve((string) $group->id)
             ->removeUser(
@@ -106,7 +106,7 @@ class GroupAccessService
         ?string $notes = null,
         ?User $actor = null,
     ): void {
-        $actor = $this->ensureCanManageAccess($actor);
+        $actor = $this->ensureCanManageAccess($actor, $group);
         $this->ensureGroupIsActive($group);
 
         if ((int) $compartment->organization_id !== (int) $group->organization_id) {
@@ -128,7 +128,7 @@ class GroupAccessService
 
     public function revokeCompartmentAccess(Group $group, Compartment $compartment, ?User $actor = null): void
     {
-        $actor = $this->ensureCanManageAccess($actor);
+        $actor = $this->ensureCanManageAccess($actor, $group);
 
         GroupAggregate::retrieve((string) $group->id)
             ->revokeCompartmentAccess(
@@ -149,7 +149,7 @@ class GroupAccessService
      */
     public function archiveGroup(Group $group, ?User $actor = null): void
     {
-        $actor = $this->ensureCanManageAccess($actor);
+        $actor = $this->ensureCanManageAccess($actor, $group);
 
         if ($group->isArchived()) {
             return;
@@ -173,19 +173,19 @@ class GroupAccessService
     }
 
     /**
-     * @throws AuthorizationException
-     */
-    /**
+     * @param  Group|Organization  $owner  The group, or the organization of a
+     *                                     new group. ADR-0067 decision 11: the
+     *                                     permission of its organization counts.
      * @param  User|null  $target  The user being added or removed, when the
      *                             operation concerns a specific member.
      *
      * @throws AuthorizationException
      */
-    private function ensureCanManageAccess(?User $actor, ?User $target = null): User
+    private function ensureCanManageAccess(?User $actor, Group|Organization $owner, ?User $target = null): User
     {
         $resolvedActor = $this->resolveActor($actor);
         throw_unless(
-            $resolvedActor?->can(Permission::GroupsManage->value),
+            $resolvedActor?->can(Permission::GroupsManage->value, $owner),
             AuthorizationException::class,
             'Only admins can manage groups and group access.'
         );

@@ -75,12 +75,12 @@ class UserResource extends Resource
 
     public static function canEdit(Model $record): bool
     {
-        return $record instanceof User && self::canManageRecord($record);
+        return $record instanceof User && self::canManageAccount($record);
     }
 
     public static function canDelete(Model $record): bool
     {
-        return $record instanceof User && self::canManageRecord($record);
+        return $record instanceof User && self::canManageAccount($record);
     }
 
     public static function canDeleteAny(): bool
@@ -223,7 +223,7 @@ class UserResource extends Resource
                         // deletes through it, skipping model events entirely.
                         ->fetchSelectedRecords()
                         ->before(function (DeleteBulkAction $action, Collection $records) {
-                            if ($records->contains(fn (Model $record): bool => $record instanceof User && ! self::canManageRecord($record))) {
+                            if ($records->contains(fn (Model $record): bool => $record instanceof User && ! self::canManageAccount($record))) {
                                 Notification::make()
                                     ->title(__('Cannot delete user'))
                                     ->body(__('This user cannot be deleted.'))
@@ -301,6 +301,18 @@ class UserResource extends Resource
         }
 
         return app(UserAdministrationService::class)->canManageUser($actor, $record);
+    }
+
+    /**
+     * Whether the signed-in user may change the account itself: the profile,
+     * the password, the verification and the deletion.
+     */
+    public static function canManageAccount(User $record): bool
+    {
+        $actor = self::actor();
+
+        return $actor instanceof User
+            && app(UserAdministrationService::class)->canManageAccount($actor, $record);
     }
 
     private static function actor(): ?User

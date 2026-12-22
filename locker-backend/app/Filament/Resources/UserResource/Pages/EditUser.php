@@ -49,7 +49,7 @@ class EditUser extends EditRecord
                     ->label(__('Send password reset email'))
                     ->icon('heroicon-o-key')
                     ->color('warning')
-                    ->visible(fn (User $record): bool => UserResource::canManageRecord($record))
+                    ->visible(fn (User $record): bool => UserResource::canManageAccount($record))
                     ->requiresConfirmation()
                     ->modalHeading(__('Send password reset email'))
                     ->modalDescription(__('Should a password reset email be sent to this user?'))
@@ -79,7 +79,7 @@ class EditUser extends EditRecord
                     ->label(__('Send verification email'))
                     ->icon('heroicon-o-envelope')
                     ->color('info')
-                    ->visible(fn (User $record): bool => UserResource::canManageRecord($record))
+                    ->visible(fn (User $record): bool => UserResource::canManageAccount($record))
                     ->hidden(fn (User $record): bool => $record->hasVerifiedEmail())
                     ->requiresConfirmation()
                     ->modalHeading(__('Send verification email'))
@@ -141,9 +141,9 @@ class EditUser extends EditRecord
                 ->icon('heroicon-o-ellipsis-horizontal')
                 ->button(),
             Actions\DeleteAction::make()
-                ->visible(fn (User $record): bool => UserResource::canManageRecord($record))
+                ->visible(fn (User $record): bool => UserResource::canManageAccount($record))
                 ->before(function (Actions\DeleteAction $action, User $record) {
-                    app(UserAdministrationService::class)->ensureCanManageUser(self::currentUser(), $record);
+                    app(UserAdministrationService::class)->ensureCanManageAccount(self::currentUser(), $record);
 
                     if ($record->isAdmin() && ! User::hasOtherAdmin($record->id)) {
                         Notification::make()

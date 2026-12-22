@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Enums\OrganizationRole;
 use App\Enums\Permission;
+use App\Filament\Resources\CompartmentResource;
 use App\Filament\Resources\LockerBankResource;
 use App\Filament\Resources\LockerBankResource\Pages\CreateLockerBank;
 use App\Filament\Resources\LockerBankResource\Pages\EditLockerBank;
@@ -91,9 +92,9 @@ class OrganizationAdminPanelTest extends TestCase
             ->assertRedirect('/admin/stadtwerke');
         $this->actingAs($this->adminB)
             ->get('/admin/stadtwerke')
-            ->assertRedirect(LockerBankResource::getUrl('index', tenant: $this->organizationB));
+            ->assertRedirect(CompartmentResource::getUrl('index', tenant: $this->organizationB));
         $this->actingAs($this->adminB)
-            ->get(LockerBankResource::getUrl('index', tenant: $this->organizationB))
+            ->get(CompartmentResource::getUrl('index', tenant: $this->organizationB))
             ->assertOk();
     }
 
@@ -104,7 +105,8 @@ class OrganizationAdminPanelTest extends TestCase
 
         $this->assertTrue($this->adminB->can(Permission::LockerBankConfigure->value, $bankB));
         $this->assertFalse($this->adminB->can(Permission::LockerBankConfigure->value, $bankA));
-        $this->assertFalse($this->adminB->can(Permission::UsersManage->value, $bankB), 'Only locker bank permissions are scoped in the skeleton.');
+        $this->assertTrue($this->adminB->can(Permission::UsersManage->value, $bankB));
+        $this->assertFalse($this->adminB->can(Permission::UsersManage->value, $bankA));
     }
 
     public function test_an_organization_admin_sees_only_the_banks_of_the_organization(): void

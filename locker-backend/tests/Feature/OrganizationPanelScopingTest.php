@@ -1,0 +1,432 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Enums\OrganizationRole;
+use App\Enums\Permission;
+use App\Enums\Role;
+use App\Filament\Resources\AuditLogResource;
+use App\Filament\Resources\CompartmentResource;
+use App\Filament\Resources\CompartmentResource\Pages\ViewCompartment;
+use App\Filament\Resources\CompartmentResource\RelationManagers\UserAccessesRelationManager;
+use App\Filament\Resources\GroupResource;
+use App\Filament\Resources\GroupResource\Pages\EditGroup;
+use App\Filament\Resources\GroupResource\RelationManagers\MembersRelationManager;
+use App\Filament\Resources\UserResource;
+use App\Filament\Resources\UserResource\Pages\EditUser;
+use App\Filament\Resources\UserResource\Pages\ListUsers;
+use App\Filament\Resources\UserResource\RelationManagers\CompartmentAccessesRelationManager;
+use App\Filament\Resources\UserResource\RelationManagers\GroupMembershipsRelationManager;
+use App\Models\Compartment;
+use App\Models\CompartmentAccess;
+use App\Models\Group;
+use App\Models\LockerBank;
+use App\Models\Organization;
+use App\Models\User;
+use App\Services\CompartmentAccessService;
+use App\Services\GroupAccessService;
+use App\Services\OrganizationContext;
+use App\Services\OrganizationMembershipService;
+use App\Services\UserAdministrationService;
+use Filament\Actions\Testing\TestAction;
+use Filament\Facades\Filament;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
+use ReflectionMethod;
+use Tests\TestCase;
+
+/**
+ * Multi-org 3.1 (#490): an organization admin manages users, groups and
+ * access of the own organization only (ADR-0067 decisions 10, 17, 18, 20).
+ */
+class OrganizationPanelScopingTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Organization $organizationA;
+
+    private Organization $organizationB;
+
+    private User $adminB;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config()->set('organizations.multi_organization', true);
+        Filament::setCurrentPanel('admin');
+
+        $this->organizationA = Organization::query()->where('slug', Organization::DEFAULT_SLUG)->firstOrFail();
+        $this->organizationB = Organization::query()->create(['name' => 'Stadtwerke', 'slug' => 'stadtwerke']);
+        $this->adminB = User::factory()->withoutOrganization()->create();
+        app(OrganizationMembershipService::class)->addMember($this->organizationB, $this->adminB, null, OrganizationRole::Admin);
+    }
+
+    /**
+     * @return iterable<string, array{0: Permission, 1: bool}>
+     */
+    public static function permissions(): iterable
+    {
+        $installationScoped = [
+            Permission::SystemConfigure,
+            Permission::AuditLogView,
+            Permission::AuditLogViewAccess,
+            // Grants and revokes installation roles: product decision of #490.
+            Permission::RolesManage,
+        ];
+
+        foreach (Permission::cases() as $permission) {
+            yield $permission->value => [$permission, ! in_array($permission, $installationScoped, true)];
+        }
+    }
+
+    #[DataProvider('permissions')]
+    public function test_an_organization_admin_holds_each_organization_permission_only_in_the_own_organization(Permission $permission, bool $isHeld): void
+    {
+        $bankOfA = LockerBank::factory()->create(['organization_id' => $this->organizationA->id]);
+        $bankOfB = LockerBank::factory()->create(['organization_id' => $this->organizationB->id]);
+
+        $this->assertSame($isHeld, $this->adminB->can($permission->value, $bankOfB));
+        $this->assertFalse($this->adminB->can($permission->value, $bankOfA));
+
+        app(OrganizationContext::class)->set($this->organizationB);
+        $this->assertSame($isHeld, $this->adminB->can($permission->value));
+
+        app(OrganizationContext::class)->set($this->organizationA);
+        $this->assertFalse($this->adminB->can($permission->value));
+    }
+
+    public function test_each_record_of_another_organization_returns_not_found(): void
+    {
+        $compartmentOfA = $this->compartmentIn($this->organizationA);
+        $groupOfA = Group::factory()->create(['organization_id' => $this->organizationA->id]);
+        $userOfA = User::factory()->create();
+
+        $this->actingAs($this->adminB);
+
+        foreach ([
+            CompartmentResource::getUrl('view', ['record' => $compartmentOfA], tenant: $this->organizationB),
+            GroupResource::getUrl('edit', ['record' => $groupOfA], tenant: $this->organizationB),
+            UserResource::getUrl('edit', ['record' => $userOfA], tenant: $this->organizationB),
+        ] as $url) {
+            $this->get($url)->assertNotFound();
+        }
+    }
+
+    public function test_each_screen_of_the_own_organization_opens(): void
+    {
+        $compartmentOfB = $this->compartmentIn($this->organizationB);
+        $groupOfB = Group::factory()->create(['organization_id' => $this->organizationB->id]);
+        $userOfB = $this->memberOf($this->organizationB);
+
+        $this->actingAs($this->adminB);
+
+        foreach ([
+            CompartmentResource::getUrl('index', tenant: $this->organizationB),
+            CompartmentResource::getUrl('view', ['record' => $compartmentOfB], tenant: $this->organizationB),
+            GroupResource::getUrl('index', tenant: $this->organizationB),
+            GroupResource::getUrl('edit', ['record' => $groupOfB], tenant: $this->organizationB),
+            UserResource::getUrl('index', tenant: $this->organizationB),
+            UserResource::getUrl('edit', ['record' => $userOfB], tenant: $this->organizationB),
+        ] as $url) {
+            $this->get($url)->assertOk();
+        }
+    }
+
+    /**
+     * A crafted Livewire request cannot mount a record of another
+     * organization either.
+     */
+    public function test_a_crafted_livewire_request_for_a_user_of_another_organization_is_not_found(): void
+    {
+        $userOfA = User::factory()->create();
+        $this->actingInTenantB();
+
+        Livewire::test(EditUser::class, ['record' => $userOfA->getKey()])
+            ->assertNotFound();
+    }
+
+    public function test_the_audit_log_stays_closed_to_an_organization_admin(): void
+    {
+        $this->actingAs($this->adminB)
+            ->get(AuditLogResource::getUrl('index', tenant: $this->organizationB))
+            ->assertForbidden();
+    }
+
+    public function test_an_organization_admin_grants_compartment_access_in_the_own_organization(): void
+    {
+        $compartmentOfB = $this->compartmentIn($this->organizationB);
+        $userOfB = $this->memberOf($this->organizationB);
+        $this->actingInTenantB();
+
+        Livewire::test(UserAccessesRelationManager::class, [
+            'ownerRecord' => $compartmentOfB,
+            'pageClass' => ViewCompartment::class,
+        ])
+            ->callAction(TestAction::make('grantAccess')->table(), data: ['user_ids' => [(string) $userOfB->id]])
+            ->assertHasNoActionErrors();
+
+        $this->assertTrue(app(CompartmentAccessService::class)->hasActiveDirectAccess($userOfB, $compartmentOfB));
+    }
+
+    /**
+     * The service checks the permission in the organization of the
+     * compartment, not only in the tenant.
+     */
+    public function test_an_organization_admin_cannot_grant_a_compartment_of_another_organization(): void
+    {
+        $compartmentOfA = $this->compartmentIn($this->organizationA);
+        $userOfBoth = $this->memberOf($this->organizationB);
+        app(OrganizationMembershipService::class)->addMember($this->organizationA, $userOfBoth);
+        app(OrganizationContext::class)->set($this->organizationB);
+
+        $this->expectException(AuthorizationException::class);
+        app(CompartmentAccessService::class)->grantAccess($userOfBoth, $compartmentOfA, actor: $this->adminB);
+    }
+
+    public function test_an_organization_admin_cannot_change_a_group_of_another_organization(): void
+    {
+        $groupOfA = Group::factory()->create(['organization_id' => $this->organizationA->id]);
+        app(OrganizationContext::class)->set($this->organizationB);
+
+        $this->expectException(AuthorizationException::class);
+        app(GroupAccessService::class)->archiveGroup($groupOfA, $this->adminB);
+    }
+
+    public function test_an_organization_admin_cannot_change_installation_roles(): void
+    {
+        $userOfB = $this->memberOf($this->organizationB);
+        $this->actingInTenantB();
+
+        Livewire::test(EditUser::class, ['record' => $userOfB->getKey()])
+            ->assertActionHidden('changeRole');
+
+        $this->expectException(AuthorizationException::class);
+        app(UserAdministrationService::class)->changeRole($this->adminB, $userOfB, Role::Admin);
+    }
+
+    /**
+     * Group membership and direct grants make no exception for an admin
+     * account (#254), so the pickers do not offer one, also not an
+     * organization admin.
+     */
+    public function test_the_member_picker_offers_no_organization_admin(): void
+    {
+        $groupOfB = Group::factory()->create(['organization_id' => $this->organizationB->id]);
+        $userOfB = $this->memberOf($this->organizationB);
+        $this->actingInTenantB();
+
+        $component = Livewire::test(MembersRelationManager::class, [
+            'ownerRecord' => $groupOfB,
+            'pageClass' => EditGroup::class,
+        ]);
+        $options = (new ReflectionMethod(MembersRelationManager::class, 'addableUserOptions'))->invoke($component->instance());
+
+        $this->assertArrayHasKey((string) $userOfB->id, $options);
+        $this->assertArrayNotHasKey((string) $this->adminB->id, $options);
+    }
+
+    public function test_the_user_list_shows_only_members_of_the_tenant(): void
+    {
+        $userOfA = User::factory()->create();
+        $userOfB = $this->memberOf($this->organizationB);
+        $this->actingInTenantB();
+
+        Livewire::test(ListUsers::class)
+            ->assertCanSeeTableRecords([$userOfB])
+            ->assertCanNotSeeTableRecords([$userOfA]);
+    }
+
+    /**
+     * An installation manager keeps the installation permissions, but the
+     * list in a tenant URL is scoped like for everyone else.
+     */
+    public function test_an_installation_manager_sees_only_members_of_the_tenant(): void
+    {
+        $manager = User::factory()->create();
+        $this->grantInstallationRole($manager, Role::Manager);
+        $userOfB = $this->memberOf($this->organizationB);
+        $userOfA = User::factory()->create();
+        $this->actingAs($manager);
+        Filament::setTenant($this->organizationA);
+
+        Livewire::test(ListUsers::class)
+            ->assertCanSeeTableRecords([$userOfA])
+            ->assertCanNotSeeTableRecords([$userOfB]);
+    }
+
+    public function test_an_organization_admin_manages_the_account_of_a_user_of_the_own_organization_only(): void
+    {
+        $userOfB = $this->memberOf($this->organizationB);
+        // The last-admin guard needs an installation admin to remain.
+        User::factory()->create()->makeAdmin();
+        $this->actingInTenantB();
+
+        $this->assertTrue(UserResource::canEdit($userOfB));
+        $this->assertTrue(UserResource::canDelete($userOfB));
+
+        $this->assertTrue(app(UserAdministrationService::class)->deleteUser($this->adminB, $userOfB));
+        $this->assertNull(User::query()->find($userOfB->id));
+    }
+
+    /**
+     * ADR-0067 decision 20: the profile, the password and the deletion of an
+     * account reach every organization of the user. An organization admin of
+     * B sees a user who is also a member of A, but cannot change the account.
+     */
+    public function test_an_organization_admin_cannot_change_the_account_of_a_user_who_is_also_in_another_organization(): void
+    {
+        $userOfBoth = $this->memberOf($this->organizationB);
+        app(OrganizationMembershipService::class)->addMember($this->organizationA, $userOfBoth);
+        $this->actingInTenantB();
+
+        $this->assertTrue(UserResource::canView($userOfBoth));
+        $this->assertFalse(UserResource::canEdit($userOfBoth));
+        $this->assertFalse(UserResource::canDelete($userOfBoth));
+
+        Livewire::test(EditUser::class, ['record' => $userOfBoth->getKey()])
+            ->assertActionHidden('delete')
+            ->assertActionHidden('sendPasswordResetLink')
+            ->fillForm(['first_name' => 'Changed'])
+            ->call('save')
+            ->assertForbidden();
+
+        $this->assertNotSame('Changed', $userOfBoth->fresh()?->first_name);
+
+        Livewire::test(ListUsers::class)
+            ->set('selectedTableRecords', [(string) $userOfBoth->id])
+            ->callAction(TestAction::make('delete')->table()->bulk());
+        $this->assertNotNull(User::query()->find($userOfBoth->id));
+
+        $this->expectException(AuthorizationException::class);
+        app(UserAdministrationService::class)->deleteUser($this->adminB, $userOfBoth);
+    }
+
+    /**
+     * The organization admin of B may still grant access in B to a user who
+     * is also a member of A.
+     */
+    public function test_an_organization_admin_grants_access_in_the_own_organization_to_a_user_of_two_organizations(): void
+    {
+        $userOfBoth = $this->memberOf($this->organizationB);
+        app(OrganizationMembershipService::class)->addMember($this->organizationA, $userOfBoth);
+        $compartmentOfB = $this->compartmentIn($this->organizationB);
+        $compartmentOfA = $this->compartmentIn($this->organizationA);
+        $this->actingInTenantB();
+
+        $component = Livewire::test(CompartmentAccessesRelationManager::class, [
+            'ownerRecord' => $userOfBoth,
+            'pageClass' => EditUser::class,
+        ]);
+        $options = (new ReflectionMethod(CompartmentAccessesRelationManager::class, 'grantableCompartmentOptions'))->invoke($component->instance());
+
+        $this->assertSame([(string) $compartmentOfB->id], array_keys($options));
+
+        $component
+            ->callAction(TestAction::make('grantAccess')->table(), data: ['compartment_ids' => [(string) $compartmentOfB->id]])
+            ->assertHasNoActionErrors();
+        $this->assertTrue(app(CompartmentAccessService::class)->hasActiveDirectAccess($userOfBoth, $compartmentOfB));
+
+        // A crafted request with a compartment of A grants nothing.
+        $component
+            ->callAction(TestAction::make('grantAccess')->table(), data: ['compartment_ids' => [(string) $compartmentOfA->id]]);
+        $this->assertFalse(app(CompartmentAccessService::class)->hasActiveDirectAccess($userOfBoth, $compartmentOfA));
+    }
+
+    /**
+     * The relation managers of a user show only the grants and groups of the
+     * tenant.
+     */
+    public function test_the_relation_managers_of_a_user_show_only_data_of_the_tenant(): void
+    {
+        $userOfBoth = $this->userOfBothWithGrants();
+        $this->actingInTenantB();
+
+        Livewire::test(GroupMembershipsRelationManager::class, ['ownerRecord' => $userOfBoth, 'pageClass' => EditUser::class])
+            ->assertCanSeeTableRecords([Group::query()->where('name', 'Team B')->sole()])
+            ->assertCanNotSeeTableRecords([Group::query()->where('name', 'Team A')->sole()]);
+
+        Livewire::test(CompartmentAccessesRelationManager::class, ['ownerRecord' => $userOfBoth, 'pageClass' => EditUser::class])
+            ->assertCanSeeTableRecords([$this->grantOf($userOfBoth, $this->organizationB)])
+            ->assertCanNotSeeTableRecords([$this->grantOf($userOfBoth, $this->organizationA)]);
+    }
+
+    /**
+     * A crafted Livewire request for a grant of another organization finds
+     * no record, so it revokes nothing.
+     */
+    public function test_a_crafted_revoke_of_a_grant_of_another_organization_revokes_nothing(): void
+    {
+        $userOfBoth = $this->userOfBothWithGrants();
+        $grantOfA = $this->grantOf($userOfBoth, $this->organizationA);
+        $this->actingInTenantB();
+
+        try {
+            Livewire::test(CompartmentAccessesRelationManager::class, ['ownerRecord' => $userOfBoth, 'pageClass' => EditUser::class])
+                ->callAction(TestAction::make('revokeAccess')->table($grantOfA));
+        } catch (\Throwable) {
+            // Filament may refuse the unknown record outright.
+        }
+
+        $this->assertNull($grantOfA->fresh()?->revoked_at);
+    }
+
+    /**
+     * A user of A and B with a direct grant and a group in each organization.
+     */
+    private function userOfBothWithGrants(): User
+    {
+        $userOfBoth = $this->memberOf($this->organizationB);
+        app(OrganizationMembershipService::class)->addMember($this->organizationA, $userOfBoth);
+        $installationAdmin = User::factory()->create();
+        $installationAdmin->makeAdmin();
+
+        foreach (['A' => $this->organizationA, 'B' => $this->organizationB] as $name => $organization) {
+            app(CompartmentAccessService::class)->grantAccess($userOfBoth, $this->compartmentIn($organization), actor: $installationAdmin);
+            $group = app(GroupAccessService::class)->createGroup('Team '.$name, actor: $installationAdmin, organization: $organization);
+            app(GroupAccessService::class)->addUser($group, $userOfBoth, actor: $installationAdmin);
+        }
+
+        return $userOfBoth;
+    }
+
+    private function grantOf(User $user, Organization $organization): CompartmentAccess
+    {
+        return CompartmentAccess::query()
+            ->where('user_id', $user->id)
+            ->where('organization_id', $organization->id)
+            ->sole();
+    }
+
+    private function actingInTenantB(): void
+    {
+        $this->actingAs($this->adminB);
+        Filament::setTenant($this->organizationB);
+    }
+
+    private function grantInstallationRole(User $user, Role $role): void
+    {
+        $actor = User::factory()->create();
+        $actor->makeAdmin();
+        app(UserAdministrationService::class)->changeRole($actor, $user, $role);
+    }
+
+    private function compartmentIn(Organization $organization): Compartment
+    {
+        return Compartment::factory()
+            ->for(LockerBank::factory()->create(['organization_id' => $organization->id]))
+            ->create();
+    }
+
+    private function memberOf(Organization $organization): User
+    {
+        $user = User::factory()->withoutOrganization()->create();
+        app(OrganizationMembershipService::class)->addMember($organization, $user);
+
+        return $user;
+    }
+}

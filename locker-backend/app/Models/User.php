@@ -302,10 +302,11 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
             return $query;
         }
 
-        return $query->whereNotIn(
-            'id',
-            UserRole::query()->where('role', Role::Admin->value)->select('user_id')
-        );
+        // The same accounts as isAdminAnywhere(): installation admins and
+        // organization admins.
+        return $query
+            ->whereNotIn('id', UserRole::query()->where('role', Role::Admin->value)->select('user_id'))
+            ->whereNotIn('id', DB::table('organization_user')->where('role', OrganizationRole::Admin->value)->select('user_id'));
     }
 
     public static function adminRoleCount(): int

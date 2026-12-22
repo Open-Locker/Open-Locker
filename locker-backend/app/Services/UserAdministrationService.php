@@ -58,6 +58,29 @@ class UserAdministrationService
     }
 
     /**
+     * Whether the actor may change the account itself: the profile, the
+     * password, the email verification and the deletion. These reach every
+     * organization of the user. An installation role holds this right
+     * everywhere. An organization admin holds it only when they administer
+     * each organization of the user (ADR-0067 decision 20).
+     */
+    public function canManageAccount(User $actor, User $target): bool
+    {
+        if (! $this->canManageUser($actor, $target)) {
+            return false;
+        }
+
+        if ($actor->hasPermission(Permission::UsersManage)) {
+            return true;
+        }
+
+        $organizationIds = $target->organizations()->pluck('organizations.id')->map(static fn (mixed $id): int => (int) $id);
+
+        return $organizationIds->isNotEmpty()
+            && $organizationIds->diff($actor->administeredOrganizationIds())->isEmpty();
+    }
+
+    /**
      * Grant the admin role without the last-admin guard or an authorization
      * check; used for bootstrapping (first admin, seeding).
      */
@@ -151,7 +174,7 @@ class UserAdministrationService
         $targets = collect($targets);
 
         foreach ($targets as $target) {
-            $this->ensureCanManageUser($actor, $target);
+            $this->ensureCanManageAccount($actor, $target);
         }
 
         return $this->lastAdminGuard->attempt(function () use ($targets): void {
@@ -168,7 +191,7 @@ class UserAdministrationService
      */
     public function sendPasswordResetLink(User $actor, User $target): string
     {
-        $this->ensureCanManageUser($actor, $target);
+        $this->ensureCanManageAccount($actor, $target);
 
         return $target->sendAdminPasswordResetLink();
     }
@@ -178,7 +201,7 @@ class UserAdministrationService
      */
     public function sendVerificationEmail(User $actor, User $target): bool
     {
-        $this->ensureCanManageUser($actor, $target);
+        $this->ensureCanManageAccount($actor, $target);
 
         return $target->sendAdminVerificationEmail();
     }
@@ -186,12 +209,12 @@ class UserAdministrationService
     /**
      * @throws AuthorizationException
      */
-    public function ensureCanManageUser(User $actor, User $target): void
+    public function ensureCanManageAccount(User $actor, User $target): void
     {
         throw_unless(
-            $this->canManageUser($actor, $target),
+            $this->canManageAccount($actor, $target),
             AuthorizationException::class,
-            'You are not allowed to manage this user.'
+            'You are not allowed to change this account.'
         );
     }
 
