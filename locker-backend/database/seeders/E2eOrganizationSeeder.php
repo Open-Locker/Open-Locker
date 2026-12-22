@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use App\Aggregates\CompartmentAccessAggregate;
 use App\Models\Compartment;
 use App\Models\LockerBank;
 use App\Models\Organization;
@@ -20,6 +21,11 @@ use RuntimeException;
  * A member of organization B has grants on a compartment of B and on a
  * compartment of the default organization. The app must show only the bank
  * of B (ADR-0067 decision 4). The seeder runs once; later runs change nothing.
+ *
+ * Since #489, CompartmentAccessService refuses the grant in the default
+ * organization. Old events and rows can still hold such a grant, so the
+ * seeder records it through the aggregate, and the flow proves that the app
+ * hides it.
  */
 class E2eOrganizationSeeder extends Seeder
 {
@@ -53,9 +59,17 @@ class E2eOrganizationSeeder extends Seeder
         $bankOfA = LockerBank::factory()->create(['name' => self::BANK_OF_A, 'organization_id' => $organizationA->id]);
         $bankOfB = LockerBank::factory()->create(['name' => self::BANK_OF_B, 'organization_id' => $organizationB->id]);
 
-        $access = app(CompartmentAccessService::class);
-        $access->grantAccess($member, Compartment::factory()->for($bankOfA)->create(['number' => 1]), actor: $operator);
-        $access->grantAccess($member, Compartment::factory()->for($bankOfB)->create(['number' => 1]), actor: $operator);
+        $compartmentOfA = Compartment::factory()->for($bankOfA)->create(['number' => 1]);
+        CompartmentAccessAggregate::retrieve(CompartmentAccessAggregate::aggregateUuidFor($member->id, (string) $compartmentOfA->id))
+            ->grantAccess(
+                userId: $member->id,
+                actorUserId: $operator->id,
+                compartmentUuid: (string) $compartmentOfA->id,
+                grantedAt: now(),
+                organizationId: $organizationA->id,
+            )
+            ->persist();
+        app(CompartmentAccessService::class)->grantAccess($member, Compartment::factory()->for($bankOfB)->create(['number' => 1]), actor: $operator);
 
         $terms = app(TermsService::class);
         if ($terms->activeVersion() !== null) {
