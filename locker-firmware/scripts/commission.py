@@ -64,7 +64,9 @@ PROFILE = pathlib.Path.home() / ".openlocker.json"
 # USB: the device refuses longer lines (LC_CONSOLE_LINE_MAX).
 LINE_MAX = 1024
 CONFIGURE_REPLY_TIMEOUT_S = 20
-CH9102 = (0x1A86, 0x55D4)  # the board's USB-serial chip
+# The USB-serial chips of the bench boards. The ESP32-S3 board also shows the chip's
+# native USB port (303A:1001); the console is not there, so it is not in this list.
+BOARD_CHIPS = {(0x1A86, 0x55D4): "CH9102", (0x1A86, 0x55D3): "CH343"}
 
 # Setup network.
 OL_CONFIG_VERSION = 1
@@ -355,7 +357,7 @@ def board_ports():
     """The serial ports of plugged-in boards, found by their USB-serial chip."""
     from serial.tools import list_ports  # pyserial
 
-    return [port.device for port in list_ports.comports() if (port.vid, port.pid) == CH9102]
+    return [port.device for port in list_ports.comports() if (port.vid, port.pid) in BOARD_CHIPS]
 
 
 # ---- Setup network ----
@@ -607,7 +609,7 @@ def pick_port(terminal, console):
         return ports[0]
     if ports:
         return terminal.choose("Several boards are plugged in. Which one?", ports)
-    console.write("No board found (no CH9102 USB-serial chip). Plug it in, or name the port: --usb COM3\n", "error")
+    console.write(f"No board found (no {' or '.join(BOARD_CHIPS.values())} USB-serial chip). Plug it in, or name the port: --usb COM3\n", "error")
     return None
 
 

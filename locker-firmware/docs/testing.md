@@ -369,6 +369,16 @@ Host suite `test_console_protocol`:
 | --- | --- |
 | S6-H14 | A production build has no `configure`, `unlock`, `command` or `reset-network`: the console answers them like any unknown word |
 
+### ESP32-S3 (S7)
+
+Host suite `test_button`, and `scripts/test_commission.py` for S7-H03:
+
+| ID | Test |
+| --- | --- |
+| S7-H01 | The ESP32-S3 pin check refuses every strapping, USB, flash, PSRAM, console, RS485 and missing pin, and no other |
+| S7-H02 | The default RS485 pins are accepted on both chips, and a flash or PSRAM pin is refused |
+| S7-H03 | The setup tool finds a CH9102 and a CH343 board, and does not take the native USB port of the ESP32-S3 for a console |
+
 ## Hardware acceptance
 
 Everything that needs the real board, converter, panel, lock, Wi-Fi or broker

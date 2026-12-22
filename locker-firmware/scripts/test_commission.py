@@ -22,7 +22,7 @@ import re
 import unittest
 from unittest import mock
 
-from commission import UsbLink, broker_address, commission, parse_reply, ssid_from_netsh
+from commission import UsbLink, board_ports, broker_address, commission, parse_reply, ssid_from_netsh
 
 ANSWERS = {
     "ssid": "workshop-network",
@@ -247,6 +247,18 @@ class CommissionTest(unittest.TestCase):
         self.assertEqual(parse_reply("ok saved"), {"status": "saved"})
         self.assertEqual(parse_reply("error invalid_settings"), {"status": "invalid_settings"})
         self.assertEqual(parse_reply("error"), {"status": "error"})
+
+    def test_S7_H03_the_tool_finds_the_console_port_of_both_boards(self):
+        ports = [
+            mock.Mock(device="d1-mini", vid=0x1A86, pid=0x55D4),
+            mock.Mock(device="s3-console", vid=0x1A86, pid=0x55D3),
+            mock.Mock(device="s3-native-usb", vid=0x303A, pid=0x1001),
+            mock.Mock(device="mouse", vid=None, pid=None),
+        ]
+        list_ports = mock.Mock(comports=lambda: ports)
+        modules = {"serial": mock.Mock(), "serial.tools": mock.Mock(list_ports=list_ports)}
+        with mock.patch.dict("sys.modules", modules):
+            self.assertEqual(board_ports(), ["d1-mini", "s3-console"])
 
 
 if __name__ == "__main__":

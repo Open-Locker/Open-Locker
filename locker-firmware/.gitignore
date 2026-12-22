@@ -2,6 +2,8 @@ build/
 sdkconfig
 sdkconfig.*
 !sdkconfig.defaults
+!sdkconfig.defaults.esp32s3
+!sdkconfig.simpanel
 !sdkconfig.dev
 !sdkconfig.production
 __pycache__/

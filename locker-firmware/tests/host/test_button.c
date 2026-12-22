@@ -219,7 +219,7 @@ void test_S6_H25_a_refused_reset_is_offered_again_for_2_seconds_then_reported(vo
 /* Beyond the catalogue: the pin check the build uses. */
 void test_the_pin_check_rejects_strapping_flash_input_only_console_and_rs485_pins(void)
 {
-#define REJECTED(pin) LC_BUTTON_PIN_REJECTED(pin, 17, 16, 1, 3)
+#define REJECTED(pin) LC_BUTTON_PIN_REJECTED(ESP32, pin, 17, 16, 1, 3)
     static const int rejected[] = {-1, 0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17,
                                    20, 24, 28, 29, 30, 31, 34, 35, 36, 39, 40};
     static const int usable[] = {4, 13, 14, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33};
@@ -231,11 +231,38 @@ void test_the_pin_check_rejects_strapping_flash_input_only_console_and_rs485_pin
         TEST_ASSERT_FALSE_MESSAGE(REJECTED(usable[i]), "a usable pin was rejected");
     }
     /* The configured console pins count too. */
-    TEST_ASSERT_TRUE(LC_BUTTON_PIN_REJECTED(25, 17, 16, 25, 26));
-    TEST_ASSERT_TRUE(LC_BUTTON_PIN_REJECTED(26, 17, 16, 25, 26));
+    TEST_ASSERT_TRUE(LC_BUTTON_PIN_REJECTED(ESP32, 25, 17, 16, 25, 26));
+    TEST_ASSERT_TRUE(LC_BUTTON_PIN_REJECTED(ESP32, 26, 17, 16, 25, 26));
     /* The default pin is fine with the default wiring. */
     TEST_ASSERT_FALSE(REJECTED(4));
 #undef REJECTED
+}
+
+/* Every GPIO of the ESP32-S3, so a pin added to neither list is noticed. */
+void test_S7_H01_the_esp32s3_pin_check_rejects_the_pins_the_chip_uses(void)
+{
+#define REJECTED(pin) LC_BUTTON_PIN_REJECTED(ESP32S3, pin, 17, 16, 43, 44)
+    static const int usable[] = {1,  2,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13, 14,
+                                 15, 18, 21, 38, 39, 40, 41, 42, 47, 48};
+
+    for (int pin = -1; pin <= 49; ++pin) {
+        bool expected = true;
+        for (unsigned i = 0; i < sizeof(usable) / sizeof(usable[0]); ++i) {
+            expected = expected && usable[i] != pin;
+        }
+        TEST_ASSERT_EQUAL_MESSAGE(expected, REJECTED(pin), "wrong answer for an ESP32-S3 pin");
+    }
+#undef REJECTED
+}
+
+/* The RS485 line has no pull-up need: an input-only ESP32 pin is a good RX. */
+void test_S7_H02_the_rs485_pin_check_keeps_the_default_wiring_on_both_chips(void)
+{
+    TEST_ASSERT_FALSE(LC_PIN_RESERVED_ESP32(17) || LC_PIN_RESERVED_ESP32(16));
+    TEST_ASSERT_FALSE(LC_PIN_RESERVED_ESP32S3(17) || LC_PIN_RESERVED_ESP32S3(16));
+    TEST_ASSERT_FALSE(LC_PIN_RESERVED_ESP32(34));
+    TEST_ASSERT_TRUE(LC_PIN_RESERVED_ESP32(6));
+    TEST_ASSERT_TRUE(LC_PIN_RESERVED_ESP32S3(35));
 }
 
 int main(void)
@@ -251,5 +278,7 @@ int main(void)
     RUN_TEST(test_S6_H23_bounce_under_50_ms_is_ignored);
     RUN_TEST(test_the_pin_check_rejects_strapping_flash_input_only_console_and_rs485_pins);
     RUN_TEST(test_S6_H25_a_refused_reset_is_offered_again_for_2_seconds_then_reported);
+    RUN_TEST(test_S7_H01_the_esp32s3_pin_check_rejects_the_pins_the_chip_uses);
+    RUN_TEST(test_S7_H02_the_rs485_pin_check_keeps_the_default_wiring_on_both_chips);
     return UNITY_END();
 }

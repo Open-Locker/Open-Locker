@@ -66,7 +66,8 @@ static bool provisioning_state(void *ctx, bool *enrolled, bool *pending, bool *c
 static bool memory(void *ctx, uint32_t *min_free_heap, uint32_t *owner_stack)
 {
     (void)ctx;
-    *min_free_heap = (uint32_t)heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT);
+    /* Internal RAM only: free PSRAM would hide that the network stack runs out. */
+    *min_free_heap = (uint32_t)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     return owner_stack_free(owner_stack);
 }
 

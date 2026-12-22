@@ -1,0 +1,21 @@
+# Added by ESP-IDF to sdkconfig.defaults when the target is esp32s3 (ADR-0091).
+CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_esp32s3.csv"
+
+# The 8 MB Octal PSRAM of an R8 module. ECC takes 1/16 of it and raises the
+# module's temperature limit from 65 to 85 degrees C.
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+CONFIG_SPIRAM_ECC_ENABLE=y
+# A module without PSRAM, or with a broken one, still starts and opens doors.
+CONFIG_SPIRAM_IGNORE_NOTFOUND=y
+# malloc() takes a block above 4 KiB from PSRAM and falls back to internal RAM.
+# The large TLS buffers move out this way. Task stacks stay internal.
+CONFIG_SPIRAM_USE_MALLOC=y
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=4096
+CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL=32768
+CONFIG_MBEDTLS_DEFAULT_MEM_ALLOC=y
+
+# The console is UART 0, as on the ESP32. The native USB port stays silent.
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y

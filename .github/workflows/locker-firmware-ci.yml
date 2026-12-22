@@ -62,6 +62,15 @@ jobs:
           target: esp32
           path: locker-firmware
 
+      # Its own build folder and sdkconfig: the values of the other chip must not leak in (ADR-0091).
+      - name: Build the firmware for the ESP32-S3
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v6.1
+          target: esp32s3
+          path: locker-firmware
+          command: idf.py -B build/esp32s3 -D SDKCONFIG=build/esp32s3/sdkconfig build
+
       # The ESP-IDF adapters on the Linux target, against CMock mocks of the SDK. After the firmware
       # build: the mqtt mock takes its header from the firmware's resolved managed_components/.
       - name: Run the IDF host tests
@@ -75,5 +84,7 @@ jobs:
       # The default build is the release configuration: plain MQTT must stay out (ADR-0072).
       - name: Check plain MQTT is off in the default build
         run: |
-          test -f sdkconfig
-          ! grep -q '^CONFIG_LC_ALLOW_PLAINTEXT_MQTT=y' sdkconfig
+          for config in sdkconfig build/esp32s3/sdkconfig; do
+            test -f "$config"
+            if grep -q '^CONFIG_LC_ALLOW_PLAINTEXT_MQTT=y' "$config"; then exit 1; fi
+          done
