@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Filament\Resources\GroupResource\RelationManagers;
 
 use App\Enums\Permission;
-use App\Exceptions\OrganizationMismatchException;
 use App\Filament\Support\AccessPickerOptions;
 use App\Models\Group;
 use App\Models\User;
@@ -77,18 +76,14 @@ class MembersRelationManager extends RelationManager
                             ->whereIn('id', $data['user_ids'])
                             ->get();
 
-                        try {
-                            foreach ($users as $user) {
-                                $service->addUser(
-                                    group: $group,
-                                    user: $user,
-                                    expiresAt: $expiresAt,
-                                    actor: $actor,
-                                );
-                            }
-                        } catch (OrganizationMismatchException $exception) {
-                            AccessPickerOptions::notifyRefusedGrant($exception);
-                        }
+                        AccessPickerOptions::grantEach($users, function (User $user) use ($service, $group, $expiresAt, $actor): void {
+                            $service->addUser(
+                                group: $group,
+                                user: $user,
+                                expiresAt: $expiresAt,
+                                actor: $actor,
+                            );
+                        });
 
                         $this->resetTable();
                     }),

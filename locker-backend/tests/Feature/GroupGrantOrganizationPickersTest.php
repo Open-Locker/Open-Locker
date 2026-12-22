@@ -22,8 +22,10 @@ use App\Services\CompartmentAccessService;
 use App\Services\GroupAccessService;
 use App\Services\OrganizationMembershipService;
 use Filament\Actions\Testing\TestAction;
+use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -114,7 +116,8 @@ class GroupGrantOrganizationPickersTest extends TestCase
     /**
      * The picker checks the organization when the form is sent. A membership
      * can still end before the service runs. The service then refuses the
-     * grant, and the action shows a danger notification, not an error page.
+     * grant. The action grants the other picked records and names the
+     * refused one in a danger notification, not an error page.
      *
      * @return iterable<string, array{0: string}>
      */
@@ -128,21 +131,26 @@ class GroupGrantOrganizationPickersTest extends TestCase
     }
 
     #[DataProvider('grantActions')]
-    public function test_a_refused_grant_shows_a_danger_notification(string $case): void
+    public function test_a_refused_grant_is_named_and_the_others_are_granted(string $case): void
     {
         $group = $this->groupIn($this->organizationB);
         $compartment = $this->compartmentIn($this->organizationB);
         $member = $this->memberOf($this->organizationB);
+        $refusedGroup = Group::query()->findOrFail(app(GroupAccessService::class)->createGroup('Refused team', actor: $this->admin, organization: $this->organizationB)->id);
+        $refusedCompartment = $this->compartmentIn($this->organizationB);
+        $refusedMember = $this->memberOf($this->organizationB);
 
-        [$relationManager, $ownerRecord, $pageClass, $field, $value, $service, $method] = match ($case) {
-            'groupCompartment' => [GroupCompartmentAccessesRelationManager::class, $group, EditGroup::class, 'compartment_ids', (string) $compartment->id, GroupAccessService::class, 'grantCompartmentAccess'],
-            'groupMember' => [MembersRelationManager::class, $group, EditGroup::class, 'user_ids', (string) $member->id, GroupAccessService::class, 'addUser'],
-            'compartmentGroup' => [GroupAccessesRelationManager::class, $compartment, ViewCompartment::class, 'group_ids', (string) $group->id, GroupAccessService::class, 'grantCompartmentAccess'],
-            'compartmentUser' => [UserAccessesRelationManager::class, $compartment, ViewCompartment::class, 'user_ids', (string) $member->id, CompartmentAccessService::class, 'grantAccess'],
-            'userCompartment' => [UserCompartmentAccessesRelationManager::class, $member, EditUser::class, 'compartment_ids', (string) $compartment->id, CompartmentAccessService::class, 'grantAccess'],
+        [$relationManager, $ownerRecord, $pageClass, $field, $granted, $refused, $refusedLabel, $service, $method] = match ($case) {
+            'groupCompartment' => [GroupCompartmentAccessesRelationManager::class, $group, EditGroup::class, 'compartment_ids', $compartment, $refusedCompartment, $refusedCompartment->lockerBank->name.' / #1', GroupAccessService::class, 'grantCompartmentAccess'],
+            'groupMember' => [MembersRelationManager::class, $group, EditGroup::class, 'user_ids', $member, $refusedMember, $refusedMember->fullName().' ('.$refusedMember->email.')', GroupAccessService::class, 'addUser'],
+            'compartmentGroup' => [GroupAccessesRelationManager::class, $compartment, ViewCompartment::class, 'group_ids', $group, $refusedGroup, 'Refused team', GroupAccessService::class, 'grantCompartmentAccess'],
+            'compartmentUser' => [UserAccessesRelationManager::class, $compartment, ViewCompartment::class, 'user_ids', $member, $refusedMember, $refusedMember->fullName().' ('.$refusedMember->email.')', CompartmentAccessService::class, 'grantAccess'],
+            'userCompartment' => [UserCompartmentAccessesRelationManager::class, $member, EditUser::class, 'compartment_ids', $compartment, $refusedCompartment, $refusedCompartment->lockerBank->name.' / #1', CompartmentAccessService::class, 'grantAccess'],
         };
-        $this->partialMock($service, function (MockInterface $mock) use ($method): void {
-            $mock->shouldReceive($method)->andThrow(OrganizationMismatchException::userNotMemberOfGroupOrganization());
+        $isRefused = fn (mixed ...$arguments): bool => collect($arguments)->contains(fn (mixed $argument): bool => $argument instanceof Model && $argument->is($refused));
+        $this->partialMock($service, function (MockInterface $mock) use ($method, $isRefused): void {
+            $mock->shouldReceive($method)->withArgs($isRefused)->andThrow(OrganizationMismatchException::userNotMemberOfGroupOrganization());
+            $mock->shouldReceive($method)->withArgs(fn (mixed ...$arguments): bool => ! $isRefused(...$arguments))->passthru();
         });
 
         Livewire::actingAs($this->admin)
@@ -150,9 +158,19 @@ class GroupGrantOrganizationPickersTest extends TestCase
                 'ownerRecord' => $ownerRecord,
                 'pageClass' => $pageClass,
             ])
-            ->callAction(TestAction::make($case === 'groupMember' ? 'addMember' : 'grantAccess')->table(), data: [$field => [$value]])
+            ->callAction(TestAction::make($case === 'groupMember' ? 'addMember' : 'grantAccess')->table(), data: [
+                $field => [(string) $refused->getKey(), (string) $granted->getKey()],
+            ])
             ->assertHasNoActionErrors()
-            ->assertNotified(__('Access not granted'));
+            ->assertNotified(Notification::make()
+                ->title(__('Access not granted'))
+                ->body(__('Not granted: :records. :reason', [
+                    'records' => $refusedLabel,
+                    'reason' => __('The user is not a member of the organization of the group.'),
+                ]))
+                ->danger());
+
+        $this->assertSame(1, DB::table('compartment_accesses')->count() + DB::table('group_compartment_accesses')->count() + DB::table('group_user')->count());
     }
 
     /**

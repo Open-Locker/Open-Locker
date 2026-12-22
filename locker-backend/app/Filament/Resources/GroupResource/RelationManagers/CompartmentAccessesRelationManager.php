@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Filament\Resources\GroupResource\RelationManagers;
 
 use App\Enums\Permission;
-use App\Exceptions\OrganizationMismatchException;
 use App\Filament\Support\AccessPickerOptions;
 use App\Models\Compartment;
 use App\Models\Group;
@@ -92,19 +91,15 @@ class CompartmentAccessesRelationManager extends RelationManager
                             ->whereIn('id', $data['compartment_ids'])
                             ->get();
 
-                        try {
-                            foreach ($compartments as $compartment) {
-                                $service->grantCompartmentAccess(
-                                    group: $group,
-                                    compartment: $compartment,
-                                    expiresAt: $expiresAt,
-                                    notes: $data['notes'] ?? null,
-                                    actor: $actor,
-                                );
-                            }
-                        } catch (OrganizationMismatchException $exception) {
-                            AccessPickerOptions::notifyRefusedGrant($exception);
-                        }
+                        AccessPickerOptions::grantEach($compartments, function (Compartment $compartment) use ($service, $group, $expiresAt, $actor, $data): void {
+                            $service->grantCompartmentAccess(
+                                group: $group,
+                                compartment: $compartment,
+                                expiresAt: $expiresAt,
+                                notes: $data['notes'] ?? null,
+                                actor: $actor,
+                            );
+                        });
 
                         $this->resetTable();
                     }),
