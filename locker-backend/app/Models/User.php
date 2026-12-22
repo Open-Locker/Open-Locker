@@ -132,6 +132,11 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
         return $this->isAdmin() || $this->administeredOrganizationIds() !== [];
     }
 
+    public function isMemberOfOrganization(int $organizationId): bool
+    {
+        return $this->organizations()->whereKey($organizationId)->exists();
+    }
+
     public function isAdminOfOrganization(int $organizationId): bool
     {
         return in_array($organizationId, $this->administeredOrganizationIds(), true);
@@ -244,16 +249,6 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
 
         return $acceptedVersion !== null
             && $currentVersion === $acceptedVersion;
-    }
-
-    /**
-     * Check if the user currently has access to a compartment.
-     */
-    public function hasAccessToCompartment(Compartment $compartment): bool
-    {
-        return $this->activeCompartmentAccesses()
-            ->where('compartment_id', $compartment->id)
-            ->exists();
     }
 
     public function fullName(): string

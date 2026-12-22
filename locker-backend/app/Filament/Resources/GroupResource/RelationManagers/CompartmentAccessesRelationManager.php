@@ -91,7 +91,7 @@ class CompartmentAccessesRelationManager extends RelationManager
                             ->whereIn('id', $data['compartment_ids'])
                             ->get();
 
-                        foreach ($compartments as $compartment) {
+                        AccessPickerOptions::grantEach($compartments, function (Compartment $compartment) use ($service, $group, $expiresAt, $actor, $data): void {
                             $service->grantCompartmentAccess(
                                 group: $group,
                                 compartment: $compartment,
@@ -99,7 +99,7 @@ class CompartmentAccessesRelationManager extends RelationManager
                                 notes: $data['notes'] ?? null,
                                 actor: $actor,
                             );
-                        }
+                        });
 
                         $this->resetTable();
                     }),
@@ -143,16 +143,19 @@ class CompartmentAccessesRelationManager extends RelationManager
         $group = $this->getOwnerRecord();
 
         return AccessPickerOptions::compartments(
-            Compartment::query()->whereDoesntHave(
-                'groupAccesses',
-                fn (Builder $query): Builder => $query
-                    ->where('group_id', $group->id)
-                    ->whereNull('revoked_at')
-                    ->where(function (Builder $builder): void {
-                        $builder->whereNull('expires_at')
-                            ->orWhere('expires_at', '>', now());
-                    })
-            )
+            Compartment::query()
+                // #489: a group gets only compartments of its organization.
+                ->where('compartments.organization_id', $group->organization_id)
+                ->whereDoesntHave(
+                    'groupAccesses',
+                    fn (Builder $query): Builder => $query
+                        ->where('group_id', $group->id)
+                        ->whereNull('revoked_at')
+                        ->where(function (Builder $builder): void {
+                            $builder->whereNull('expires_at')
+                                ->orWhere('expires_at', '>', now());
+                        })
+                )
         );
     }
 

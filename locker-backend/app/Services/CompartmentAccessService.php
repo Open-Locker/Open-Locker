@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Aggregates\CompartmentAccessAggregate;
 use App\Aggregates\CompartmentOpenAggregate;
 use App\Enums\Permission;
+use App\Exceptions\OrganizationMismatchException;
 use App\Models\Compartment;
 use App\Models\CompartmentAccess;
 use App\Models\LockerBank;
@@ -14,6 +15,7 @@ use App\Models\User;
 use App\Models\UserGroupCompartmentAccess;
 use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
@@ -31,6 +33,10 @@ class CompartmentAccessService
     ): void {
         $actor = $this->ensureCanManageAccess($actor, $user);
 
+        if (! $user->isMemberOfOrganization($compartment->organization_id)) {
+            throw OrganizationMismatchException::userNotMemberOfCompartmentOrganization();
+        }
+
         $aggregateUuid = CompartmentAccessAggregate::aggregateUuidFor(
             userId: $user->id,
             compartmentUuid: (string) $compartment->id
@@ -43,7 +49,8 @@ class CompartmentAccessService
                 compartmentUuid: (string) $compartment->id,
                 grantedAt: now(),
                 expiresAt: $expiresAt,
-                notes: $notes
+                notes: $notes,
+                organizationId: $compartment->organization_id,
             )
             ->persist();
     }
@@ -62,7 +69,8 @@ class CompartmentAccessService
                 userId: $user->id,
                 actorUserId: $actor->id,
                 compartmentUuid: (string) $compartment->id,
-                revokedAt: now()
+                revokedAt: now(),
+                organizationId: $compartment->organization_id,
             )
             ->persist();
     }
@@ -97,14 +105,51 @@ class CompartmentAccessService
     }
 
     /**
+     * Users with active access, direct or through a group, to any of the
+     * given compartments. A grant counts only for a member of the
+     * organization of its compartment (ADR-0067 decision 4).
+     *
+     * @param  list<mixed>  $compartmentIds
+     * @return list<int>
+     */
+    public function userIdsWithActiveAccess(array $compartmentIds): array
+    {
+        $direct = CompartmentAccess::query()
+            ->whereIn('compartment_id', $compartmentIds)
+            ->active()
+            ->tap(fn (Builder $query) => $this->onlyMembersOfTheOwningOrganization($query))
+            ->pluck('user_id');
+
+        $throughGroups = UserGroupCompartmentAccess::query()
+            ->whereIn('compartment_id', $compartmentIds)
+            ->active()
+            ->tap(fn (Builder $query) => $this->onlyMembersOfTheOwningOrganization($query))
+            ->pluck('user_id');
+
+        return array_values(array_unique(array_map('intval', $direct->merge($throughGroups)->all())));
+    }
+
+    /**
+     * The query form of isInOrganizationOf().
+     *
+     * @param  Builder<CompartmentAccess>|Builder<UserGroupCompartmentAccess>  $query
+     */
+    private function onlyMembersOfTheOwningOrganization(Builder $query): void
+    {
+        $grantTable = $query->getModel()->getTable();
+
+        $query->whereHas('compartment.organization.members', function (Builder $members) use ($grantTable): void {
+            $members->whereColumn('organization_user.user_id', $grantTable.'.user_id');
+        });
+    }
+
+    /**
      * ADR-0067 decision 4: a grant counts only in an organization the user
      * belongs to.
      */
     private function isInOrganizationOf(User $user, Compartment $compartment): bool
     {
-        return $user->organizations()
-            ->whereKey($compartment->lockerBank()->value('organization_id'))
-            ->exists();
+        return $user->isMemberOfOrganization($compartment->organization_id);
     }
 
     /**

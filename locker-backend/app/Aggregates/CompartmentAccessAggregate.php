@@ -24,6 +24,7 @@ class CompartmentAccessAggregate extends TransactionalAggregateRoot
         CarbonInterface $grantedAt,
         ?CarbonInterface $expiresAt = null,
         ?string $notes = null,
+        ?int $organizationId = null,
     ): self {
         $this->recordThat(new CompartmentAccessGranted(
             userId: $userId,
@@ -32,6 +33,7 @@ class CompartmentAccessAggregate extends TransactionalAggregateRoot
             grantedAt: $grantedAt->toIso8601String(),
             expiresAt: $expiresAt?->toIso8601String(),
             notes: $notes,
+            organizationId: $organizationId,
         ));
 
         return $this;
@@ -39,15 +41,17 @@ class CompartmentAccessAggregate extends TransactionalAggregateRoot
 
     public function revokeAccess(
         int $userId,
-        int $actorUserId,
+        ?int $actorUserId,
         string $compartmentUuid,
         CarbonInterface $revokedAt,
+        ?int $organizationId = null,
     ): self {
         $this->recordThat(new CompartmentAccessRevoked(
             userId: $userId,
             actorUserId: $actorUserId,
             compartmentUuid: $compartmentUuid,
             revokedAt: $revokedAt->toIso8601String(),
+            organizationId: $organizationId,
         ));
 
         return $this;

@@ -14,7 +14,10 @@ class UserRemovedFromGroup extends ShouldBeStored
     public function __construct(
         public readonly string $groupUuid,
         public readonly int $userId,
-        public readonly int $actorUserId,
+        // Null when the system recorded the event, as the #489 migration does.
+        public readonly ?int $actorUserId,
         public readonly string $removedAt,
+        // ADR-0067 decision 7: null in events recorded before #489.
+        public readonly ?int $organizationId = null,
     ) {}
 }

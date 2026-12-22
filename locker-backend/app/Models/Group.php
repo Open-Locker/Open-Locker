@@ -13,6 +13,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property int $organization_id
+ */
 class Group extends Model
 {
     /** @use HasFactory<GroupFactory> */
@@ -20,6 +23,7 @@ class Group extends Model
 
     protected $fillable = [
         'id',
+        'organization_id',
         'name',
         'description',
         'created_by_user_id',

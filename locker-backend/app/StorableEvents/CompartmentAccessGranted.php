@@ -18,5 +18,7 @@ class CompartmentAccessGranted extends ShouldBeStored
         public readonly string $grantedAt,
         public readonly ?string $expiresAt = null,
         public readonly ?string $notes = null,
+        // ADR-0067 decision 7: null in events recorded before #489.
+        public readonly ?int $organizationId = null,
     ) {}
 }

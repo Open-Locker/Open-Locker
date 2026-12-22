@@ -124,7 +124,7 @@ class CompartmentAccessesRelationManager extends RelationManager
                             ->whereIn('id', $data['compartment_ids'])
                             ->get();
 
-                        foreach ($compartments as $compartment) {
+                        AccessPickerOptions::grantEach($compartments, function (Compartment $compartment) use ($service, $user, $expiresAt, $actor, $data): void {
                             $service->grantAccess(
                                 user: $user,
                                 compartment: $compartment,
@@ -132,7 +132,7 @@ class CompartmentAccessesRelationManager extends RelationManager
                                 notes: $data['notes'] ?? null,
                                 actor: $actor
                             );
-                        }
+                        });
 
                         $this->resetTable();
                     }),
@@ -176,10 +176,13 @@ class CompartmentAccessesRelationManager extends RelationManager
         $user = $this->getOwnerRecord();
 
         return AccessPickerOptions::compartments(
-            Compartment::query()->whereDoesntHave(
-                'activeAccesses',
-                fn (Builder $query): Builder => $query->where('user_id', $user->id)
-            )
+            Compartment::query()
+                // #489: only compartments of the organizations of the user.
+                ->whereIn('compartments.organization_id', $user->organizations()->select('organizations.id'))
+                ->whereDoesntHave(
+                    'activeAccesses',
+                    fn (Builder $query): Builder => $query->where('user_id', $user->id)
+                )
         );
     }
 

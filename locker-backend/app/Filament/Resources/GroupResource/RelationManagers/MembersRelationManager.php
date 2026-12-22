@@ -15,6 +15,7 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class MembersRelationManager extends RelationManager
@@ -75,14 +76,14 @@ class MembersRelationManager extends RelationManager
                             ->whereIn('id', $data['user_ids'])
                             ->get();
 
-                        foreach ($users as $user) {
+                        AccessPickerOptions::grantEach($users, function (User $user) use ($service, $group, $expiresAt, $actor): void {
                             $service->addUser(
                                 group: $group,
                                 user: $user,
                                 expiresAt: $expiresAt,
                                 actor: $actor,
                             );
-                        }
+                        });
 
                         $this->resetTable();
                     }),
@@ -132,6 +133,8 @@ class MembersRelationManager extends RelationManager
                 // same restriction as a direct grant (#254).
                 ->manageableBy(Filament::auth()->user())
                 ->whereNotIn('id', $activeMemberIds)
+                // #489: only members of the organization of the group.
+                ->whereHas('organizations', fn (Builder $query): Builder => $query->whereKey($group->organization_id))
         );
     }
 

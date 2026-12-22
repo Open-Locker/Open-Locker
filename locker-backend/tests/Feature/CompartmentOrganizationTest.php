@@ -66,9 +66,13 @@ class CompartmentOrganizationTest extends TestCase
         $compartmentOfB = $this->compartmentOfB();
         $compartmentOfDefault = Compartment::factory()->create();
         $migration = require database_path('migrations/2026_12_21_000001_add_organization_id_to_compartments_table.php');
+        // The grant migration depends on this column; roll it back first.
+        $grantMigration = require database_path('migrations/2026_12_22_000001_add_organization_id_to_groups_and_grants.php');
 
+        $grantMigration->down();
         $migration->down();
         $migration->up();
+        $grantMigration->up();
 
         $this->assertDatabaseHas('compartments', ['id' => $compartmentOfB->id, 'organization_id' => $this->organizationB->id]);
         $this->assertDatabaseHas('compartments', ['id' => $compartmentOfDefault->id, 'organization_id' => $this->defaultOrganization()->id]);

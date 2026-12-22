@@ -27,6 +27,7 @@ class GroupAggregate extends TransactionalAggregateRoot
         ?string $description,
         int $actorUserId,
         CarbonInterface $createdAt,
+        ?int $organizationId = null,
     ): self {
         $this->recordThat(new GroupCreated(
             groupUuid: $groupUuid,
@@ -34,6 +35,7 @@ class GroupAggregate extends TransactionalAggregateRoot
             description: $description,
             actorUserId: $actorUserId,
             createdAt: $createdAt->toIso8601String(),
+            organizationId: $organizationId,
         ));
 
         return $this;
@@ -45,6 +47,7 @@ class GroupAggregate extends TransactionalAggregateRoot
         int $actorUserId,
         CarbonInterface $addedAt,
         ?CarbonInterface $expiresAt = null,
+        ?int $organizationId = null,
     ): self {
         $this->ensureNotArchived();
 
@@ -54,6 +57,7 @@ class GroupAggregate extends TransactionalAggregateRoot
             actorUserId: $actorUserId,
             addedAt: $addedAt->toIso8601String(),
             expiresAt: $expiresAt?->toIso8601String(),
+            organizationId: $organizationId,
         ));
 
         return $this;
@@ -62,14 +66,16 @@ class GroupAggregate extends TransactionalAggregateRoot
     public function removeUser(
         string $groupUuid,
         int $userId,
-        int $actorUserId,
+        ?int $actorUserId,
         CarbonInterface $removedAt,
+        ?int $organizationId = null,
     ): self {
         $this->recordThat(new UserRemovedFromGroup(
             groupUuid: $groupUuid,
             userId: $userId,
             actorUserId: $actorUserId,
             removedAt: $removedAt->toIso8601String(),
+            organizationId: $organizationId,
         ));
 
         return $this;
@@ -82,6 +88,7 @@ class GroupAggregate extends TransactionalAggregateRoot
         CarbonInterface $grantedAt,
         ?CarbonInterface $expiresAt = null,
         ?string $notes = null,
+        ?int $organizationId = null,
     ): self {
         $this->ensureNotArchived();
 
@@ -92,6 +99,7 @@ class GroupAggregate extends TransactionalAggregateRoot
             grantedAt: $grantedAt->toIso8601String(),
             expiresAt: $expiresAt?->toIso8601String(),
             notes: $notes,
+            organizationId: $organizationId,
         ));
 
         return $this;
@@ -101,6 +109,7 @@ class GroupAggregate extends TransactionalAggregateRoot
         string $groupUuid,
         int $actorUserId,
         CarbonInterface $archivedAt,
+        ?int $organizationId = null,
     ): self {
         if ($this->archived) {
             return $this;
@@ -110,6 +119,7 @@ class GroupAggregate extends TransactionalAggregateRoot
             groupUuid: $groupUuid,
             actorUserId: $actorUserId,
             archivedAt: $archivedAt->toIso8601String(),
+            organizationId: $organizationId,
         ));
 
         return $this;
@@ -123,14 +133,16 @@ class GroupAggregate extends TransactionalAggregateRoot
     public function revokeCompartmentAccess(
         string $groupUuid,
         string $compartmentUuid,
-        int $actorUserId,
+        ?int $actorUserId,
         CarbonInterface $revokedAt,
+        ?int $organizationId = null,
     ): self {
         $this->recordThat(new GroupCompartmentAccessRevoked(
             groupUuid: $groupUuid,
             compartmentUuid: $compartmentUuid,
             actorUserId: $actorUserId,
             revokedAt: $revokedAt->toIso8601String(),
+            organizationId: $organizationId,
         ));
 
         return $this;

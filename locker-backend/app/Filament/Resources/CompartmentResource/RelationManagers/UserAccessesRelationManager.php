@@ -90,7 +90,7 @@ class UserAccessesRelationManager extends RelationManager
                             ->whereIn('id', $data['user_ids'])
                             ->get();
 
-                        foreach ($users as $user) {
+                        AccessPickerOptions::grantEach($users, function (User $user) use ($service, $compartment, $expiresAt, $actor, $data): void {
                             $service->grantAccess(
                                 user: $user,
                                 compartment: $compartment,
@@ -98,7 +98,7 @@ class UserAccessesRelationManager extends RelationManager
                                 notes: $data['notes'] ?? null,
                                 actor: $actor,
                             );
-                        }
+                        });
 
                         $this->resetTable();
                     }),
@@ -146,6 +146,8 @@ class UserAccessesRelationManager extends RelationManager
                 // The service refuses an admin target for anyone without
                 // roles.manage, so do not offer one (#254).
                 ->manageableBy(Filament::auth()->user())
+                // #489: only members of the organization of the compartment.
+                ->whereHas('organizations', fn (Builder $query): Builder => $query->whereKey($compartment->organization_id))
                 ->whereDoesntHave(
                     'activeCompartmentAccesses',
                     fn (Builder $query): Builder => $query->where('compartment_id', $compartment->id)

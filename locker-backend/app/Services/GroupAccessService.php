@@ -6,8 +6,11 @@ namespace App\Services;
 
 use App\Aggregates\GroupAggregate;
 use App\Enums\Permission;
+use App\Exceptions\MissingOrganizationContextException;
+use App\Exceptions\OrganizationMismatchException;
 use App\Models\Compartment;
 use App\Models\Group;
+use App\Models\Organization;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -17,9 +20,18 @@ use LogicException;
 
 class GroupAccessService
 {
-    public function createGroup(string $name, ?string $description = null, ?User $actor = null): Group
+    public function __construct(private readonly OrganizationContext $organizationContext) {}
+
+    /**
+     * The group belongs to the given organization, or else to the context
+     * organization (ADR-0067 decision 11).
+     *
+     * @throws MissingOrganizationContextException
+     */
+    public function createGroup(string $name, ?string $description = null, ?User $actor = null, ?Organization $organization = null): Group
     {
         $actor = $this->ensureCanManageAccess($actor);
+        $organization ??= $this->organizationContext->require();
 
         $groupUuid = (string) Str::uuid();
 
@@ -30,6 +42,7 @@ class GroupAccessService
                 description: $description,
                 actorUserId: $actor->id,
                 createdAt: now(),
+                organizationId: $organization->id,
             )
             ->persist();
 
@@ -38,6 +51,7 @@ class GroupAccessService
         // on the projection having completed yet.
         $group = new Group([
             'id' => $groupUuid,
+            'organization_id' => $organization->id,
             'name' => $name,
             'description' => $description,
             'created_by_user_id' => $actor->id,
@@ -52,6 +66,10 @@ class GroupAccessService
         $actor = $this->ensureCanManageAccess($actor, $user);
         $this->ensureGroupIsActive($group);
 
+        if (! $user->isMemberOfOrganization($group->organization_id)) {
+            throw OrganizationMismatchException::userNotMemberOfGroupOrganization();
+        }
+
         GroupAggregate::retrieve((string) $group->id)
             ->addUser(
                 groupUuid: (string) $group->id,
@@ -59,6 +77,7 @@ class GroupAccessService
                 actorUserId: $actor->id,
                 addedAt: now(),
                 expiresAt: $expiresAt,
+                organizationId: $group->organization_id,
             )
             ->persist();
     }
@@ -75,6 +94,7 @@ class GroupAccessService
                 userId: $user->id,
                 actorUserId: $actor->id,
                 removedAt: now(),
+                organizationId: $group->organization_id,
             )
             ->persist();
     }
@@ -89,6 +109,10 @@ class GroupAccessService
         $actor = $this->ensureCanManageAccess($actor);
         $this->ensureGroupIsActive($group);
 
+        if ((int) $compartment->organization_id !== (int) $group->organization_id) {
+            throw OrganizationMismatchException::compartmentOfAnotherOrganizationThanGroup();
+        }
+
         GroupAggregate::retrieve((string) $group->id)
             ->grantCompartmentAccess(
                 groupUuid: (string) $group->id,
@@ -97,6 +121,7 @@ class GroupAccessService
                 grantedAt: now(),
                 expiresAt: $expiresAt,
                 notes: $notes,
+                organizationId: $group->organization_id,
             )
             ->persist();
     }
@@ -111,6 +136,7 @@ class GroupAccessService
                 compartmentUuid: (string) $compartment->id,
                 actorUserId: $actor->id,
                 revokedAt: now(),
+                organizationId: $group->organization_id,
             )
             ->persist();
     }
@@ -134,6 +160,7 @@ class GroupAccessService
                 groupUuid: (string) $group->id,
                 actorUserId: $actor->id,
                 archivedAt: now(),
+                organizationId: $group->organization_id,
             )
             ->persist();
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Support;
 
+use App\Exceptions\OrganizationMismatchException;
 use App\Models\Compartment;
 use App\Models\Group;
 use App\Models\User;
@@ -12,6 +13,7 @@ use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Text;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -84,6 +86,57 @@ final class AccessPickerOptions
         }
 
         return $fields;
+    }
+
+    /**
+     * Grant each picked record. The picker offers only records of the right
+     * organization, but a membership can end between the form check and the
+     * grant. The service then refuses that record (#489). The other records
+     * are still granted, and a danger notification names the refused ones.
+     *
+     * @template TRecord of Compartment|Group|User
+     *
+     * @param  iterable<TRecord>  $records
+     * @param  Closure(TRecord): void  $grant
+     */
+    public static function grantEach(iterable $records, Closure $grant): void
+    {
+        $refused = [];
+        $reason = null;
+
+        foreach ($records as $record) {
+            try {
+                $grant($record);
+            } catch (OrganizationMismatchException $exception) {
+                $refused[] = self::label($record);
+                $reason ??= $exception->getMessage();
+            }
+        }
+
+        if ($refused === []) {
+            return;
+        }
+
+        Notification::make()
+            ->title(__('Access not granted'))
+            ->body(__('Not granted: :records. :reason', [
+                'records' => implode('; ', $refused),
+                'reason' => __((string) $reason),
+            ]))
+            ->danger()
+            ->send();
+    }
+
+    /**
+     * The label of a record as the pickers show it.
+     */
+    private static function label(Compartment|Group|User $record): string
+    {
+        return match (true) {
+            $record instanceof Compartment => sprintf('%s / #%d', $record->loadMissing('lockerBank')->lockerBank->name ?? __('Unknown'), (int) $record->number),
+            $record instanceof User => sprintf('%s (%s)', $record->fullName(), $record->email),
+            $record instanceof Group => $record->name,
+        };
     }
 
     /**

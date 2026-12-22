@@ -90,7 +90,7 @@ class GroupAccessesRelationManager extends RelationManager
                             ->whereIn('id', $data['group_ids'])
                             ->get();
 
-                        foreach ($groups as $group) {
+                        AccessPickerOptions::grantEach($groups, function (Group $group) use ($service, $compartment, $expiresAt, $actor, $data): void {
                             $service->grantCompartmentAccess(
                                 group: $group,
                                 compartment: $compartment,
@@ -98,7 +98,7 @@ class GroupAccessesRelationManager extends RelationManager
                                 notes: $data['notes'] ?? null,
                                 actor: $actor,
                             );
-                        }
+                        });
 
                         $this->resetTable();
                     }),
@@ -144,6 +144,8 @@ class GroupAccessesRelationManager extends RelationManager
         return AccessPickerOptions::groups(
             Group::query()
                 ->unarchived()
+                // #489: only groups of the organization of the compartment.
+                ->where('organization_id', $compartment->organization_id)
                 ->whereDoesntHave(
                     'compartmentAccesses',
                     fn (Builder $query): Builder => $query

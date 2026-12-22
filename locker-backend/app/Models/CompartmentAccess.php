@@ -15,6 +15,7 @@ class CompartmentAccess extends Model
     use HasFactory;
 
     protected $fillable = [
+        'organization_id',
         'user_id',
         'granted_by_user_id',
         'revoked_by_user_id',
