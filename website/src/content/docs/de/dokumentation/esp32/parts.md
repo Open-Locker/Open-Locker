@@ -12,31 +12,17 @@ gewählt, die Liste gilt also für einen Testaufbau und ist keine Stückliste f�
 
 | Teil | Anforderung |
 | --- | --- |
-| ESP32-S3-DEV-KIT-N8R8 oder N16R8 | ESP-IDF-Target `esp32s3`, mindestens 8 MB Flash, 8 MB PSRAM. Die Portierung ist neu, siehe [ESP32-S3](#esp32-s3) |
-| oder: ESP32 D1 mini | ESP-IDF-Target `esp32`, **mindestens 4 MB Flash**, Chip **Revision 3.0 oder neuer**. Siehe [Chip wählen](#chip-wählen). [Firmware flashen](/de/dokumentation/esp32/flashing/#board-anschließen) zeigt, wie sich beides prüfen lässt |
+| ESP32-S3-DEV-KIT-N8R8 oder N16R8 | Mindestens 8 MB Flash, 8 MB PSRAM. Siehe [Board wählen](#board-wählen) |
 | XY-485-Wandler | Automatische Richtungsumschaltung, es gibt also keinen DE/RE-Pin anzusteuern. Versorgung über 3V3 des ESP32 |
-| USB-Datenkabel | Reine Ladekabel funktionieren nicht. Der USB-Seriell-Chip ist auf dem ESP32-Board ein CH9102, auf dem ESP32-S3-Board ein CH343 |
+| USB-Datenkabel | Reine Ladekabel funktionieren nicht. Der USB-Seriell-Chip des Boards ist ein CH343 |
 | Taster | Schließer, von GPIO 4 nach GND. Der einzige Weg, einen Production-Build zurückzusetzen |
 
-## Chip wählen
+## Board wählen
 
-Die Firmware läuft auf zwei Chips: dem ESP32-S3 und dem klassischen ESP32. Der klassische ESP32
-(Target `esp32`) braucht **Revision 3.0 oder neuer** und **mindestens 4 MB Flash**. Dort lief sie bisher nur auf einem Chip der Revision 3.1 mit 4 MB. Das
-[Flash-Layout](/de/dokumentation/esp32/reference/#flash-layout) nutzt die ersten 4 MB. Ein größerer Chip
-sollte es also ausführen und den Rest ungenutzt lassen, an einem Board wurde das aber noch nicht ausprobiert.
-
-| Chip oder Modul | Verwenden? |
-| --- | --- |
-| ESP32-S3-Modul mit 8 MB Flash und 8 MB PSRAM (`N8R8`) oder `N16R8` | Ja, am Prüfaufbau. Die Firmware lief bisher nur auf einem `N16R8` mit simuliertem Panel |
-| [ESP32-WROOM-32E](https://documentation.espressif.com/esp32-wroom-32e_esp32-wroom-32ue_datasheet_en.html), ESP32-D0WD-V3, ESP32-U4WDH | Ja. Sie erfüllen das Minimum, wurden aber noch nicht ausprobiert |
-| ESP32 D1 mini | Erst prüfen. Der Prüfaufbau nutzt eines, aber wir konnten nicht bestätigen, mit welcher Chip-Revision und Flash-Größe diese Boards ausgeliefert werden. Vor dem Einsatz `flash-id` ausführen |
-| [ESP32-WROOM-32](https://documentation.espressif.com/esp32-wroom-32_datasheet_en.html), ESP32-D0WDQ6-V3 | Für neue Aufbauten vermeiden. [Espressif](https://documentation.espressif.com/esp32_datasheet_en.html) markiert beide als nicht für neue Designs empfohlen |
-| Ein Chip unter Revision 3.0 | Nein. [Die Image-Signierung braucht Revision 3.0](https://docs.espressif.com/projects/esp-idf/en/v6.1/esp32/security/secure-boot-v2.html), und der Build erzwingt sie |
-
-### ESP32-S3
+Die Firmware läuft nur auf dem ESP32-S3. Der klassische ESP32, etwa der ESP32 D1 mini, wird nicht unterstützt.
 
 Das passende Board ist das [Waveshare ESP32-S3-DEV-KIT-N8R8](https://www.waveshare.com/esp32-s3-dev-kit-n8r8.htm). Die Version `N16R8` hat mehr
-Flash, führt dasselbe Image aus und lässt den Rest ungenutzt. Beides legt [ADR-0091](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0091-esp32-s3-with-psram-as-second-target.md) fest.
+Flash, führt dasselbe Image aus und lässt den Rest ungenutzt. Beides legt [ADR-0091](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0091-esp32-s3-as-the-only-firmware-target.md) fest.
 
 **Gelaufen sind:** die Prüfungen für Bus, Kommandos und Journal, auf einem `N16R8` mit
 [simuliertem Schlosspanel](/de/dokumentation/esp32-development/#ohne-schlosspanel-arbeiten).
@@ -51,8 +37,7 @@ Flash, führt dasselbe Image aus und lässt den Rest ungenutzt. Beides legt [ADR
   ([Datenblatt](https://documentation.espressif.com/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf)). Die Firmware schaltet ECC ein.
 - **Schlüsselwechsel:** Der S3
   [speichert bis zu drei Schlüssel und kann sie widerrufen](https://docs.espressif.com/projects/esp-idf/en/v6.1/esp32s3/api-reference/system/ota.html),
-  sobald Hardware-Secure-Boot aktiv ist. Ein klassischer ESP32 hält einen, ein kompromittierter
-  Schlüssel bedeutet also einen USB-Besuch an jeder Einheit
+  sobald Hardware-Secure-Boot aktiv ist
   ([ADR-0084](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0084-esp32-firmware-image-signing.md)).
 - **Externe Antenne:** Ein Modul mit Antennenanschluss (`1U`) scheint in einem Metallschrank die
   sicherere Wahl. Das ist eine Einschätzung und wurde nicht getestet.

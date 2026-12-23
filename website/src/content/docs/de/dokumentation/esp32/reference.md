@@ -19,7 +19,7 @@ einen gesendeten Wert.
 | `status` | Buszustand, Registrierung und Einstellungen | `ok bus=<state> enrolled=<0\|1> pending=<0\|1> configured=<0\|1>` | Alle |
 | `diagnostics` | Buszustand, Freigaben auf der Leitung seit dem Boot, geringster freier interner Heap seit dem Boot, freier Stack des Owner-Tasks in Bytes | `ok bus=<state> unlock_transmissions=<n> min_free_heap=<n> owner_stack_free=<n>` | Alle |
 | `self-test` | Prüft den Frame-Encoder. Sendet nichts an das Panel | `ok self-test passed`, `error self-test failed` | Alle |
-| `trace` | Die neuesten Spans und der Stand des [Tracings](/de/dokumentation/esp32-development/#traces-lesen). Auf einem klassischen ESP32 `off` | `ok trace=<off\|recording\|sending>`, danach die Zähler, außer bei `off` | Alle |
+| `trace` | Die neuesten Spans und der Stand des [Tracings](/de/dokumentation/esp32-development/#traces-lesen). `off` ohne PSRAM und im Betrieb ohne Collector | `ok trace=<off\|recording\|sending>`, danach die Zähler, außer bei `off` | Alle |
 | `query <board>` | Liest die Türen an den Adressen 0 bis 31: `c` geschlossen, `o` offen, `?` unbekannt | `ok doors=<32 characters>`, `error query no_valid_reply` | Alle |
 | `unlock <board> <address>` | **Gibt dieses Schloss frei**, einmal, am Journal vorbei. Abgelehnt, sobald die Einheit registriert ist oder Einstellungen hat | `ok unlock acknowledged`, `error unlock not_sent`, `error unlock refused`, `error unlock outcome_unknown`, `error unlock disabled` | Release, Development |
 | `command <json>` | Übergibt der Anwendung ein MQTT-Kommando, als käme es vom Broker. Abgelehnt, sobald Einstellungen gespeichert sind | `ok command queued`, `error command not accepted` | Release, Development |
@@ -45,7 +45,7 @@ Ein Taster von GPIO 4 nach GND, alle 20 ms abgefragt, mit internem Pull-up.
 | Abfragelücke, die einen Druck ungültig macht | Über 100 ms |
 | Abgelehnter Reset wird erneut angeboten für | 2 s, dann protokolliert |
 
-Der Build lehnt Strapping-, Flash-, Input-only-, Konsolen- und RS485-Pins für den Taster ab.
+Der Build lehnt Strapping-, USB-, Flash-, PSRAM-, Konsolen- und RS485-Pins für den Taster ab.
 
 ## Serielle Leitung und Timing
 
@@ -141,9 +141,9 @@ also nicht von selbst erhöhen. Kommandos laufen außerdem nacheinander, eine l�
 
 ## Flash-Layout
 
-Auf dem klassischen ESP32 ist das Layout fest ([ADR-0078](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0078-esp32-flash-layout.md)) und lässt sich nicht
-Over-the-Air ändern. Es nutzt die ersten 4 MB des Flash. Ein größerer Chip sollte es ausführen und den Rest ungenutzt lassen, an einem Board wurde das
-aber noch nicht ausprobiert. Die Partitionstabelle liegt bei `0xC000`, der Bootloader beginnt bei `0x1000`.
+Das Flash-Layout ist fest ([ADR-0091](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0091-esp32-s3-as-the-only-firmware-target.md)) und lässt sich nicht
+Over-the-Air ändern. Es braucht 8 MB Flash, ein größerer Chip lässt den Rest ungenutzt. Die Partitionstabelle liegt bei
+`0xC000`, der Bootloader beginnt bei `0x0`. Ab `0x680000` ist der Flash frei.
 
 | Partition | Offset | Größe | Inhalt |
 | --- | --- | --- | --- |
@@ -152,23 +152,10 @@ aber noch nicht ausprobiert. Die Partitionstabelle liegt bei `0xC000`, der Bootl
 | `phy_init` | `0x15000` | 4 KiB | Funkkalibrierung |
 | `nvs_keys` | `0x16000` | 4 KiB | Für NVS-Verschlüsselung reserviert, ungenutzt |
 | `lc_setup` | `0x17000` | 12 KiB | Setup-Secrets vom Etikett. Die Firmware löscht sie nie |
-| `ota_0` | `0x20000` | 1856 KiB | Firmware. Ein USB-Flash schreibt sie hierher |
-| `ota_1` | `0x1F0000` | 1856 KiB | Zweiter Slot, von einem Update geschrieben |
-| `journal` | `0x3C0000` | 256 KiB | Das Kommando-Journal, roh, Subtyp `0x40` |
-
-### ESP32-S3
-
-Der ESP32-S3 braucht 8 MB Flash ([ADR-0091](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0091-esp32-s3-with-psram-as-second-target.md)). Der Bootloader beginnt bei `0x0`. Alles unterhalb von
-`0x20000` liegt an derselben Stelle wie oben, auch `lc_setup`.
-
-| Partition | Offset | Größe |
-| --- | --- | --- |
-| `ota_0` | `0x20000` | 3072 KiB |
-| `ota_1` | `0x320000` | 3072 KiB |
-| `journal` | `0x620000` | 256 KiB |
-| `coredump` | `0x660000` | 128 KiB |
-
-Ab `0x680000` ist der Flash frei.
+| `ota_0` | `0x20000` | 3072 KiB | Firmware. Ein USB-Flash schreibt sie hierher |
+| `ota_1` | `0x320000` | 3072 KiB | Zweiter Slot, von einem Update geschrieben |
+| `journal` | `0x620000` | 256 KiB | Das Kommando-Journal, roh, Subtyp `0x40` |
+| `coredump` | `0x660000` | 128 KiB | Der letzte Absturzbericht, nur von Development-Builds geschrieben |
 
 Die [interaktive Flash- und Speicherkarte](/de/dokumentation/esp32/memory/) zeigt den Platzbedarf eines Images in Production-Konfiguration und den
 Unterschied zwischen reservierter Kapazität und gemessener Nutzung.

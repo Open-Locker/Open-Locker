@@ -112,14 +112,14 @@ Diese Teile gelten für beide Varianten.
 
 | Komponente | Typische Menge | Hinweise | Beispiel-Link |
 | --- | --- | --- | --- |
-| ESP32-S3-Entwicklungsboard | 1 pro Schrank-Controller | Der aktuelle Aufbau verwendet das Waveshare `ESP32-S3-DEV-KIT-N8R8` (ESP32-S3-WROOM-Modul, 8 MB Flash, 8 MB PSRAM). Die Firmware läuft auch auf einem klassischen ESP32 mit mindestens 4 MB Flash. Auf dem S3 lief sie bisher nur mit einem simulierten Schlosspanel ([#455](https://github.com/Open-Locker/Open-Locker/issues/455)). Prüft vor dem Einsatz, [was noch offen ist](https://open-locker.org/de/dokumentation/esp32-development/#auf-einen-anderen-chip-portieren). | [Waveshare-ESP32-S3-Dev-Kit](https://www.waveshare.com/esp32-s3-dev-kit-n8r8.htm) |
+| ESP32-S3-Entwicklungsboard | 1 pro Schrank-Controller | Der aktuelle Aufbau verwendet das Waveshare `ESP32-S3-DEV-KIT-N8R8` (ESP32-S3-WROOM-Modul, 8 MB Flash, 8 MB PSRAM). Den klassischen ESP32 unterstützt die Firmware nicht. Sie lief bisher nur mit einem simulierten Schlosspanel ([#455](https://github.com/Open-Locker/Open-Locker/issues/455)). Prüft vor dem Einsatz, [was noch offen ist](https://open-locker.org/de/dokumentation/esp32-development/#auf-einen-anderen-chip-portieren). | [Waveshare-ESP32-S3-Dev-Kit](https://www.waveshare.com/esp32-s3-dev-kit-n8r8.htm) |
 | TTL-zu-RS485-Wandler, 3,3 V, automatische Richtungsumschaltung | 1 | Verbindet den UART des ESP32 mit dem Panel-Bus. Er muss die Richtung automatisch umschalten, weil die Firmware keinen DE/RE-Pin ansteuert. Prüft das vor dem Kauf im Angebot. Versorgung über 3V3 des ESP32. | [TTL-zu-RS485-Wandler](https://www.amazon.de/dp/B0H2L2NRWJ) |
 | 12-V-zu-5-V-DC-DC-Wandler mit USB-Ausgang | 1 | Versorgt das ESP32-Board per USB aus der 12-V-Stromversorgung des Schranks. Wählt 12 V Eingang und den USB-Stecker, der zum Board passt. | [DC-DC-Wandler, 5 V 3 A](https://de.aliexpress.com/item/1005007820939213.html) |
 | Taster, Schließer | 1 | Von GPIO 4 nach GND. Der einzige Weg, einen Production-Build zurückzusetzen. | Kein fester Anbieter |
 | USB-Datenkabel | 1 zum Flashen | Reine Ladekabel funktionieren nicht. | Kein fester Anbieter |
 
 Anforderungen an den Chip und Alternativen stehen unter
-[Chip wählen](https://open-locker.org/de/dokumentation/esp32/parts/#chip-wählen).
+[Board wählen](https://open-locker.org/de/dokumentation/esp32/parts/#board-wählen).
 
 ## 3D-gedruckte Teile
 

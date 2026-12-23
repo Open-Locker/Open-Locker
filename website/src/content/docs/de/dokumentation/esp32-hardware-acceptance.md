@@ -37,7 +37,7 @@ python scripts/hwtest.py run --port COM3 --image build/locker-firmware.bin
 
 ## Mit simuliertem Panel prüfen
 
-Ohne Panel laufen die Gruppen A und B auf einem ESP32-S3 mit dem [Build `simpanel`](/de/dokumentation/esp32-development/#ohne-schlosspanel-arbeiten).
+Ohne Panel laufen die Gruppen A und B mit dem [Build `simpanel`](/de/dokumentation/esp32-development/#ohne-schlosspanel-arbeiten).
 Vorher `panel_sim.py` beenden: Das Werkzeug bringt sein eigenes Panel mit und braucht niemanden am Prüfaufbau.
 
 ```bash

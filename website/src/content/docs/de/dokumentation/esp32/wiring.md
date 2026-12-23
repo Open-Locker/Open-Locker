@@ -13,7 +13,7 @@ Klemmenbezeichnungen also mit der Dokumentation der eigenen Boards abgleichen.
 
 ```mermaid
 flowchart LR
-    laptop[Laptop] -- USB --> esp[ESP32 D1 mini]
+    laptop[Laptop] -- USB --> esp[ESP32-S3-Board]
     button[Reset-Taster] -- "GPIO 4 und GND" --> esp
     esp -- "GPIO 17 an RXD<br/>GPIO 16 an TXD<br/>3V3 an VCC, GND an GND" --> xy[XY-485-Wandler]
     xy -- "A an A, B an B" --> panel[SY-800R-Schlosspanel<br/>Board-Adresse 1]
@@ -25,17 +25,17 @@ flowchart LR
 
 ## ESP32 an RS485-Wandler
 
-| ESP32 | XY-485 |
+| ESP32-S3 | XY-485 |
 | --- | --- |
 | GPIO 17 (UART 2 TX) | RXD |
 | GPIO 16 (UART 2 RX) | TXD |
 | 3V3 | VCC |
 | GND | GND |
 
-Am ESP32-S3 sind es dieselben Pins. UART 0 führt die USB-Konsole und lässt sich nicht für den Bus nutzen. Andere Pins lassen sich mit
+UART 0 führt die USB-Konsole und lässt sich nicht für den Bus nutzen. Andere Pins lassen sich mit
 `idf.py menuconfig` unter **Locker RS485 serial line** einstellen.
 
-Ein ESP32-S3-Board hat zwei USB-Funktionen. Für Konsole und Flashen den USB-Seriell-Port (CH343)
+Das Board hat zwei USB-Funktionen. Für Konsole und Flashen den USB-Seriell-Port (CH343)
 verwenden. Der native USB-Port des Chips dient nur dem simulierten Panel.
 
 ## Wandler an Schlosspanel
@@ -52,7 +52,7 @@ Einstellungen in etwa 265 ms, bei einer Antwortfrist von 1500 ms. Die
 
 Einen Taster von GPIO 4 nach GND anschließen. Die Firmware nutzt den internen Pull-up, ein Widerstand
 ist nicht nötig. Einen anderen Pin unter **Locker reset button** in `idf.py menuconfig` einstellen.
-Der Build lehnt Strapping-, Flash-, Input-only-, Konsolen- und RS485-Pins ab.
+Der Build lehnt Strapping-, USB-, Flash-, PSRAM-, Konsolen- und RS485-Pins ab.
 
 ## Stromversorgung
 

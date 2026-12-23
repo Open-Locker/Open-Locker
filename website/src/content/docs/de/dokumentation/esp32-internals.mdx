@@ -108,7 +108,7 @@ Andere Tasks rufen nie einen Use Case auf. Sie posten an die begrenzten Eingäng
 | MQTT-Client | esp-mqtt. Dekodiert ein Kommando direkt in einen Pool-Slot und postet ihn |
 | Download | Geplant mit OTA: `lc_ota_espidf`, nur während eines Downloads. Postet, wie der Download endete |
 | `button` | Fragt den Reset-Pin alle 20 ms ab |
-| `tracing` | Nur ESP32-S3 mit Collector. Sendet Spans und Logeinträge, mit niedrigerer Priorität als der Owner-Task |
+| `tracing` | Nur mit Collector. Sendet Spans und Logeinträge, mit niedrigerer Priorität als der Owner-Task |
 
 `main/bus_guard.c` legt einen Mutex um den Bus-Port, sodass sich eine Konsolenanfrage und der Owner-Task am Panel nie überschneiden. Der Owner-Task wartet nur auf eine Antwort des Panels, begrenzt durch die Bus-Frist. In untätigen Takten erledigt er die Hintergrundarbeit des Journals, eine Sektorlöschung oder Kompaktierung nach der anderen.
 
@@ -127,7 +127,7 @@ Ein hängender Chip startet neu: Der Task-Watchdog ist in `sdkconfig.defaults` a
 
 ### Was im PSRAM liegt
 
-Im PSRAM eines ESP32-S3 liegen die Traces, die Logs und große Puffer über 4 KiB, etwa die von TLS ([ADR-0091](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0091-esp32-s3-with-psram-as-second-target.md), [ADR-0092](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0092-tracing-in-the-esp32-firmware.md)). Die Eingänge des Owner-Tasks, die Stacks und das Journal nutzen internen RAM, wie auf dem klassischen ESP32. Ein Board mit defektem PSRAM öffnet Schlösser wie zuvor und zeichnet nichts auf.
+Im PSRAM liegen die Traces, die Logs und große Puffer über 4 KiB, etwa die von TLS ([ADR-0091](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0091-esp32-s3-as-the-only-firmware-target.md), [ADR-0092](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0092-tracing-in-the-esp32-firmware.md)). Die Eingänge des Owner-Tasks, die Stacks und das Journal nutzen internen RAM. Ein Board mit defektem PSRAM öffnet Schlösser wie zuvor und zeichnet nichts auf.
 
 ## Sicherheitsregeln und ihre Tests
 
@@ -367,7 +367,7 @@ Für den Pilotbetrieb nutzen Installateur:innen `scripts/commission.py --softap`
 
 ### Bench-Spike vom 21.10.2026
 
-Einmal ausgeführt mit ESP-IDF 6.1, network_provisioning 3.0.0 und einem ESP32 rev 3.1 mit 4 MB Flash, auf einem Development-Build. Das ist ein Spike, nicht der Abnahmelauf der Gruppe F.
+Einmal ausgeführt mit ESP-IDF 6.1, network_provisioning 3.0.0 und einem klassischen ESP32 rev 3.1 mit 4 MB Flash, auf einem Development-Build. Das ist ein Spike, nicht der Abnahmelauf der Gruppe F. Die Firmware unterstützt diesen Chip nicht mehr, die Heap-Werte gelten also nicht für den ESP32-S3.
 
 | Frage | Ergebnis |
 | --- | --- |

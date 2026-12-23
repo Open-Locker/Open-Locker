@@ -11,8 +11,8 @@ sidebar:
 import FirmwareMemory from '../../../../components/FirmwareMemory.astro';
 
 Select a tile to see what takes up the chip's flash and RAM. The numbers come from one measured build of the
-production configuration for the **classic ESP32**, so a later build can differ. The [Reference](/dokumentation/esp32/reference/#flash-layout)
-lists the partitions as a table, those of the ESP32-S3 included.
+production configuration, so a later build can differ. The [Reference](/dokumentation/esp32/reference/#flash-layout)
+lists the partitions as a table. The charts leave out the 8 MB of PSRAM, where a unit with a collector keeps 4.2 MiB of traces and logs.
 
 <FirmwareMemory />
 <FirmwareMemory kind="ram" />

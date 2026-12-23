@@ -43,17 +43,13 @@ flowchart TD
 
 ## Before you start
 
-- **The board:** one of the two targets below.
-  - **ESP32-S3** (target `esp32s3`): **at least 8 MB flash** and 8 MB PSRAM, for
-    example the ESP32-S3-DEV-KIT-N8R8.
-  - **ESP32** (target `esp32`): **at least 4 MB flash** and chip **revision 3.0
-    or later**. The firmware's image signing needs that revision.
-
-  See [Choose a chip](/dokumentation/esp32/parts/#choose-a-chip).
+- **The board:** an ESP32-S3 with **at least 8 MB flash** and 8 MB PSRAM, for
+  example the ESP32-S3-DEV-KIT-N8R8. See
+  [Choose a board](/dokumentation/esp32/parts/#choose-a-board).
 - **A USB data cable.** Many cheap cables only charge. If the laptop does not
   see a new serial port when you plug the board in, try another cable first.
-- **A USB-serial driver**, if your system needs one. The ESP32 board uses a
-  CH9102 chip, the ESP32-S3 board a CH343. Linux has the driver built in; Windows and macOS may need the
+- **A USB-serial driver**, if your system needs one. The board uses a
+  CH343 chip. Linux has the driver built in; Windows and macOS may need the
   vendor's driver.
 - **Python 3** and the firmware's tools, once per laptop:
 
@@ -121,13 +117,6 @@ The first build fetches the firmware's dependencies and takes a few minutes.
 | Release | `idf.py build` |
 | Development | `idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.dev" build` |
 | Production | `idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.production" build` |
-
-These commands build for the classic ESP32. **For the ESP32-S3**, add
-`-D IDF_TARGET=esp32s3` after `idf.py`, for example:
-
-```bash
-idf.py -D IDF_TARGET=esp32s3 build
-```
 
 With Docker, put the same `idf.py` command after
 `docker run --rm -v "$PWD:/project" -w /project espressif/idf:v6.1`, for
@@ -214,9 +203,8 @@ Check the chip and the flash size:
 python -m esptool --port COM3 flash-id
 ```
 
-The output should show `revision v3.0` or later under `Chip type:`, and
-`Detected flash size: 4MB` or larger. An ESP32-S3 shows `ESP32-S3`, any
-revision, and must have `8MB` or larger.
+The output should show `ESP32-S3` under `Chip type:`, and
+`Detected flash size: 8MB` or larger.
 
 ## Erase the flash
 
@@ -308,13 +296,9 @@ the unsigned image, so do not use it for such a unit.
 
 ```bash
 cd build
-python -m esptool --chip esp32 -p COM3 -b 460800 --before default-reset --after hard-reset write-flash --flash-mode dio --flash-size keep --flash-freq 40m 0x1000 bootloader/bootloader.bin 0xc000 partition_table/partition-table.bin 0x13000 ota_data_initial.bin 0x20000 locker-firmware-signed.bin
+python -m esptool --chip esp32s3 -p COM3 -b 460800 --before default-reset --after hard-reset write-flash --flash-mode dio --flash-size keep --flash-freq 80m 0x0 bootloader/bootloader.bin 0xc000 partition_table/partition-table.bin 0x13000 ota_data_initial.bin 0x20000 locker-firmware-signed.bin
 cd ..
 ```
-
-That command is for the classic ESP32. On the ESP32-S3, use `--chip esp32s3`,
-`--flash-freq 80m` and `0x0 bootloader/bootloader.bin`. The other addresses are
-the same.
 
 **An unsigned image, for a bench unit only.** In an ESP-IDF shell, right after the
 build:
@@ -328,11 +312,9 @@ written by the build and lists every unsigned file with its address:
 
 ```bash
 cd build
-python -m esptool --chip esp32 -p COM3 -b 460800 write-flash "@flash_args"
+python -m esptool --chip esp32s3 -p COM3 -b 460800 write-flash "@flash_args"
 cd ..
 ```
-
-On the ESP32-S3, use `--chip esp32s3`.
 
 If it fails with `Failed to connect`, hold the board's **BOOT** button (if it
 has one) while the tool connects, or add `-b 115200` for a slower, more
@@ -368,7 +350,7 @@ flowchart LR
         idf["«artifact» firmware image<br/>(ESP-IDF 6.1 or Docker)"]
         esptool["«artifact» esptool or idf.py"]
     end
-    subgraph esp["«device» ESP32 or ESP32-S3"]
+    subgraph esp["«device» ESP32-S3"]
         boot["bootloader"]
         pt["partition table @ 0xC000"]
         ota["otadata"]
@@ -406,8 +388,8 @@ in service, see [Maintain and reset](/dokumentation/esp32/maintenance/#update-th
 | No new serial port appears | Charge-only cable, or missing USB-serial driver | Try another cable; install the driver for the board's chip |
 | `Permission denied` on the port (Linux) | Not in the `dialout` group | `sudo usermod -aG dialout $USER`, then log in again |
 | `Failed to connect to ESP32` | Board did not enter download mode | Hold **BOOT** while connecting, or use `-b 115200` |
-| Flash size is below 4 MB, or below 8 MB on an ESP32-S3 | Different board | Use a board with more flash; the layout does not fit in less |
-| ESP32 chip revision is below v3.0 | Older chip | Use a newer board; the build's minimum is revision 3.0 |
+| Flash size is below 8 MB | Different board | Use a board with more flash; the layout does not fit in less |
+| `The firmware runs only on the ESP32-S3` during the build | An old `sdkconfig` selects another chip | Delete `sdkconfig` and `build/`, build again |
 | `is inside the repository; keep signing keys outside it` | The key path is in the repository | Move the key outside the repository |
 | `LC_FIRMWARE_VERSION is '...', which is not a version the firmware accepts.` | For example a leading `v`, or `0.2` | Use a version like `0.2.0` or `0.2.0-rc.1` |
 | `mqtt://` refused, or accepted when it should not be | Old `sdkconfig` from another build | Delete `sdkconfig` and `build/`, build again |
@@ -419,7 +401,6 @@ More in [Troubleshooting](/dokumentation/esp32/troubleshooting/).
 
 The gates, host tests and target build are in
 [Develop the ESP32 firmware](/dokumentation/esp32-development/). The flash layout is fixed by
-[ADR-0078](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0078-esp32-flash-layout.md)
-and, for the ESP32-S3, [ADR-0091](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0091-esp32-s3-with-psram-as-second-target.md),
+[ADR-0091](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0091-esp32-s3-as-the-only-firmware-target.md),
 the setup secrets by
 [ADR-0083](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0083-esp32-setup-session-security-2.md).

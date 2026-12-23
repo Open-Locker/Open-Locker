@@ -11,8 +11,8 @@ sidebar:
 import FirmwareMemory from '../../../../../components/FirmwareMemory.astro';
 
 Eine Kachel auswählen, um zu sehen, was Flash und RAM des Chips belegt. Die Zahlen stammen aus einem gemessenen Build der
-Production-Konfiguration für den **klassischen ESP32**, ein späterer Build kann also abweichen. Die [Referenz](/de/dokumentation/esp32/reference/#flash-layout) nennt die
-Partitionen als Tabelle, auch die des ESP32-S3. Die Diagramme selbst sind auf Englisch beschriftet.
+Production-Konfiguration, ein späterer Build kann also abweichen. Die [Referenz](/de/dokumentation/esp32/reference/#flash-layout) nennt die
+Partitionen als Tabelle. Die 8 MB PSRAM, in denen eine Einheit mit Collector 4,2 MiB Traces und Logs hält, fehlen in den Diagrammen. Die Diagramme selbst sind auf Englisch beschriftet.
 
 <FirmwareMemory />
 <FirmwareMemory kind="ram" />

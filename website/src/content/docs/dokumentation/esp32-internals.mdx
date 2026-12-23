@@ -112,7 +112,7 @@ Other tasks never call a use case. They post to the owner task's bounded inputs 
 | MQTT client | esp-mqtt. It decodes a command straight into a pool slot and posts it |
 | Download | Planned with OTA: `lc_ota_espidf`, only during a download. It posts how the download ended |
 | `button` | Samples the reset pin every 20 ms |
-| `tracing` | ESP32-S3 with a collector only. Sends spans and log records, at a lower priority than the owner task |
+| `tracing` | Only with a collector. Sends spans and log records, at a lower priority than the owner task |
 
 `main/bus_guard.c` puts a mutex around the bus port, so a console request and the owner task never overlap on the panel. The owner task only ever waits for a reply from the panel,
 bounded by the bus deadline. On idle ticks it does the journal's background work, one sector erase or compaction at a time.
@@ -133,7 +133,7 @@ A chip that hangs restarts: the task watchdog is set to panic in `sdkconfig.defa
 
 ### What is in PSRAM
 
-The PSRAM of an ESP32-S3 holds the traces, the logs and large buffers above 4 KiB, such as those of TLS ([ADR-0091](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0091-esp32-s3-with-psram-as-second-target.md), [ADR-0092](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0092-tracing-in-the-esp32-firmware.md)). The owner task's inputs, the stacks and the journal use internal RAM, as on the classic ESP32. A board whose PSRAM
+The PSRAM holds the traces, the logs and large buffers above 4 KiB, such as those of TLS ([ADR-0091](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0091-esp32-s3-as-the-only-firmware-target.md), [ADR-0092](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0092-tracing-in-the-esp32-firmware.md)). The owner task's inputs, the stacks and the journal use internal RAM. A board whose PSRAM
 fails opens locks as before and records nothing.
 
 ## Safety rules and their tests
@@ -426,8 +426,8 @@ connection.
 
 ### Bench spike of 2026-10-21
 
-Run once with ESP-IDF 6.1, network_provisioning 3.0.0 and an ESP32 rev 3.1 with 4 MB flash, on a
-development build. It is a spike, not the group F acceptance run.
+Run once with ESP-IDF 6.1, network_provisioning 3.0.0 and a classic ESP32 rev 3.1 with 4 MB flash, on a
+development build. It is a spike, not the group F acceptance run. The firmware no longer supports that chip, so the heap values do not apply to the ESP32-S3.
 
 | Question | Result |
 | --- | --- |

@@ -38,7 +38,7 @@ releases the lock, type `go` or `skip`.
 
 ## Check with a simulated panel
 
-With no panel, run groups A and B on an ESP32-S3 with the [`simpanel` build](/dokumentation/esp32-development/#work-without-a-lock-panel).
+With no panel, run groups A and B with the [`simpanel` build](/dokumentation/esp32-development/#work-without-a-lock-panel).
 Stop `panel_sim.py` first: the tool brings its own panel and needs no operator.
 
 ```bash

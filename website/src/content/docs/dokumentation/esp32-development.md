@@ -12,7 +12,7 @@ needs no hardware. This page covers what you need to change the firmware. To onl
 
 The firmware is C on ESP-IDF, pinned to exactly v6.1
 ([ADR-0072](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0072-esp32-locker-firmware.md)), and
-`dependencies.lock.<target>` is committed. Adopt a new ESP-IDF patch release through a pull request and a bench run, in the
+`dependencies.lock` is committed. Adopt a new ESP-IDF patch release through a pull request and a bench run, in the
 firmware, CI, the Docker image and the host tools together.
 
 ## Set up
@@ -46,10 +46,8 @@ A CMake build directory is tied to where it was configured, so delete `build/ver
 | Build | Command | Differs by |
 | --- | --- | --- |
 | Release | `idf.py build` | The default: `mqtts://` only |
-| Development | `idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.dev" build` | `CONFIG_LC_ALLOW_PLAINTEXT_MQTT=y`, which allows `mqtt://` and warns on every connect. On an ESP32-S3 it also stores [crash reports](#read-a-crash-report) |
+| Development | `idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.dev" build` | `CONFIG_LC_ALLOW_PLAINTEXT_MQTT=y`, which allows `mqtt://` and warns on every connect. It also stores [crash reports](#read-a-crash-report) |
 | Production | `idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.production" build` | `CONFIG_LC_BENCH_CONSOLE=n`: no `configure`, `unlock`, `command` or `reset-network`. Not releasable yet, because flash and NVS encryption are off |
-
-Each command builds for the classic ESP32. For the ESP32-S3, add `-D IDF_TARGET=esp32s3`.
 
 Delete `sdkconfig` when you switch, or the old values stay.
 
@@ -183,14 +181,14 @@ file has the clang command to build it by hand.
 
 ## Work without a lock panel
 
-An ESP32-S3 can run the whole command path with no panel and no converter. The `simpanel` build sends the RS485 bytes over the
+A board can run the whole command path with no panel and no converter. The `simpanel` build sends the RS485 bytes over the
 chip's native USB port, and `panel_sim.py` on your computer answers like the SY-800R
-([ADR-0091](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0091-esp32-s3-with-psram-as-second-target.md)). One USB cable on the dev kit carries both the console and this port.
+([ADR-0091](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0091-esp32-s3-as-the-only-firmware-target.md)). One USB cable on the dev kit carries both the console and this port.
 
 1. Build and flash. Do not connect an RS485 converter to this build, and never release it.
 
    ```bash
-   idf.py -B build/simpanel -D SDKCONFIG=build/simpanel/sdkconfig -D IDF_TARGET=esp32s3 \
+   idf.py -B build/simpanel -D SDKCONFIG=build/simpanel/sdkconfig \
      -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.dev;sdkconfig.simpanel" build
    idf.py -B build/simpanel -p <console port> flash
    ```
@@ -208,8 +206,8 @@ The simulation proves the firmware's logic. It does not prove the converter, the
 
 ## Read traces
 
-On an ESP32-S3 the firmware records what happens to each command, and its log, in PSRAM
-([ADR-0092](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0092-tracing-in-the-esp32-firmware.md)). A classic ESP32 records nothing.
+The firmware records what happens to each command, and its log, in PSRAM
+([ADR-0092](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0092-tracing-in-the-esp32-firmware.md)).
 
 | Unit | Records | Sends |
 | --- | --- | --- |
@@ -231,7 +229,7 @@ Sending from a board to a collector has not been run yet.
 If a crash, a watchdog or a low supply voltage ended the last run, the log says so at the next start:
 `the last run was ended by ...`.
 
-A development build on an ESP32-S3 also logs the reason, the task and the calls, and stores a core dump in flash
+A development build also logs the reason, the task and the calls, and stores a core dump in flash
 ([ADR-0094](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0094-crash-reports-of-the-esp32-firmware.md)). To see the source lines, connect the console port and run this with the build that crashed:
 
 ```bash
@@ -242,10 +240,8 @@ A core dump can contain the Wi-Fi and MQTT passwords, so do not share it. Releas
 
 ## Port to another chip
 
-The firmware has two targets, `esp32` and `esp32s3`, and CI builds both. A new chip is an architecture decision, so it needs an ADR. More memory is not a reason to port: the firmware's
+The firmware runs only on the ESP32-S3 ([ADR-0091](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0091-esp32-s3-as-the-only-firmware-target.md)), and the build stops for each other chip. A new chip is an architecture decision, so it needs an ADR. More memory is not a reason to port: the firmware's
 [limits are its own settings](/dokumentation/esp32/reference/#limits).
-
-Each target has its own files: `sdkconfig.defaults.<target>`, `dependencies.lock.<target>` and a partition table.
 
 **Still open for the ESP32-S3:** the [hardware checks](/dokumentation/esp32-hardware-acceptance/) with a real panel, RAM use with TLS, and groups C to H.
 
@@ -255,7 +251,7 @@ Work known for the C3 and C6:
   [C3](https://documentation.espressif.com/esp32-c3_datasheet_en.html) and
   [C6](https://documentation.espressif.com/esp32-c6_datasheet_en.html) do not have. The build still passes, so this would
   probably fail only at runtime.
-- **Pins:** the pin ranges in Kconfig and the reset pin check cover only the ESP32 and the ESP32-S3.
+- **Pins:** the pin ranges in Kconfig and the reset pin check cover only the ESP32-S3.
 - **Acceptance:** repeat the hardware checks, especially RAM use with TLS and all of group H.
 
 The flash layout of a new target cannot change over the air, so decide it before units ship.

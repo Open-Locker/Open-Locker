@@ -11,7 +11,7 @@ behandelt, was zum Ändern der Firmware nötig ist. Nur zum Flashen einer Einhei
 - Prüfungen an einem echten Board: [Hardware-Abnahme](/de/dokumentation/esp32-hardware-acceptance/)
 
 Die Firmware ist C auf ESP-IDF, festgelegt auf genau v6.1
-([ADR-0072](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0072-esp32-locker-firmware.md)), und `dependencies.lock.<target>` ist eingecheckt. Ein
+([ADR-0072](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0072-esp32-locker-firmware.md)), und `dependencies.lock` ist eingecheckt. Ein
 neues ESP-IDF-Patch-Release kommt über einen Pull Request und einen Bench-Lauf, gemeinsam in Firmware, CI, Docker-Image und Host-Werkzeugen.
 
 ## Einrichten
@@ -45,10 +45,8 @@ Ein CMake-Build-Verzeichnis ist an den Ort seiner Konfiguration gebunden. Beim W
 | Build | Befehl | Unterschied |
 | --- | --- | --- |
 | Release | `idf.py build` | Der Standard: nur `mqtts://` |
-| Development | `idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.dev" build` | `CONFIG_LC_ALLOW_PLAINTEXT_MQTT=y`, erlaubt `mqtt://` und warnt bei jedem Verbinden. Auf einem ESP32-S3 speichert er auch [Absturzberichte](#einen-absturzbericht-lesen) |
+| Development | `idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.dev" build` | `CONFIG_LC_ALLOW_PLAINTEXT_MQTT=y`, erlaubt `mqtt://` und warnt bei jedem Verbinden. Er speichert auch [Absturzberichte](#einen-absturzbericht-lesen) |
 | Production | `idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.production" build` | `CONFIG_LC_BENCH_CONSOLE=n`: kein `configure`, `unlock`, `command` oder `reset-network`. Noch nicht freigabefähig, weil Flash- und NVS-Verschlüsselung aus sind |
-
-Jeder Befehl baut für den klassischen ESP32. Für den ESP32-S3 `-D IDF_TARGET=esp32s3` ergänzen.
 
 Beim Wechsel `sdkconfig` löschen, sonst bleiben die alten Werte.
 
@@ -180,13 +178,13 @@ enthält den clang-Befehl, um es von Hand zu bauen.
 
 ## Ohne Schlosspanel arbeiten
 
-Ein ESP32-S3 kann den ganzen Kommandoweg ohne Panel und ohne Wandler ausführen. Der Build `simpanel` schickt die RS485-Bytes über den nativen USB-Port des
-Chips, und `panel_sim.py` auf dem Rechner antwortet wie das SY-800R ([ADR-0091](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0091-esp32-s3-with-psram-as-second-target.md)). Am Dev-Kit führt ein USB-Kabel die Konsole und diesen Port.
+Ein Board kann den ganzen Kommandoweg ohne Panel und ohne Wandler ausführen. Der Build `simpanel` schickt die RS485-Bytes über den nativen USB-Port des
+Chips, und `panel_sim.py` auf dem Rechner antwortet wie das SY-800R ([ADR-0091](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0091-esp32-s3-as-the-only-firmware-target.md)). Am Dev-Kit führt ein USB-Kabel die Konsole und diesen Port.
 
 1. Bauen und flashen. An diesen Build keinen RS485-Wandler anschließen und ihn nie veröffentlichen.
 
    ```bash
-   idf.py -B build/simpanel -D SDKCONFIG=build/simpanel/sdkconfig -D IDF_TARGET=esp32s3 \
+   idf.py -B build/simpanel -D SDKCONFIG=build/simpanel/sdkconfig \
      -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.dev;sdkconfig.simpanel" build
    idf.py -B build/simpanel -p <Konsolen-Port> flash
    ```
@@ -204,8 +202,8 @@ Die Simulation belegt die Logik der Firmware. Sie belegt weder Wandler noch Verd
 
 ## Traces lesen
 
-Auf einem ESP32-S3 zeichnet die Firmware im PSRAM auf, was mit jedem Kommando geschieht, dazu ihr Log
-([ADR-0092](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0092-tracing-in-the-esp32-firmware.md)). Ein klassischer ESP32 zeichnet nichts auf.
+Die Firmware zeichnet im PSRAM auf, was mit jedem Kommando geschieht, dazu ihr Log
+([ADR-0092](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0092-tracing-in-the-esp32-firmware.md)).
 
 | Einheit | Zeichnet auf | Sendet |
 | --- | --- | --- |
@@ -227,7 +225,7 @@ Das Senden von einem Board an einen Collector wurde noch nicht ausprobiert.
 Hat ein Absturz, ein Watchdog oder eine zu niedrige Versorgungsspannung den letzten Lauf beendet, steht das beim nächsten Start im Log:
 `the last run was ended by ...`.
 
-Ein Development-Build auf einem ESP32-S3 schreibt auch Grund, Task und Aufrufe ins Log und speichert einen Core Dump im Flash
+Ein Development-Build schreibt auch Grund, Task und Aufrufe ins Log und speichert einen Core Dump im Flash
 ([ADR-0094](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0094-crash-reports-of-the-esp32-firmware.md)). Für die Quelltextzeilen den Konsolen-Port verbinden und mit dem abgestürzten Build ausführen:
 
 ```bash
@@ -238,10 +236,8 @@ Ein Core Dump kann das WLAN- und das MQTT-Passwort enthalten, also nicht weiterg
 
 ## Auf einen anderen Chip portieren
 
-Die Firmware hat zwei Targets, `esp32` und `esp32s3`, und die CI baut beide. Ein neuer Chip ist eine Architekturentscheidung und braucht ein ADR. Mehr
+Die Firmware läuft nur auf dem ESP32-S3 ([ADR-0091](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0091-esp32-s3-as-the-only-firmware-target.md)), für jeden anderen Chip bricht der Build ab. Ein neuer Chip ist eine Architekturentscheidung und braucht ein ADR. Mehr
 Speicher ist kein Grund zum Portieren: Die [Grenzen der Firmware sind ihre eigenen Einstellungen](/de/dokumentation/esp32/reference/#grenzen).
-
-Jedes Target hat eigene Dateien: `sdkconfig.defaults.<target>`, `dependencies.lock.<target>` und eine Partitionstabelle.
 
 **Für den ESP32-S3 noch offen:** die [Hardware-Prüfungen](/de/dokumentation/esp32-hardware-acceptance/) mit echtem Panel, die RAM-Nutzung mit TLS und die Gruppen C bis H.
 
@@ -251,7 +247,7 @@ Bekannte Arbeit für C3 und C6:
   [C3](https://documentation.espressif.com/esp32-c3_datasheet_en.html) und
   [C6](https://documentation.espressif.com/esp32-c6_datasheet_en.html) nicht haben. Der Build läuft trotzdem durch, das würde also vermutlich erst zur Laufzeit
   scheitern.
-- **Pins:** Die Pin-Bereiche in Kconfig und die Prüfung des Reset-Pins decken nur ESP32 und ESP32-S3 ab.
+- **Pins:** Die Pin-Bereiche in Kconfig und die Prüfung des Reset-Pins decken nur den ESP32-S3 ab.
 - **Abnahme:** Die Hardware-Prüfungen wiederholen, besonders die RAM-Nutzung mit TLS und die gesamte Gruppe H.
 
 Das Flash-Layout eines neuen Targets lässt sich nicht Over-the-Air ändern, also vor der Auslieferung von Einheiten entscheiden.
