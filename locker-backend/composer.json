@@ -93,6 +93,14 @@
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true
+        },
+        "audit": {
+            "ignore": {
+                "GHSA-84qc-g7hh-cwgg": {
+                    "apply": "all",
+                    "reason": "openspout/openspout: no fixed 4.x release, and filament/actions (^4.23) does not allow 5.x yet. The advisory is in the ODS and XLSX readers; we do not use them (Filament uses only the XLSX writer, and we do not use Filament export or import). Remove when filament/actions allows openspout >=5.16.1 or openspout releases a fixed 4.x."
+                }
+            }
         }
     },
     "minimum-stability": "stable",
