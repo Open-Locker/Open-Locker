@@ -9,6 +9,7 @@
 
 #define TIMEOUT_MS 10000
 #define HEADER_NAME_MAX 64
+#define STATUS_UNAUTHORIZED 401
 
 static esp_http_client_handle_t client;
 
@@ -35,6 +36,7 @@ static bool open_client(const char *url)
         .keep_alive_enable = true,
         /* A redirect would take the key in the header to another server. */
         .disable_auto_redirect = true,
+        .max_authorization_retries = -1,
     };
     client = esp_http_client_init(&config);
     return client != NULL;
@@ -65,10 +67,15 @@ int lc_otlp_http_post(const lc_otlp_post_t *post)
         return 0;
     }
     if (!set_headers(post->header) ||
-        esp_http_client_set_post_field(client, post->body, (int)post->length) != ESP_OK ||
-        esp_http_client_perform(client) != ESP_OK) {
+        esp_http_client_set_post_field(client, post->body, (int)post->length) != ESP_OK) {
         lc_otlp_http_close();
         return 0;
+    }
+    if (esp_http_client_perform(client) != ESP_OK) {
+        /* ESP-IDF makes an error of a 401. Another status can be that of the exchange before. */
+        const int status = esp_http_client_get_status_code(client);
+        lc_otlp_http_close();
+        return status == STATUS_UNAUTHORIZED ? status : 0;
     }
     return esp_http_client_get_status_code(client);
 }

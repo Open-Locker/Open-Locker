@@ -21,6 +21,7 @@ static esp_http_client_handle_t check_config(const esp_http_client_config_t *con
     TEST_ASSERT_NOT_NULL(config->crt_bundle_attach);
     TEST_ASSERT_FALSE(config->skip_cert_common_name_check);
     TEST_ASSERT_TRUE(config->disable_auto_redirect);
+    TEST_ASSERT_EQUAL_INT(-1, config->max_authorization_retries);
     return CLIENT;
 }
 
@@ -62,8 +63,22 @@ static void test_a_failed_exchange_closes_the_connection_and_has_no_status(void)
     Mockesp_http_client_Init();
     esp_http_client_init_Stub(check_config);
     expect_post("{}", ESP_FAIL);
+    /* The status of the exchange before this one. */
+    esp_http_client_get_status_code_ExpectAndReturn(CLIENT, 200);
     esp_http_client_cleanup_ExpectAndReturn(CLIENT, ESP_OK);
     TEST_ASSERT_EQUAL_INT(0, post(TRACES, "Key=a=b"));
+    Mockesp_http_client_Verify();
+}
+
+/* ESP-IDF reports a 401 as an error of the exchange when it cannot answer the challenge. */
+static void test_a_refused_key_is_reported_as_401(void)
+{
+    Mockesp_http_client_Init();
+    esp_http_client_init_Stub(check_config);
+    expect_post("{}", ESP_ERR_NOT_SUPPORTED);
+    esp_http_client_get_status_code_ExpectAndReturn(CLIENT, 401);
+    esp_http_client_cleanup_ExpectAndReturn(CLIENT, ESP_OK);
+    TEST_ASSERT_EQUAL_INT(401, post(TRACES, "Key=a=b"));
     Mockesp_http_client_Verify();
 }
 
@@ -80,5 +95,6 @@ void otlp_http_tests(void)
 {
     RUN_TEST(test_both_documents_go_over_one_verified_connection);
     RUN_TEST(test_a_failed_exchange_closes_the_connection_and_has_no_status);
+    RUN_TEST(test_a_refused_key_is_reported_as_401);
     RUN_TEST(test_a_release_build_sends_nothing_over_plain_http);
 }

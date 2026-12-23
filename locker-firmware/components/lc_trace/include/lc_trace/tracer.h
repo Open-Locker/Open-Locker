@@ -68,7 +68,10 @@ typedef struct {
     void (*unlock)(void *ctx);
 } lc_tracer_source_t;
 
-/* The bulk of a tracer: values only, so it may be in PSRAM. Fields are private. */
+/*
+ * The bulk of a tracer. It may be in PSRAM, because no traced call follows a
+ * pointer in it; only the export follows the keys of the spans. Fields are private.
+ */
 typedef struct {
     lc_span_t open[LC_TRACER_DEPTH];
     struct {
