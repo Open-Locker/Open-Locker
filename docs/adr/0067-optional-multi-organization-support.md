@@ -12,10 +12,10 @@ Accepted
   Decision 20 states when an organization admin may change an account or
   grant access, and that an existing account gets a notice instead of a reset
   link (#490).
-- 2026-12-23: Decision 20 lets an organization admin act on the own account,
-  and revoke or remove any user in the own organization. The admin deletes
-  the own account only when each organization keeps another admin. An
-  installation manager does not revoke or remove an admin (#490).
+- 2026-12-23: Decision 20 lets an organization admin revoke or remove any
+  other user in the own organization. The admin does not act on the own
+  account in the panel. An installation manager does not revoke or remove
+  an admin (#490).
 
 ## Date
 
@@ -160,20 +160,20 @@ Constraints from the current code:
     An account change is a change to the profile, the email, the password
     reset, the verification email or the deletion. An organization admin may
     change the account of a user only when the admin administers every
-    organization of that user. The same rule applies to the own account of
-    the admin. The admin deletes the own account only when each organization
-    of the admin keeps another admin (decision 13). A changed email loses its
-    verification.
+    organization of that user. A changed email loses its verification.
+
+    An organization admin does not act on the own account in the panel. This
+    includes account changes, grants, revokes and group memberships. The
+    admin changes the own profile through the self-service profile instead.
 
     An organization admin never changes the account of another admin. The
     same applies to a user who holds an installation role (manager or admin).
     The organization admin also never grants such a user compartment access
-    or group membership. The admin may grant access and group membership in
-    the own organization to the own account.
+    or group membership.
 
     In the own organization, an organization admin may revoke the grant of
-    any user, also of an installation admin. The admin may also remove any
-    user from a group.
+    any other user, also of an installation admin. The admin may also remove
+    any other user from a group.
     A revoke or a removal reduces access in one organization and does not
     change the account. Thus the ADR-0022 rule for installation admin
     accounts does not apply to it. An installation manager does not revoke
