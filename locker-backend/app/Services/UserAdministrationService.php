@@ -167,26 +167,6 @@ class UserAdministrationService
     }
 
     /**
-     * Whether the actor may delete the account. An organization admin deletes
-     * the own account only when each organization of the admin keeps another
-     * admin (ADR-0067 decision 13).
-     */
-    public function canDeleteAccount(User $actor, User $target): bool
-    {
-        return $this->canManageAccount($actor, $target)
-            && ! $this->isSelfDeletionOfLastOrganizationAdmin($actor, $target);
-    }
-
-    private function isSelfDeletionOfLastOrganizationAdmin(User $actor, User $target): bool
-    {
-        // Only an installation admin holds the rights of every organization
-        // admin, so only an installation admin skips decision 13.
-        return $actor->is($target)
-            && ! $actor->isAdmin()
-            && $target->isLastAdminOfAnOrganization();
-    }
-
-    /**
      * Delete the target user.
      *
      * Returns false when the deletion would leave no administrator.
@@ -211,19 +191,11 @@ class UserAdministrationService
         $targets = collect($targets);
 
         foreach ($targets as $target) {
-            throw_unless(
-                $this->canDeleteAccount($actor, $target),
-                AuthorizationException::class,
-                'You are not allowed to delete this account.'
-            );
+            $this->ensureCanManageAccount($actor, $target);
         }
 
-        return $this->lastAdminGuard->attempt(function () use ($actor, $targets): void {
+        return $this->lastAdminGuard->attempt(function () use ($targets): void {
             foreach ($targets as $target) {
-                // Check again under the lock: two admins of one organization
-                // may delete their own accounts at the same time.
-                throw_if($this->isSelfDeletionOfLastOrganizationAdmin($actor, $target), LastAdminException::class);
-
                 // The model's deleting hook vetoes by returning false rather
                 // than throwing, which would otherwise commit as a silent no-op.
                 throw_unless($target->delete(), LastAdminException::class);

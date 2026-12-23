@@ -100,8 +100,8 @@ class OrganizationAuthorizationMatrixTest extends TestCase
             'user in A and B' => '                     Y    N    N    N    N     N     Y     Y     Y    Y    N',
             'installation manager in B' => '           Y    N    N    N    N     N     N     Y     N    Y    N',
             'installation admin' => '                  Y    N    N    N    N     N     N     Y     N    Y    N',
-            // delete: B keeps the organization admin of A and B (decision 13).
-            'the actor' => '                           Y    Y    Y    Y    Y     -     Y     Y     Y    Y    N',
+            // Decision 20: no panel action on the own account; the self-service profile covers it.
+            'the actor' => '                           Y    N    N    N    N     -     N     N     N    N    N',
         ],
         'organization admin of A and B' => [
             'user only in A' => '                      N    S    S    S    S     S     M     -     M    -    N',
@@ -109,8 +109,8 @@ class OrganizationAuthorizationMatrixTest extends TestCase
             'user in A and B' => '                     Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    N',
             'installation manager in B' => '           Y    N    N    N    N     N     N     Y     N    Y    N',
             'installation admin' => '                  Y    N    N    N    N     N     N     Y     N    Y    N',
-            // delete: the only organization admin of A (decision 13).
-            'the actor' => '                           Y    Y    Y    N    Y     -     Y     Y     Y    Y    N',
+            // Decision 20: no panel action on the own account; the self-service profile covers it.
+            'the actor' => '                           Y    N    N    N    N     -     N     N     N    N    N',
         ],
         'member of B' => [
             'user only in A' => '                      N    N    N    N    N     N     N     -     N    -    N',
@@ -150,7 +150,7 @@ class OrganizationAuthorizationMatrixTest extends TestCase
             'user in A and B' => '                     Y    Y    Y    Y    Y     Y     N',
             'installation manager in B' => '           N    N    N    N    N     N     N',
             'installation admin' => '                  Y    N    N    N    N     N     N',
-            'the actor' => '                           Y    Y    Y    N    Y     -     N',
+            'the actor' => '                           Y    N    N    N    N     -     N',
         ],
     ];
 

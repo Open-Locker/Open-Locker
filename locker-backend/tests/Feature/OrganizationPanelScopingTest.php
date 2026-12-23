@@ -39,7 +39,6 @@ use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification as NotificationFacade;
 use Livewire\Livewire;
 use PhpMqtt\Client\Facades\MQTT;
@@ -223,16 +222,10 @@ class OrganizationPanelScopingTest extends TestCase
      * account (#254), so the pickers do not offer one, also not an
      * organization admin.
      */
-    /**
-     * ADR-0067 decision 20: an organization admin adds the own account, but
-     * not the account of another admin.
-     */
-    public function test_the_member_picker_offers_no_other_organization_admin(): void
+    public function test_the_member_picker_offers_no_organization_admin(): void
     {
         $groupOfB = Group::factory()->create(['organization_id' => $this->organizationB->id]);
         $userOfB = $this->memberOf($this->organizationB);
-        $otherAdminOfB = User::factory()->withoutOrganization()->create();
-        app(OrganizationMembershipService::class)->addMember($this->organizationB, $otherAdminOfB, null, OrganizationRole::Admin);
         $this->actingInTenantB();
 
         $component = Livewire::test(MembersRelationManager::class, [
@@ -242,8 +235,7 @@ class OrganizationPanelScopingTest extends TestCase
         $options = (new ReflectionMethod(MembersRelationManager::class, 'addableUserOptions'))->invoke($component->instance());
 
         $this->assertArrayHasKey((string) $userOfB->id, $options);
-        $this->assertArrayHasKey((string) $this->adminB->id, $options);
-        $this->assertArrayNotHasKey((string) $otherAdminOfB->id, $options);
+        $this->assertArrayNotHasKey((string) $this->adminB->id, $options);
     }
 
     public function test_the_user_list_shows_only_members_of_the_tenant(): void
@@ -677,84 +669,6 @@ class OrganizationPanelScopingTest extends TestCase
             ->callAction(TestAction::make('revokeAccess')->table($grant));
 
         $this->assertFalse(app(CompartmentAccessService::class)->hasActiveDirectAccess($managerOfB, $compartmentOfB));
-    }
-
-    /**
-     * ADR-0067 decision 13: an organization admin deletes the own account only
-     * when each organization of the admin keeps another admin.
-     */
-    public function test_an_org_admin_does_not_delete_the_own_account_as_the_last_admin_of_an_organization(): void
-    {
-        $adminOfBoth = User::factory()->withoutOrganization()->create();
-        $memberships = app(OrganizationMembershipService::class);
-        $memberships->addMember($this->organizationB, $adminOfBoth, null, OrganizationRole::Admin);
-        $memberships->addMember($this->organizationA, $adminOfBoth, null, OrganizationRole::Admin);
-        // B keeps adminB. A has no other organization admin.
-        $this->assertSame([], array_values(array_diff(
-            DB::table('organization_user')->where('organization_id', $this->organizationA->id)->where('role', OrganizationRole::Admin->value)->pluck('user_id')->all(),
-            [$adminOfBoth->id],
-        )));
-
-        app(OrganizationContext::class)->set($this->organizationB);
-        $service = app(UserAdministrationService::class);
-        $this->assertTrue($service->canManageAccount($adminOfBoth, $adminOfBoth));
-        $this->assertFalse($service->canDeleteAccount($adminOfBoth, $adminOfBoth));
-        $this->expectException(AuthorizationException::class);
-
-        try {
-            $service->deleteUser($adminOfBoth, $adminOfBoth);
-        } finally {
-            $this->assertDatabaseHas('users', ['id' => $adminOfBoth->id]);
-        }
-    }
-
-    /**
-     * A manager role does not skip decision 13. Today mayActOnAdminAccountOf()
-     * refuses a manager on an admin account before the last-admin check runs.
-     * This test keeps the last-admin check if that rule changes.
-     */
-    public function test_a_manager_does_not_delete_the_own_account_as_the_last_admin_of_an_organization(): void
-    {
-        $managerAndAdminOfA = User::factory()->withoutOrganization()->create();
-        app(OrganizationMembershipService::class)->addMember($this->organizationA, $managerAndAdminOfA, null, OrganizationRole::Admin);
-        $this->grantInstallationRole($managerAndAdminOfA, Role::Manager);
-        app(OrganizationContext::class)->set($this->organizationA);
-
-        $service = app(UserAdministrationService::class);
-        $this->assertFalse($service->canDeleteAccount($managerAndAdminOfA, $managerAndAdminOfA));
-        $this->expectException(AuthorizationException::class);
-
-        try {
-            $service->deleteUser($managerAndAdminOfA, $managerAndAdminOfA);
-        } finally {
-            $this->assertDatabaseHas('users', ['id' => $managerAndAdminOfA->id]);
-        }
-    }
-
-    public function test_an_org_admin_deletes_the_own_account_when_each_organization_keeps_an_admin(): void
-    {
-        $otherAdminOfB = User::factory()->withoutOrganization()->create();
-        app(OrganizationMembershipService::class)->addMember($this->organizationB, $otherAdminOfB, null, OrganizationRole::Admin);
-        // The installation-wide last-admin guard needs an installation admin.
-        User::factory()->create()->makeAdmin();
-        app(OrganizationContext::class)->set($this->organizationB);
-
-        $this->assertTrue(app(UserAdministrationService::class)->deleteUser($this->adminB, $this->adminB));
-        $this->assertDatabaseMissing('users', ['id' => $this->adminB->id]);
-    }
-
-    public function test_the_edit_page_offers_self_delete_only_when_the_organization_keeps_an_admin(): void
-    {
-        $this->actingInTenantB();
-
-        Livewire::test(EditUser::class, ['record' => $this->adminB->getKey()])
-            ->assertActionHidden('delete');
-
-        $otherAdminOfB = User::factory()->withoutOrganization()->create();
-        app(OrganizationMembershipService::class)->addMember($this->organizationB, $otherAdminOfB, null, OrganizationRole::Admin);
-
-        Livewire::test(EditUser::class, ['record' => $this->adminB->getKey()])
-            ->assertActionVisible('delete');
     }
 
     private function actingInTenantB(): void

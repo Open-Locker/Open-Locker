@@ -80,11 +80,7 @@ class UserResource extends Resource
 
     public static function canDelete(Model $record): bool
     {
-        $actor = self::actor();
-
-        return $record instanceof User
-            && $actor instanceof User
-            && app(UserAdministrationService::class)->canDeleteAccount($actor, $record);
+        return $record instanceof User && self::canManageAccount($record);
     }
 
     public static function canDeleteAny(): bool
@@ -228,7 +224,7 @@ class UserResource extends Resource
                         // deletes through it, skipping model events entirely.
                         ->fetchSelectedRecords()
                         ->before(function (DeleteBulkAction $action, Collection $records) {
-                            if ($records->contains(fn (Model $record): bool => $record instanceof User && ! self::canDelete($record))) {
+                            if ($records->contains(fn (Model $record): bool => $record instanceof User && ! self::canManageAccount($record))) {
                                 Notification::make()
                                     ->title(__('Cannot delete user'))
                                     ->body(__('This user cannot be deleted.'))

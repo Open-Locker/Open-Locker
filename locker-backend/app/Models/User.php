@@ -160,28 +160,6 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
     }
 
     /**
-     * Whether an organization of this user has no other admin
-     * (ADR-0067 decision 13).
-     */
-    public function isLastAdminOfAnOrganization(): bool
-    {
-        $administered = $this->administeredOrganizationIds();
-
-        if ($administered === []) {
-            return false;
-        }
-
-        $withOtherAdmin = DB::table('organization_user')
-            ->whereIn('organization_id', $administered)
-            ->where('role', OrganizationRole::Admin->value)
-            ->where('user_id', '!=', $this->getKey())
-            ->distinct()
-            ->count('organization_id');
-
-        return $withOtherAdmin < count($administered);
-    }
-
-    /**
      * The organizations this user is a member of.
      *
      * @return list<int>
@@ -359,28 +337,18 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
             return $query;
         }
 
-        $actorHasInstallationRole = $actor?->hasInstallationRole() ?? false;
+        // The same accounts as isAdminAnywhere(): installation admins and
+        // organization admins.
+        $query
+            ->whereNotIn('id', UserRole::query()->where('role', Role::Admin->value)->select('user_id'))
+            ->whereNotIn('id', DB::table('organization_user')->where('role', OrganizationRole::Admin->value)->select('user_id'));
 
-        $manageable = function (Builder $query) use ($actorHasInstallationRole): void {
-            // The same accounts as isAdminAnywhere(): installation admins and
-            // organization admins.
-            $query
-                ->whereNotIn('id', UserRole::query()->where('role', Role::Admin->value)->select('user_id'))
-                ->whereNotIn('id', DB::table('organization_user')->where('role', OrganizationRole::Admin->value)->select('user_id'));
-
-            // The query form of mayActOnInstallationRolesOf().
-            if (! $actorHasInstallationRole) {
-                $query->whereNotIn('id', UserRole::query()->whereIn('role', array_map(static fn (Role $role): string => $role->value, self::INSTALLATION_ROLES))->select('user_id'));
-            }
-        };
-
-        // The query form of mayActOnAdminAccountOf(): an organization admin
-        // acts on the own account.
-        if ($actor !== null && ! $actorHasInstallationRole) {
-            return $query->where(fn (Builder $query): Builder => $query->whereKey($actor->id)->orWhere($manageable));
+        // The query form of mayActOnInstallationRolesOf().
+        if ($actor === null || ! $actor->hasInstallationRole()) {
+            $query->whereNotIn('id', UserRole::query()->whereIn('role', array_map(static fn (Role $role): string => $role->value, self::INSTALLATION_ROLES))->select('user_id'));
         }
 
-        return $query->where($manageable);
+        return $query;
     }
 
     /**
@@ -412,10 +380,11 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
     /**
      * Whether the user may act on the target when the target is an admin
      * (isAdminAnywhere()). Only roles.manage acts on every admin account.
-     * An organization admin acts on the own account (ADR-0067 decision 20),
-     * and may reduce the access of any admin in the own organization: a
-     * revoke or a removal is not an account change. A manager does not act
-     * on an admin account at all (ADR-0022).
+     * An organization admin may reduce the access of another admin in the
+     * own organization: a revoke or a removal is not an account change. An
+     * organization admin does not act on the own account in the panel; the
+     * self-service profile covers it (ADR-0067 decision 20). A manager does
+     * not act on an admin account at all (ADR-0022).
      *
      * @param  bool  $reducesAccess  The action is a revoke or a group removal.
      */
@@ -429,7 +398,7 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
             return false;
         }
 
-        return $reducesAccess || $this->is($target);
+        return $reducesAccess && ! $this->is($target);
     }
 
     public static function adminRoleCount(): int
