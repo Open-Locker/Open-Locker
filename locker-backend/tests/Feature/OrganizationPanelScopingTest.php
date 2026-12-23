@@ -708,6 +708,29 @@ class OrganizationPanelScopingTest extends TestCase
         }
     }
 
+    /**
+     * A manager role does not skip decision 13. Today mayActOnAdminAccountOf()
+     * refuses a manager on an admin account before the last-admin check runs.
+     * This test keeps the last-admin check if that rule changes.
+     */
+    public function test_a_manager_does_not_delete_the_own_account_as_the_last_admin_of_an_organization(): void
+    {
+        $managerAndAdminOfA = User::factory()->withoutOrganization()->create();
+        app(OrganizationMembershipService::class)->addMember($this->organizationA, $managerAndAdminOfA, null, OrganizationRole::Admin);
+        $this->grantInstallationRole($managerAndAdminOfA, Role::Manager);
+        app(OrganizationContext::class)->set($this->organizationA);
+
+        $service = app(UserAdministrationService::class);
+        $this->assertFalse($service->canDeleteAccount($managerAndAdminOfA, $managerAndAdminOfA));
+        $this->expectException(AuthorizationException::class);
+
+        try {
+            $service->deleteUser($managerAndAdminOfA, $managerAndAdminOfA);
+        } finally {
+            $this->assertDatabaseHas('users', ['id' => $managerAndAdminOfA->id]);
+        }
+    }
+
     public function test_an_org_admin_deletes_the_own_account_when_each_organization_keeps_an_admin(): void
     {
         $otherAdminOfB = User::factory()->withoutOrganization()->create();

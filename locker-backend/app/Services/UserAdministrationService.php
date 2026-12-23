@@ -179,8 +179,10 @@ class UserAdministrationService
 
     private function isSelfDeletionOfLastOrganizationAdmin(User $actor, User $target): bool
     {
+        // Only an installation admin holds the rights of every organization
+        // admin, so only an installation admin skips decision 13.
         return $actor->is($target)
-            && ! $actor->hasInstallationRole()
+            && ! $actor->isAdmin()
             && $target->isLastAdminOfAnOrganization();
     }
 
