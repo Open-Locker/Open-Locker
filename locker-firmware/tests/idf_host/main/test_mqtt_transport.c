@@ -117,6 +117,7 @@ void softap_tests(void);
 void nvs_store_tests(void);
 void otlp_http_tests(void);
 void psram_tests(void);
+void usb_console_tests(void);
 
 void app_main(void)
 {
@@ -129,5 +130,6 @@ void app_main(void)
     nvs_store_tests();
     otlp_http_tests();
     psram_tests();
+    usb_console_tests();
     exit(UNITY_END());
 }

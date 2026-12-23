@@ -16,6 +16,8 @@ list(APPEND EXTRA_COMPONENT_DIRS
      "${CMAKE_CURRENT_LIST_DIR}/mocks/esp_http_client"
      "${CMAKE_CURRENT_LIST_DIR}/../../components/lc_psram"
      "${CMAKE_CURRENT_LIST_DIR}/mocks/esp_psram"
+     "${CMAKE_CURRENT_LIST_DIR}/../../components/lc_usb_console"
+     "${CMAKE_CURRENT_LIST_DIR}/mocks/esp_driver_uart"
      "${CMAKE_CURRENT_LIST_DIR}/mocks/protocomm"
      "${CMAKE_CURRENT_LIST_DIR}/mocks/network_provisioning"
      "${CMAKE_CURRENT_LIST_DIR}/mocks/esp_http_server"
