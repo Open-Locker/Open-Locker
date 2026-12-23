@@ -111,6 +111,7 @@ class CompartmentsRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            ->emptyStateHeading(__('No compartments'))
             ->recordTitleAttribute('number')
             ->defaultSort('number')
             // The door badge reads the last open request to flag a jam, so load it

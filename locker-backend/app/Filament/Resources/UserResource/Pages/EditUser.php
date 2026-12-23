@@ -8,11 +8,13 @@ use App\Enums\Permission;
 use App\Enums\Role;
 use App\Filament\Resources\UserResource;
 use App\Models\User;
+use App\Services\AuthService;
 use App\Services\UserAdministrationService;
 use Filament\Actions;
 use Filament\Forms\Components\Radio;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Password;
 
@@ -41,6 +43,25 @@ class EditUser extends EditRecord
         abort_unless(UserResource::canEdit($this->getRecord()), 403);
     }
 
+    /**
+     * Save through the profile rule of the app: a changed email loses its
+     * verification and gets a verification email. Otherwise an admin could
+     * give a verified account an address the admin does not own.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    protected function handleRecordUpdate(Model $record, array $data): Model
+    {
+        abort_unless($record instanceof User, 404);
+
+        return app(AuthService::class)->updateProfile(
+            $record,
+            (string) $data['first_name'],
+            (string) $data['last_name'],
+            (string) $data['email'],
+        );
+    }
+
     protected function getHeaderActions(): array
     {
         return [
@@ -49,7 +70,7 @@ class EditUser extends EditRecord
                     ->label(__('Send password reset email'))
                     ->icon('heroicon-o-key')
                     ->color('warning')
-                    ->visible(fn (User $record): bool => UserResource::canManageRecord($record))
+                    ->visible(fn (User $record): bool => UserResource::canManageAccount($record))
                     ->requiresConfirmation()
                     ->modalHeading(__('Send password reset email'))
                     ->modalDescription(__('Should a password reset email be sent to this user?'))
@@ -79,7 +100,7 @@ class EditUser extends EditRecord
                     ->label(__('Send verification email'))
                     ->icon('heroicon-o-envelope')
                     ->color('info')
-                    ->visible(fn (User $record): bool => UserResource::canManageRecord($record))
+                    ->visible(fn (User $record): bool => UserResource::canManageAccount($record))
                     ->hidden(fn (User $record): bool => $record->hasVerifiedEmail())
                     ->requiresConfirmation()
                     ->modalHeading(__('Send verification email'))
@@ -141,9 +162,10 @@ class EditUser extends EditRecord
                 ->icon('heroicon-o-ellipsis-horizontal')
                 ->button(),
             Actions\DeleteAction::make()
-                ->visible(fn (User $record): bool => UserResource::canManageRecord($record))
+                ->visible(fn (User $record): bool => UserResource::canManageAccount($record))
+                ->modalDescription(fn (User $record): string => UserResource::deleteConfirmation([$record]))
                 ->before(function (Actions\DeleteAction $action, User $record) {
-                    app(UserAdministrationService::class)->ensureCanManageUser(self::currentUser(), $record);
+                    app(UserAdministrationService::class)->ensureCanManageAccount(self::currentUser(), $record);
 
                     if ($record->isAdmin() && ! User::hasOtherAdmin($record->id)) {
                         Notification::make()

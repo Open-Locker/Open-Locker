@@ -40,6 +40,12 @@ use Laravel\Sanctum\HasApiTokens;
  */
 class User extends Authenticatable implements FilamentUser, HasDefaultTenant, HasName, HasTenants, MustVerifyEmail
 {
+    /**
+     * The installation roles that hold rights. An old stored `user` row
+     * holds none, so it does not count.
+     */
+    private const INSTALLATION_ROLES = [Role::Manager, Role::Admin];
+
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, HasPermissions, Notifiable;
 
@@ -147,14 +153,43 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
      */
     public function administeredOrganizationIds(): array
     {
-        return array_values(array_map(
-            static fn (mixed $id): int => (int) $id,
-            DB::table('organization_user')
-                ->where('user_id', $this->getKey())
-                ->where('role', OrganizationRole::Admin->value)
-                ->pluck('organization_id')
-                ->all(),
+        return array_keys(array_filter(
+            $this->organizationRoles(),
+            static fn (string $role): bool => $role === OrganizationRole::Admin->value,
         ));
+    }
+
+    /**
+     * The organizations this user is a member of.
+     *
+     * @return list<int>
+     */
+    public function organizationIds(): array
+    {
+        return array_keys($this->organizationRoles());
+    }
+
+    /**
+     * The role of each membership, by organization id. Admin panel tables
+     * check every row, so this reads the loaded `organizations` relation, or
+     * else one query per user instance. Call flushPermissionCache() after a
+     * membership of this user changes in the same request.
+     *
+     * @return array<int, string>
+     */
+    private function organizationRoles(): array
+    {
+        if ($this->relationLoaded('organizations')) {
+            return $this->organizations
+                ->mapWithKeys(static fn (Organization $organization): array => [(int) $organization->getKey() => (string) $organization->getRelationValue('pivot')?->getAttribute('role')])
+                ->all();
+        }
+
+        return $this->cachedOrganizationRoles ??= DB::table('organization_user')
+            ->where('user_id', $this->getKey())
+            ->pluck('role', 'organization_id')
+            ->mapWithKeys(static fn (mixed $role, mixed $organizationId): array => [(int) $organizationId => (string) $role])
+            ->all();
     }
 
     /**
@@ -302,10 +337,68 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
             return $query;
         }
 
-        return $query->whereNotIn(
-            'id',
-            UserRole::query()->where('role', Role::Admin->value)->select('user_id')
-        );
+        // The same accounts as isAdminAnywhere(): installation admins and
+        // organization admins.
+        $query
+            ->whereNotIn('id', UserRole::query()->where('role', Role::Admin->value)->select('user_id'))
+            ->whereNotIn('id', DB::table('organization_user')->where('role', OrganizationRole::Admin->value)->select('user_id'));
+
+        // The query form of mayActOnInstallationRolesOf().
+        if ($actor === null || ! $actor->hasInstallationRole()) {
+            $query->whereNotIn('id', UserRole::query()->whereIn('role', array_map(static fn (Role $role): string => $role->value, self::INSTALLATION_ROLES))->select('user_id'));
+        }
+
+        return $query;
+    }
+
+    /**
+     * Whether the user holds an installation role (manager or admin). Such a
+     * role is valid in every organization, so a user whose rights come only
+     * from an organization role must not act on this account.
+     */
+    public function hasInstallationRole(): bool
+    {
+        foreach ($this->roleNames() as $roleName) {
+            if (in_array(Role::tryFrom($roleName), self::INSTALLATION_ROLES, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * ADR-0067 decision 20: a user without an installation role does not act
+     * on the account, grants or groups of a user who has one. The query form
+     * of this rule is in scopeManageableBy().
+     */
+    public function mayActOnInstallationRolesOf(self $target): bool
+    {
+        return $this->hasInstallationRole() || ! $target->hasInstallationRole();
+    }
+
+    /**
+     * Whether the user may act on the target when the target is an admin
+     * (isAdminAnywhere()). Only roles.manage acts on every admin account.
+     * An organization admin may reduce the access of another admin in the
+     * own organization: a revoke or a removal is not an account change. An
+     * organization admin does not act on the own account in the panel; the
+     * self-service profile covers it (ADR-0067 decision 20). A manager does
+     * not act on an admin account at all (ADR-0022).
+     *
+     * @param  bool  $reducesAccess  The action is a revoke or a group removal.
+     */
+    public function mayActOnAdminAccountOf(self $target, bool $reducesAccess = false): bool
+    {
+        if (! $target->isAdminAnywhere() || $this->can(Permission::RolesManage->value)) {
+            return true;
+        }
+
+        if ($this->hasInstallationRole()) {
+            return false;
+        }
+
+        return $reducesAccess && ! $this->is($target);
     }
 
     public static function adminRoleCount(): int

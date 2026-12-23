@@ -14,11 +14,8 @@ enum OrganizationRole: string
     case Admin = 'admin';
 
     /**
-     * Permissions this role holds inside its own organization.
-     *
-     * Walking skeleton: an organization admin manages only the locker banks of
-     * its organization. Other screens are not scoped to an organization yet, so
-     * their permissions stay installation roles.
+     * Permissions this role holds inside its own organization. An admin holds
+     * every organization-scoped permission (ADR-0067 decision 10).
      *
      * @return list<Permission>
      */
@@ -26,10 +23,10 @@ enum OrganizationRole: string
     {
         return match ($this) {
             self::Member => [],
-            self::Admin => [
-                Permission::PanelAccess,
-                Permission::LockerBankConfigure,
-            ],
+            self::Admin => array_values(array_filter(
+                Permission::cases(),
+                static fn (Permission $permission): bool => ! $permission->isInstallationScoped(),
+            )),
         };
     }
 }

@@ -8,6 +8,7 @@ use App\Enums\CompartmentOpenRequestStatus;
 use App\Enums\Permission;
 use App\Filament\Resources\UserResource;
 use App\Filament\Support\AccessPickerOptions;
+use App\Filament\Support\TenantScope;
 use App\Models\Compartment;
 use App\Models\CompartmentAccess;
 use App\Models\User;
@@ -38,6 +39,7 @@ class CompartmentAccessesRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            ->emptyStateHeading(__('No compartment access'))
             ->recordTitleAttribute('id')
             ->defaultSort('compartment.number')
             // Every column below reaches through `compartment`, and two reach a
@@ -45,7 +47,9 @@ class CompartmentAccessesRelationManager extends RelationManager
             // sideways instead, resolved inside a per-row closure rather than a
             // dotted column name — easy to miss for that reason, and just as
             // much a query per row.
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with([
+            // ADR-0067 decision 17: a user can be a member of several
+            // organizations. List, and act on, the grants of the tenant only.
+            ->modifyQueryUsing(fn (Builder $query): Builder => TenantScope::apply($query)->with([
                 'compartment.lockerBank',
                 'compartment.latestOpenRequest',
                 'grantedByUser',
@@ -120,7 +124,7 @@ class CompartmentAccessesRelationManager extends RelationManager
 
                         $service = app(CompartmentAccessService::class);
 
-                        $compartments = Compartment::query()
+                        $compartments = TenantScope::apply(Compartment::query())
                             ->whereIn('id', $data['compartment_ids'])
                             ->get();
 
@@ -142,7 +146,7 @@ class CompartmentAccessesRelationManager extends RelationManager
                     ->label(__('Revoke access'))
                     ->color('danger')
                     ->icon('heroicon-m-no-symbol')
-                    ->visible(fn (): bool => $this->currentUserCanManageAccess())
+                    ->visible(fn (): bool => $this->currentUserCanRevokeAccess())
                     ->requiresConfirmation()
                     ->action(function (CompartmentAccess $record): void {
                         /** @var User $user */
@@ -165,8 +169,9 @@ class CompartmentAccessesRelationManager extends RelationManager
     }
 
     /**
-     * Grantable compartments for the owner user: excludes compartments the
-     * user already has active access to.
+     * Grantable compartments for the owner user: compartments of the tenant
+     * that the user has no active access to. The user is a member of the
+     * tenant, because UserResource lists only members.
      *
      * @return array<string, string>
      */
@@ -176,9 +181,7 @@ class CompartmentAccessesRelationManager extends RelationManager
         $user = $this->getOwnerRecord();
 
         return AccessPickerOptions::compartments(
-            Compartment::query()
-                // #489: only compartments of the organizations of the user.
-                ->whereIn('compartments.organization_id', $user->organizations()->select('organizations.id'))
+            TenantScope::apply(Compartment::query())
                 ->whereDoesntHave(
                     'activeAccesses',
                     fn (Builder $query): Builder => $query->where('user_id', $user->id)
@@ -198,5 +201,24 @@ class CompartmentAccessesRelationManager extends RelationManager
         $owner = $this->getOwnerRecord();
 
         return UserResource::canManageRecord($owner);
+    }
+
+    /**
+     * A revoke reduces access, so the installation-role rule of a grant does
+     * not apply, and an organization admin may revoke the grant of an admin
+     * (CompartmentAccessService::revokeAccess).
+     */
+    private function currentUserCanRevokeAccess(): bool
+    {
+        $user = Filament::auth()->user();
+
+        if (! $user instanceof User || ! $user->can(Permission::CompartmentAccessManage->value)) {
+            return false;
+        }
+
+        /** @var User $owner */
+        $owner = $this->getOwnerRecord();
+
+        return $user->mayActOnAdminAccountOf($owner, reducesAccess: true);
     }
 }

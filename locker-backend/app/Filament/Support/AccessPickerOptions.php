@@ -160,7 +160,8 @@ final class AccessPickerOptions
      */
     public static function otherGroupsWarning(array $compartmentIds): ?string
     {
-        $assigned = Compartment::query()
+        // The ids come from the form, so read only compartments of the tenant.
+        $assigned = TenantScope::apply(Compartment::query())
             ->whereIn('id', $compartmentIds)
             ->whereHas('activeGroupAccesses')
             ->with(['lockerBank', 'activeGroupAccesses.group'])

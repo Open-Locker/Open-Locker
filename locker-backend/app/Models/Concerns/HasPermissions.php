@@ -23,6 +23,9 @@ trait HasPermissions
     /** @var list<string>|null */
     private ?array $cachedRoleNames = null;
 
+    /** @var array<int, string>|null */
+    private ?array $cachedOrganizationRoles = null;
+
     /** @return list<string> */
     public function roleNames(): array
     {
@@ -108,5 +111,6 @@ trait HasPermissions
     public function flushPermissionCache(): void
     {
         $this->cachedRoleNames = null;
+        $this->cachedOrganizationRoles = null;
     }
 }

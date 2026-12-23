@@ -30,8 +30,8 @@ class GroupAccessService
      */
     public function createGroup(string $name, ?string $description = null, ?User $actor = null, ?Organization $organization = null): Group
     {
-        $actor = $this->ensureCanManageAccess($actor);
         $organization ??= $this->organizationContext->require();
+        $actor = $this->ensureCanManageAccess($actor, $organization);
 
         $groupUuid = (string) Str::uuid();
 
@@ -63,7 +63,7 @@ class GroupAccessService
 
     public function addUser(Group $group, User $user, ?CarbonInterface $expiresAt = null, ?User $actor = null): void
     {
-        $actor = $this->ensureCanManageAccess($actor, $user);
+        $actor = $this->ensureCanManageAccess($actor, $group, $user);
         $this->ensureGroupIsActive($group);
 
         if (! $user->isMemberOfOrganization($group->organization_id)) {
@@ -84,9 +84,7 @@ class GroupAccessService
 
     public function removeUser(Group $group, User $user, ?User $actor = null): void
     {
-        // Not guarded against admin targets: removal reduces access, so it is
-        // not the escalation addUser prevents.
-        $actor = $this->ensureCanManageAccess($actor);
+        $actor = $this->ensureCanManageAccess($actor, $group, $user, reducesAccess: true);
 
         GroupAggregate::retrieve((string) $group->id)
             ->removeUser(
@@ -106,7 +104,7 @@ class GroupAccessService
         ?string $notes = null,
         ?User $actor = null,
     ): void {
-        $actor = $this->ensureCanManageAccess($actor);
+        $actor = $this->ensureCanManageAccess($actor, $group);
         $this->ensureGroupIsActive($group);
 
         if ((int) $compartment->organization_id !== (int) $group->organization_id) {
@@ -128,7 +126,7 @@ class GroupAccessService
 
     public function revokeCompartmentAccess(Group $group, Compartment $compartment, ?User $actor = null): void
     {
-        $actor = $this->ensureCanManageAccess($actor);
+        $actor = $this->ensureCanManageAccess($actor, $group);
 
         GroupAggregate::retrieve((string) $group->id)
             ->revokeCompartmentAccess(
@@ -149,7 +147,7 @@ class GroupAccessService
      */
     public function archiveGroup(Group $group, ?User $actor = null): void
     {
-        $actor = $this->ensureCanManageAccess($actor);
+        $actor = $this->ensureCanManageAccess($actor, $group);
 
         if ($group->isArchived()) {
             return;
@@ -173,31 +171,40 @@ class GroupAccessService
     }
 
     /**
-     * @throws AuthorizationException
-     */
-    /**
+     * @param  Group|Organization  $owner  The group, or the organization of a
+     *                                     new group. ADR-0067 decision 11: the
+     *                                     permission of its organization counts.
      * @param  User|null  $target  The user being added or removed, when the
      *                             operation concerns a specific member.
+     * @param  bool  $reducesAccess  The operation removes the target.
      *
      * @throws AuthorizationException
      */
-    private function ensureCanManageAccess(?User $actor, ?User $target = null): User
+    private function ensureCanManageAccess(?User $actor, Group|Organization $owner, ?User $target = null, bool $reducesAccess = false): User
     {
         $resolvedActor = $this->resolveActor($actor);
         throw_unless(
-            $resolvedActor?->can(Permission::GroupsManage->value),
+            $resolvedActor?->can(Permission::GroupsManage->value, $owner),
             AuthorizationException::class,
             'Only admins can manage groups and group access.'
         );
 
-        // ADR-0022: a manager may view admin accounts but not grant them
-        // compartment access. A group holding compartment access makes its
-        // members' access equal to a direct grant, so membership is the same
-        // decision and carries the same restriction.
+        // ADR-0022: a manager may view admin accounts but not change their
+        // access. A group holding compartment access makes its members'
+        // access equal to a direct grant, so membership is the same decision
+        // and carries the same restriction.
         throw_unless(
-            ! $target?->isAdminAnywhere() || $resolvedActor->can(Permission::RolesManage->value),
+            $target === null || $resolvedActor->mayActOnAdminAccountOf($target, $reducesAccess),
             AuthorizationException::class,
             'You are not allowed to change group membership for admin users.'
+        );
+
+        // ADR-0067 decision 20: an actor without an installation role does not
+        // add a user who has one. A removal reduces access, so it stays allowed.
+        throw_unless(
+            $target === null || $reducesAccess || $resolvedActor->mayActOnInstallationRolesOf($target),
+            AuthorizationException::class,
+            'You are not allowed to change group membership for this user.'
         );
 
         return $resolvedActor;

@@ -30,6 +30,7 @@ class OpenRequestsRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            ->emptyStateHeading(__('No open commands'))
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('actor'))
             ->defaultSort('requested_at', 'desc')
             ->columns([

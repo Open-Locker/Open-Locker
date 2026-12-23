@@ -4,16 +4,24 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Enums\OrganizationRole;
 use App\Filament\Resources\AuditLogResource\Pages\ListAuditLog;
+use App\Filament\Resources\GroupResource\Pages\EditGroup;
+use App\Filament\Resources\GroupResource\RelationManagers\MembersRelationManager;
 use App\Filament\Resources\UserResource\Pages\ListUsers;
 use App\Models\AuditEvent;
 use App\Models\Compartment;
+use App\Models\Group;
+use App\Models\Organization;
 use App\Models\TermsDocument;
 use App\Models\TermsDocumentVersion;
 use App\Models\User;
 use App\Models\UserTermsAcceptance;
+use App\Services\GroupAccessService;
+use App\Services\OrganizationMembershipService;
 use App\StorableEvents\CompartmentAccessGranted;
 use App\Support\Audit\AuditEventPresenter;
+use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -68,6 +76,86 @@ class AdminTableQueryCountTest extends TestCase
         $many = $this->countQueries(fn () => Livewire::test(ListUsers::class));
 
         $this->assertSame($few, $many);
+    }
+
+    /**
+     * #490: for an organization admin, the row actions check the account
+     * rule of each user, and the Roles column shows the organization admin.
+     * Both read the organizations and roles of the user.
+     */
+    public function test_user_list_query_count_does_not_grow_with_rows_for_an_organization_admin(): void
+    {
+        $organizationAdmin = User::factory()->withoutOrganization()->create();
+        app(OrganizationMembershipService::class)->addMember(
+            Organization::query()->where('slug', Organization::DEFAULT_SLUG)->firstOrFail(),
+            $organizationAdmin,
+            null,
+            OrganizationRole::Admin,
+        );
+        $this->actingAs($organizationAdmin);
+        Filament::setCurrentPanel('admin');
+        Filament::setTenant(Organization::query()->where('slug', Organization::DEFAULT_SLUG)->firstOrFail());
+
+        $this->createMembersAndOrganizationAdmins(1);
+        $this->countQueries(fn () => Livewire::test(ListUsers::class));
+
+        $few = $this->countQueries(fn () => Livewire::test(ListUsers::class));
+        $this->createMembersAndOrganizationAdmins(2);
+        $many = $this->countQueries(fn () => Livewire::test(ListUsers::class));
+
+        $this->assertSame($few, $many);
+    }
+
+    /**
+     * #490: the Remove action of each member checks the account rule. It
+     * reads the organizations and roles of the member.
+     */
+    public function test_group_member_list_query_count_does_not_grow_with_rows_for_an_organization_admin(): void
+    {
+        $organization = Organization::query()->where('slug', Organization::DEFAULT_SLUG)->firstOrFail();
+        $organizationAdmin = User::factory()->withoutOrganization()->create();
+        app(OrganizationMembershipService::class)->addMember($organization, $organizationAdmin, null, OrganizationRole::Admin);
+        $installationAdmin = User::factory()->create();
+        $installationAdmin->makeAdmin();
+        $group = Group::factory()->create();
+        $this->actingAs($organizationAdmin);
+        Filament::setCurrentPanel('admin');
+        Filament::setTenant($organization);
+
+        $render = fn () => Livewire::test(MembersRelationManager::class, [
+            'ownerRecord' => $group,
+            'pageClass' => EditGroup::class,
+        ]);
+
+        $this->addGroupMembers($group, 2, $installationAdmin);
+        $this->countQueries($render);
+
+        $few = $this->countQueries($render);
+        $this->addGroupMembers($group, 4, $installationAdmin);
+        $many = $this->countQueries($render);
+
+        $this->assertSame($few, $many);
+    }
+
+    /**
+     * Creates the given number of plain members and of organization admins
+     * in the default organization.
+     */
+    private function createMembersAndOrganizationAdmins(int $each): void
+    {
+        $organization = Organization::query()->where('slug', Organization::DEFAULT_SLUG)->firstOrFail();
+        User::factory()->count($each)->create();
+
+        foreach (User::factory()->count($each)->withoutOrganization()->create() as $user) {
+            app(OrganizationMembershipService::class)->addMember($organization, $user, null, OrganizationRole::Admin);
+        }
+    }
+
+    private function addGroupMembers(Group $group, int $count, User $actor): void
+    {
+        foreach (User::factory()->count($count)->create() as $user) {
+            app(GroupAccessService::class)->addUser(group: $group, user: $user, actor: $actor);
+        }
     }
 
     private function countQueries(callable $render): int

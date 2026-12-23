@@ -7,6 +7,7 @@ namespace App\Filament\Resources;
 use App\Enums\CompartmentOpenRequestStatus;
 use App\Enums\Permission;
 use App\Filament\Resources\CompartmentOpenRequestResource\Pages;
+use App\Filament\Support\TenantScope;
 use App\Models\CompartmentOpenRequest;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -120,9 +121,13 @@ class CompartmentOpenRequestResource extends Resource
             ->bulkActions([]);
     }
 
+    /**
+     * ADR-0067 decision 17: only the requests for compartments of the tenant.
+     */
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()
+            ->whereHas('compartment', fn (Builder $compartments): Builder => TenantScope::apply($compartments))
             ->with([
                 'actor',
                 'compartment.lockerBank',

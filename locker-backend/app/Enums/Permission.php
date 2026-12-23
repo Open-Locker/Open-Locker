@@ -34,6 +34,31 @@ enum Permission: string
     }
 
     /**
+     * ADR-0067 decision 10: an installation-scoped permission applies to the
+     * whole installation, so only installation roles hold it. An organization
+     * admin holds every other permission in the own organization.
+     *
+     * The audit log is not split by organization (decision 18), so both audit
+     * permissions are installation-scoped. roles.manage grants and revokes the
+     * installation roles of {@see Role}, so it is installation-scoped too.
+     */
+    public function isInstallationScoped(): bool
+    {
+        return match ($this) {
+            self::SystemConfigure,
+            self::AuditLogView,
+            self::AuditLogViewAccess,
+            self::RolesManage => true,
+            self::PanelAccess,
+            self::UsersManage,
+            self::GroupsManage,
+            self::CompartmentAccessManage,
+            self::CompartmentOpen,
+            self::LockerBankConfigure => false,
+        };
+    }
+
+    /**
      * @return list<string>
      */
     public static function values(): array

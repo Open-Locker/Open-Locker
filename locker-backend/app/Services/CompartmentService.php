@@ -133,7 +133,7 @@ class CompartmentService
      */
     private function ensureHasAccess(User $actor, Compartment $compartment): void
     {
-        $hasAccess = $actor->can(Permission::CompartmentAccessManage->value)
+        $hasAccess = $actor->can(Permission::CompartmentAccessManage->value, $compartment)
             || $this->accessService->hasActiveAccess($actor, $compartment);
 
         throw_unless($hasAccess, AuthorizationException::class, 'You do not have access to this compartment.');

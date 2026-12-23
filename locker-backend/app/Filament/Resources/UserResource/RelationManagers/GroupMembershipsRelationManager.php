@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Filament\Resources\UserResource\RelationManagers;
 
 use App\Filament\Resources\GroupResource;
+use App\Filament\Support\TenantScope;
 use App\Models\Group;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class GroupMembershipsRelationManager extends RelationManager
@@ -29,9 +31,12 @@ class GroupMembershipsRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            ->emptyStateHeading(__('No groups'))
             ->recordTitleAttribute('name')
             ->modelLabel(__('Group'))
             ->pluralModelLabel(__('Groups'))
+            // ADR-0067 decision 17: only the groups of the tenant.
+            ->modifyQueryUsing(fn (Builder $query): Builder => TenantScope::apply($query))
             ->columns([
                 Tables\Columns\TextColumn::make('name')
                     ->label(__('Name'))

@@ -9,12 +9,15 @@ use App\Enums\Role;
 use App\Filament\Resources\UserResource\Pages;
 use App\Filament\Resources\UserResource\RelationManagers\CompartmentAccessesRelationManager;
 use App\Filament\Resources\UserResource\RelationManagers\GroupMembershipsRelationManager;
+use App\Filament\Support\TenantScope;
+use App\Models\Organization;
 use App\Models\TermsDocument;
 use App\Models\User;
 use App\Services\UserAdministrationService;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Facades\Filament;
 use Filament\Forms;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
@@ -22,6 +25,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
@@ -73,17 +77,31 @@ class UserResource extends Resource
 
     public static function canEdit(Model $record): bool
     {
-        return $record instanceof User && self::canManageRecord($record);
+        return $record instanceof User && self::canManageAccount($record);
     }
 
     public static function canDelete(Model $record): bool
     {
-        return $record instanceof User && self::canManageRecord($record);
+        return $record instanceof User && self::canManageAccount($record);
     }
 
     public static function canDeleteAny(): bool
     {
         return self::actor()?->can(Permission::UsersManage->value) ?? false;
+    }
+
+    /**
+     * ADR-0067 decision 17: only the members of the tenant. A user who is not
+     * a member is not found, so their URLs return 404. A user can be a member
+     * of several organizations; the relation managers show only the data of
+     * the tenant.
+     *
+     * @return Builder<User>
+     */
+    public static function getEloquentQuery(): Builder
+    {
+        return User::query()
+            ->whereHas('organizations', fn (Builder $organizations): Builder => $organizations->whereKey(TenantScope::organizationId()));
     }
 
     public static function form(Schema $form): Schema
@@ -120,7 +138,8 @@ class UserResource extends Resource
 
     /**
      * Localized labels for the user's assigned roles; users without any
-     * stored role binding are plain users.
+     * stored role binding are plain users. The organization role shows only
+     * for the current tenant (ADR-0067 decision 17).
      *
      * @return list<string>
      */
@@ -136,6 +155,12 @@ class UserResource extends Resource
             }
         }
 
+        $tenant = Filament::getTenant();
+
+        if ($tenant instanceof Organization && $user->isAdminOfOrganization((int) $tenant->getKey())) {
+            $labels[] = __('Organization admin');
+        }
+
         return $labels === [] ? [Role::User->label()] : $labels;
     }
 
@@ -144,7 +169,8 @@ class UserResource extends Resource
         $currentTermsVersion = TermsDocument::currentActiveVersionNumber();
 
         return $table
-            ->modifyQueryUsing(fn ($query) => $query->with(['userRoles', 'latestTermsAcceptance.acceptedVersion']))
+            // The row actions check the roles and the organizations of each user.
+            ->modifyQueryUsing(fn ($query) => $query->with(['userRoles', 'organizations', 'latestTermsAcceptance.acceptedVersion']))
             ->columns([
                 Tables\Columns\TextColumn::make('first_name')
                     ->label(__('First name'))
@@ -206,8 +232,9 @@ class UserResource extends Resource
                         // the "select all" path hands Filament a bare query and
                         // deletes through it, skipping model events entirely.
                         ->fetchSelectedRecords()
+                        ->modalDescription(fn (Collection $records): string => self::deleteConfirmation($records))
                         ->before(function (DeleteBulkAction $action, Collection $records) {
-                            if ($records->contains(fn (Model $record): bool => $record instanceof User && ! self::canManageRecord($record))) {
+                            if ($records->contains(fn (Model $record): bool => $record instanceof User && ! self::canManageAccount($record))) {
                                 Notification::make()
                                     ->title(__('Cannot delete user'))
                                     ->body(__('This user cannot be deleted.'))
@@ -285,6 +312,43 @@ class UserResource extends Resource
         }
 
         return app(UserAdministrationService::class)->canManageUser($actor, $record);
+    }
+
+    /**
+     * Whether the signed-in user may change the account itself: the profile,
+     * the password, the verification and the deletion.
+     */
+    public static function canManageAccount(User $record): bool
+    {
+        $actor = self::actor();
+
+        return $actor instanceof User
+            && app(UserAdministrationService::class)->canManageAccount($actor, $record);
+    }
+
+    /**
+     * The confirmation text of a user deletion. It names each organization
+     * that loses its last admin (ADR-0067 decision 13). It names them only
+     * when the actor may delete every selected user, so the text never shows
+     * an organization outside the rights of the actor (decision 17).
+     *
+     * @param  iterable<int, Model>  $records
+     */
+    public static function deleteConfirmation(iterable $records): string
+    {
+        $users = collect($records)->filter(fn (Model $record): bool => $record instanceof User);
+        $mayDeleteAll = $users->every(fn (User $user): bool => self::canManageAccount($user));
+        $organizations = $mayDeleteAll ? app(UserAdministrationService::class)->organizationsLeftWithoutAdmin($users) : [];
+
+        if ($organizations === []) {
+            return __('filament-actions::modal.confirmation');
+        }
+
+        return trans_choice(
+            '{1} :organizations will have no organization admin after this.|[2,*] :organizations will have no organization admin after this.',
+            count($organizations),
+            ['organizations' => implode(', ', $organizations)],
+        );
     }
 
     private static function actor(): ?User

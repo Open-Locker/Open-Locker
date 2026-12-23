@@ -4,15 +4,18 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Enums\Permission;
 use App\Exceptions\OrganizationMismatchException;
 use App\Models\Compartment;
 use App\Models\Group;
+use App\Models\LockerBank;
 use App\Models\Organization;
 use App\Models\User;
 use App\Mqtt\Publishers\OpenCompartmentCommandPublisher;
 use App\Services\CompartmentAccessService;
 use App\Services\CompartmentStatusBroadcastService;
 use App\Services\GroupAccessService;
+use App\Services\OrganizationContext;
 use App\Services\OrganizationMembershipService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -121,6 +124,40 @@ class OrganizationMembershipBoundaryTest extends TestCase
         // The projector derives the group access row; the read paths refuse it.
         $this->assertDatabaseHas('user_group_compartment_accesses', ['user_id' => $this->memberB->id, 'compartment_id' => $this->compartmentOfA->id]);
         $this->assertNoAccessToCompartmentOfA();
+    }
+
+    public function test_a_group_grant_reaches_only_the_members_of_the_group(): void
+    {
+        $groups = app(GroupAccessService::class);
+        $compartmentOfB = Compartment::factory()->for(LockerBank::factory()->create(['organization_id' => $this->organizationB->id]))->create();
+        $teammate = User::factory()->withoutOrganization()->create();
+        app(OrganizationMembershipService::class)->addMember($this->organizationB, $teammate);
+        $group = Group::query()->findOrFail($groups->createGroup('Team', actor: $this->installationAdmin, organization: $this->organizationB)->id);
+        $groups->addUser($group, $teammate, actor: $this->installationAdmin);
+        $groups->grantCompartmentAccess($group, $compartmentOfB, actor: $this->installationAdmin);
+
+        $access = app(CompartmentAccessService::class);
+        $compartmentIds = fn (User $user): array => $access->accessibleLockerBanksFor($user)->flatMap->compartments->map(fn (Compartment $compartment): string => (string) $compartment->id)->all();
+
+        $this->assertSame([(string) $compartmentOfB->id], $compartmentIds($teammate));
+        $this->assertSame([], $compartmentIds($this->memberB), 'A member of B outside the group sees the group compartment.');
+    }
+
+    /**
+     * ADR-0067 decision 11: an organization in the Gate arguments decides the
+     * organization, not the organization context.
+     */
+    public function test_the_gate_uses_the_organization_argument_before_the_context(): void
+    {
+        $adminOfB = User::query()->where('email', 'admin-b@example.com')->firstOrFail();
+        $organizationA = Organization::query()->where('slug', Organization::DEFAULT_SLUG)->firstOrFail();
+        $context = app(OrganizationContext::class);
+
+        $context->set($organizationA);
+        $this->assertTrue($adminOfB->can(Permission::GroupsManage->value, $this->organizationB));
+
+        $context->set($this->organizationB);
+        $this->assertFalse($adminOfB->can(Permission::GroupsManage->value, $organizationA));
     }
 
     private function assertNoAccessToCompartmentOfA(): void

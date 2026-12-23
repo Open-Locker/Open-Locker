@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Aggregates\UserRoleAggregate;
+use App\Enums\OrganizationRole;
 use App\Enums\Permission;
 use App\Enums\Role;
 use App\Exceptions\LastAdminException;
 use App\Exceptions\MissingOrganizationContextException;
+use App\Models\Organization;
 use App\Models\User;
+use App\Notifications\Organizations\AddedToOrganizationNotification;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -25,7 +28,8 @@ class UserAdministrationService
     /**
      * Create a user in the context organization. If the email already has an
      * account, that account joins the organization and its profile stays
-     * unchanged (ADR-0067).
+     * unchanged (ADR-0067 decision 20). An account that joins gets a notice;
+     * `wasRecentlyCreated` tells the caller that the account is new.
      *
      * @param  array{email: string, first_name: string, last_name: string, password: string}  $attributes
      *
@@ -35,13 +39,20 @@ class UserAdministrationService
     {
         $organization = $this->organizationContext->require();
 
-        return DB::transaction(function () use ($attributes, $organization, $actorUserId): User {
+        [$user, $joined] = DB::transaction(function () use ($attributes, $organization, $actorUserId): array {
             $user = User::query()->firstOrCreate(['email' => Str::lower($attributes['email'])], $attributes);
+            $joined = ! $user->wasRecentlyCreated && ! $user->isMemberOfOrganization($organization->id);
 
             $this->memberships->addMember($organization, $user, $actorUserId);
 
-            return $user;
+            return [$user, $joined];
         });
+
+        if ($joined) {
+            $user->notify(new AddedToOrganizationNotification($organization->name));
+        }
+
+        return $user;
     }
 
     public function canManageUser(User $actor, User $target): bool
@@ -54,7 +65,38 @@ class UserAdministrationService
             return true;
         }
 
-        return ! $target->isAdminAnywhere();
+        if (! $actor->mayActOnAdminAccountOf($target)) {
+            return false;
+        }
+
+        // An organization admin holds users.manage only through the
+        // organization role. An installation role holds rights in every
+        // organization, so such an account stays with the installation roles.
+        return $actor->mayActOnInstallationRolesOf($target);
+    }
+
+    /**
+     * Whether the actor may change the account itself: the profile, the
+     * password, the email verification and the deletion. These reach every
+     * organization of the user. An installation role holds this right
+     * everywhere. An organization admin holds it only when they administer
+     * each organization of the user, and never for a user with an
+     * installation role (ADR-0067 decision 20).
+     */
+    public function canManageAccount(User $actor, User $target): bool
+    {
+        if (! $this->canManageUser($actor, $target)) {
+            return false;
+        }
+
+        if ($actor->hasPermission(Permission::UsersManage)) {
+            return true;
+        }
+
+        $organizationIds = $target->organizationIds();
+
+        return $organizationIds !== []
+            && array_diff($organizationIds, $actor->administeredOrganizationIds()) === [];
     }
 
     /**
@@ -127,6 +169,31 @@ class UserAdministrationService
     }
 
     /**
+     * The names of the organizations that lose their last admin when these
+     * users are deleted (ADR-0067 decision 13). The deletion stays allowed;
+     * the panel shows the names as a warning.
+     *
+     * @param  iterable<int, User>  $users
+     * @return list<string>
+     */
+    public function organizationsLeftWithoutAdmin(iterable $users): array
+    {
+        $userIds = collect($users)->map(fn (User $user): int => $user->id)->all();
+
+        if ($userIds === []) {
+            return [];
+        }
+
+        return array_values(Organization::query()
+            ->whereIn('id', DB::table('organization_user')->whereIn('user_id', $userIds)->where('role', OrganizationRole::Admin->value)->select('organization_id'))
+            ->whereNotIn('id', DB::table('organization_user')->whereNotIn('user_id', $userIds)->where('role', OrganizationRole::Admin->value)->select('organization_id'))
+            ->orderBy('name')
+            ->get(['name'])
+            ->map(fn (Organization $organization): string => $organization->name)
+            ->all());
+    }
+
+    /**
      * Delete the target user.
      *
      * Returns false when the deletion would leave no administrator.
@@ -151,7 +218,7 @@ class UserAdministrationService
         $targets = collect($targets);
 
         foreach ($targets as $target) {
-            $this->ensureCanManageUser($actor, $target);
+            $this->ensureCanManageAccount($actor, $target);
         }
 
         return $this->lastAdminGuard->attempt(function () use ($targets): void {
@@ -168,7 +235,7 @@ class UserAdministrationService
      */
     public function sendPasswordResetLink(User $actor, User $target): string
     {
-        $this->ensureCanManageUser($actor, $target);
+        $this->ensureCanManageAccount($actor, $target);
 
         return $target->sendAdminPasswordResetLink();
     }
@@ -178,7 +245,7 @@ class UserAdministrationService
      */
     public function sendVerificationEmail(User $actor, User $target): bool
     {
-        $this->ensureCanManageUser($actor, $target);
+        $this->ensureCanManageAccount($actor, $target);
 
         return $target->sendAdminVerificationEmail();
     }
@@ -186,12 +253,12 @@ class UserAdministrationService
     /**
      * @throws AuthorizationException
      */
-    public function ensureCanManageUser(User $actor, User $target): void
+    public function ensureCanManageAccount(User $actor, User $target): void
     {
         throw_unless(
-            $this->canManageUser($actor, $target),
+            $this->canManageAccount($actor, $target),
             AuthorizationException::class,
-            'You are not allowed to manage this user.'
+            'You are not allowed to change this account.'
         );
     }
 

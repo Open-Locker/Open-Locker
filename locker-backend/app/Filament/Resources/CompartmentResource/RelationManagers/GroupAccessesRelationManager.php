@@ -37,6 +37,7 @@ class GroupAccessesRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            ->emptyStateHeading(__('No group access'))
             ->recordTitleAttribute('id')
             ->columns([
                 Tables\Columns\TextColumn::make('group.name')

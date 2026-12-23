@@ -31,7 +31,7 @@ class CompartmentAccessService
         ?string $notes = null,
         ?User $actor = null,
     ): void {
-        $actor = $this->ensureCanManageAccess($actor, $user);
+        $actor = $this->ensureCanManageAccess($actor, $user, $compartment, isGrant: true);
 
         if (! $user->isMemberOfOrganization($compartment->organization_id)) {
             throw OrganizationMismatchException::userNotMemberOfCompartmentOrganization();
@@ -57,7 +57,7 @@ class CompartmentAccessService
 
     public function revokeAccess(User $user, Compartment $compartment, ?User $actor = null): void
     {
-        $actor = $this->ensureCanManageAccess($actor, $user);
+        $actor = $this->ensureCanManageAccess($actor, $user, $compartment);
 
         $aggregateUuid = CompartmentAccessAggregate::aggregateUuidFor(
             userId: $user->id,
@@ -278,7 +278,7 @@ class CompartmentAccessService
 
         // Managers may open any compartment operationally (#95),
         // recorded as a distinct authorization type for audit clarity.
-        if ($user->can(Permission::CompartmentOpen->value)) {
+        if ($user->can(Permission::CompartmentOpen->value, $compartment)) {
             $aggregate->authorize(
                 commandId: $commandId,
                 actorUserId: $user->id,
@@ -339,9 +339,12 @@ class CompartmentAccessService
     }
 
     /**
+     * @param  bool  $isGrant  A grant adds access. A revoke reduces it, so the
+     *                         installation-role rule applies to a grant only.
+     *
      * @throws AuthorizationException
      */
-    private function ensureCanManageAccess(?User $actor, User $target): User
+    private function ensureCanManageAccess(?User $actor, User $target, Compartment $compartment, bool $isGrant = false): User
     {
         $resolvedActor = $this->resolveActor($actor);
 
@@ -352,15 +355,24 @@ class CompartmentAccessService
         );
 
         throw_unless(
-            $resolvedActor->can(Permission::CompartmentAccessManage->value),
+            // ADR-0067 decision 11: the permission of the organization of the compartment.
+            $resolvedActor->can(Permission::CompartmentAccessManage->value, $compartment),
             AuthorizationException::class,
             'You are not allowed to grant or revoke compartment access.'
         );
 
         throw_unless(
-            ! $target->isAdminAnywhere() || $resolvedActor->can(Permission::RolesManage->value),
+            $resolvedActor->mayActOnAdminAccountOf($target, reducesAccess: ! $isGrant),
             AuthorizationException::class,
             'You are not allowed to grant or revoke compartment access for admin users.'
+        );
+
+        // ADR-0067 decision 20: an actor without an installation role does not
+        // grant access to a user who has one.
+        throw_unless(
+            ! $isGrant || $resolvedActor->mayActOnInstallationRolesOf($target),
+            AuthorizationException::class,
+            'You are not allowed to grant compartment access to this user.'
         );
 
         return $resolvedActor;
