@@ -93,6 +93,7 @@ class RoleReadBoundaryTest extends TestCase
         $this->assertTrue(self::namesDeprecatedAdminRole('$user->hasRole(OrganizationRole::Admin->value)'));
         $this->assertTrue(self::namesDeprecatedAdminRole("in_array('admin', \$user->roleNames(), true)"));
         $this->assertTrue(self::namesDeprecatedAdminRole('in_array(OrganizationRole::Admin->value, $user->roleNames(), true)'));
+        $this->assertTrue(self::namesDeprecatedAdminRole("in_array('admin', \$roles->installationRoleNamesOf(\$user), true)"));
         $this->assertTrue(self::namesDeprecatedAdminRole("collect(\$user->roleNames())->contains('admin')"));
         $this->assertFalse(self::namesDeprecatedAdminRole('$memberships->changeRole($organization, $user, OrganizationRole::Admin)'));
         $this->assertFalse(self::namesDeprecatedAdminRole("\$names = \$user->roleNames(); \$panel = Filament::getPanel('admin')"));
@@ -106,8 +107,8 @@ class RoleReadBoundaryTest extends TestCase
         $value = '(?:[\'"]admin[\'"]|\bOrganizationRole::Admin\b)';
 
         return preg_match('/\bLEGACY_ADMIN\b'
-            .'|\b(?:hasRole|grantRole|revokeRole|roleNames)\([^;]*'.$value
-            .'|'.$value.'[^;]*\broleNames\(/', $source) === 1;
+            .'|\b(?:hasRole|grantRole|revokeRole|roleNames|installationRoleNamesOf)\([^;]*'.$value
+            .'|'.$value.'[^;]*\b(?:roleNames|installationRoleNamesOf)\(/', $source) === 1;
     }
 
     /**

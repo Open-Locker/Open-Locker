@@ -337,10 +337,15 @@ The old `admin` value is deprecated:
 - New code does not grant it or give rights for it. `RoleReadBoundaryTest`
   enforces this.
 - `first-admin:create` creates nothing while a holder of the old role exists
-  and no `platform_admin` does. It prints a warning that names the upgrade.
+  and no `platform_admin` does. With `ADMIN_EMAIL` set, it
+  prints a warning that names the upgrade.
 - A later release removes the rows and the value, when a rollback to a
   version before `platform_admin` is no longer supported.
 - Old `admin` events stay readable without a time limit.
+
+Before a rollback, empty `ADMIN_EMAIL`. The older version does not see
+`platform_admin`. Without an old `admin` row, for example on an installation
+that is newer than the upgrade, it gives the old role to `ADMIN_EMAIL`.
 
 After such a rollback, a user who became `platform_admin` after the upgrade
 has no installation role. The older code does not know
