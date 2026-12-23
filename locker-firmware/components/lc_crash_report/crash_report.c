@@ -10,6 +10,10 @@
 
 #if CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH
 #include "esp_core_dump.h"
+
+/* Each call is written as "0x12345678 ". */
+#define CALL_TEXT_LENGTH 11
+#define CALLS_MAX (sizeof(((esp_core_dump_summary_t *)0)->exc_bt_info.bt) / sizeof(uint32_t))
 #endif
 
 static const char *TAG = "lc_crash_report";
@@ -56,10 +60,9 @@ static void log_core_dump(void)
     ESP_LOGE(TAG, "task %s at 0x%08" PRIx32 ", firmware %.9s", summary.exc_task, summary.exc_pc,
              (const char *)summary.app_elf_sha256);
 
-    /* "0x12345678 " for each of the 16 entries. */
-    char calls[16 * 11 + 1] = "";
+    char calls[CALLS_MAX * CALL_TEXT_LENGTH + 1] = "";
     size_t length = 0;
-    for (uint32_t i = 0; i < summary.exc_bt_info.depth && i < 16; ++i) {
+    for (uint32_t i = 0; i < summary.exc_bt_info.depth && i < CALLS_MAX; ++i) {
         length += (size_t)snprintf(calls + length, sizeof(calls) - length, "0x%08" PRIx32 " ",
                                    summary.exc_bt_info.bt[i]);
     }

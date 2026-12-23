@@ -113,7 +113,6 @@ static void test_a_refused_subscription_is_not_reported(void)
     TEST_ASSERT_EQUAL_INT(0, subscribed_count);
 }
 
-/* In test_softap.c, test_nvs_stores.c and test_otlp_http.c. */
 void softap_tests(void);
 void nvs_store_tests(void);
 void otlp_http_tests(void);

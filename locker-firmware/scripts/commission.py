@@ -155,10 +155,10 @@ def commission(link, prompt, output, defaults=None, reachable=None, traces=False
     if traces:
         settings["trace_endpoint"] = prompt.ask(f"Collector URL (https://..., or {TRACE_OFF} to remove it)", None)
         if settings["trace_endpoint"] != TRACE_OFF:
-            settings["trace_header"] = prompt.ask_secret("Collector header (Name=value, empty for none)")
+            header = prompt.ask_secret("Collector header (Name=value, empty for none)")
             # The device takes no empty value over the setup network.
-            if not settings["trace_header"]:
-                del settings["trace_header"]
+            if header:
+                settings["trace_header"] = header
     try:
         check_settings(settings, link.wifi_password_max)
         host, port = broker_address(settings["broker"])

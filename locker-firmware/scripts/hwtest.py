@@ -364,6 +364,8 @@ def lock_name(board, address):
 class Person:
     """The bench with a real panel: the operator does the physical steps and says what they saw."""
 
+    restarts_note = "3 power cycles by unplugging USB"
+
     def __init__(self, lock):
         self.lock = lock
 
@@ -392,6 +394,8 @@ class Person:
 
 class Simulation:
     """The bench without a panel: panel_sim.py does the physical steps and counts the releases."""
+
+    restarts_note = "3 restarts"
 
     def __init__(self, panel_thread, address):
         self.thread, self.panel, self.channel = panel_thread, panel_thread.panel, address + 1
@@ -454,7 +458,7 @@ def a1(s):
         if count != 0:
             return "fail", f"power cycle {i + 1}: unlock counter is {count}"
     ok = s.bench.stayed_still()
-    return ("pass" if ok else "fail"), "3 power cycles by unplugging USB" if isinstance(s.bench, Person) else "3 restarts"
+    return ("pass" if ok else "fail"), s.bench.restarts_note
 
 
 def a2(s):
@@ -621,20 +625,19 @@ def a9(s, rounds=200):
 def b6(s, commands=600):
     if not s.apply_config():
         return "fail", "apply_config was not acknowledged with success"
-    pairs = []
+    transactions = []
     before = s.device.counter()
     for i in range(commands):
         replies = s.open()
         if len(replies) != 1 or replies[0]["result"] != "success":
             return "fail", f"command {i + 1}: {[(r['result'], r.get('error_code')) for r in replies]}"
-        pairs.append(s.open_pair[0])
+        transactions.append(s.open_pair[0])
         # The spare region is erased on idle ticks (ADR-0081). A backend leaves far longer gaps.
         time.sleep(0.3)
     ran = s.device.counter() - before
-    # The apply_config above takes one of the 256 places only if it is newer; it is older.
-    replayed = [s.open(transaction=t) for t in (pairs[-1], pairs[-128], pairs[-250])]
+    replayed = [s.open(transaction=t) for t in (transactions[-1], transactions[-128], transactions[-250])]
     after_replays = s.device.counter() - before
-    s.open(transaction=pairs[0])
+    s.open(transaction=transactions[0])
     after_old = s.device.counter() - before
     ok = (ran == commands and after_replays == commands and after_old == commands + 1
           and all(len(r) == 1 and r[0]["result"] == "success" for r in replayed))

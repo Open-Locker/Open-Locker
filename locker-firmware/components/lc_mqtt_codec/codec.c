@@ -3,9 +3,9 @@
 #include <string.h>
 
 #include "cJSON.h"
+#include "lc_domain/json_writer.h"
 #include "lc_domain/text.h"
 #include "lc_mqtt_codec/internal.h"
-#include "lc_domain/json_writer.h"
 
 /* ---- Inbound: payload checks before parsing ---- */
 
