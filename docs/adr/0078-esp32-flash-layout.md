@@ -2,7 +2,8 @@
 
 ## Status
 
-Implemented (2026-11-13, #321).
+Superseded by [ADR-0091](0091-esp32-s3-as-the-only-firmware-target.md).
+Implemented before that (2026-11-13, #321).
 
 ## Date
 
@@ -88,9 +89,9 @@ a USB reflash of every unit and a new ADR.
 ## Supersedes / Superseded By
 
 - Supersedes: none
-- Superseded by: in part, [ADR-0088](0088-esp32-setup-secrets-partition.md) (the `lc_setup`
-  partition at `0x17000`),
-  and [ADR-0091](0091-esp32-s3-with-psram-as-second-target.md) (the layout of the ESP32-S3)
+- Superseded by: [ADR-0088](0088-esp32-setup-secrets-partition.md) (the `lc_setup`
+  partition at `0x17000`, in part),
+  and [ADR-0091](0091-esp32-s3-as-the-only-firmware-target.md) (the layout; the classic ESP32 is dropped)
 
 ## References
 
