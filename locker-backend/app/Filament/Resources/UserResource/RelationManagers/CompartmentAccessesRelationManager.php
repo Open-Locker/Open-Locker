@@ -204,8 +204,8 @@ class CompartmentAccessesRelationManager extends RelationManager
 
     /**
      * A revoke reduces access, so the installation-role rule of a grant does
-     * not apply (CompartmentAccessService::revokeAccess). The rule for admin
-     * accounts stays.
+     * not apply, and an organization admin may revoke the grant of an admin
+     * (CompartmentAccessService::revokeAccess).
      */
     private function currentUserCanRevokeAccess(): bool
     {
@@ -218,6 +218,6 @@ class CompartmentAccessesRelationManager extends RelationManager
         /** @var User $owner */
         $owner = $this->getOwnerRecord();
 
-        return $user->can(Permission::RolesManage->value) || ! $owner->isAdminAnywhere();
+        return $user->mayActOnAdminAccountOf($owner, reducesAccess: true);
     }
 }

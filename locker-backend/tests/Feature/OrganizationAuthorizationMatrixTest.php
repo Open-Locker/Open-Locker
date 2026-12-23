@@ -161,35 +161,10 @@ class OrganizationAuthorizationMatrixTest extends TestCase
      * @var array<string, string>
      */
     private const OPEN = [
-        // ADR-0067 decision 20 allows an organization admin to change an account
-        // when they administer every organization of the user. The code refuses
-        // every admin account (User::isAdminAnywhere(), from ADR-0022 and #452),
-        // also the own organization admin account.
-        'B|organization admin of B|the actor|edit profile' => 'org admin on an org admin account',
-        'B|organization admin of B|the actor|change email' => 'org admin on an org admin account',
-        'B|organization admin of B|the actor|delete' => 'org admin on an org admin account',
-        'B|organization admin of B|the actor|send password reset' => 'org admin on an org admin account',
-        'B|organization admin of B|the actor|grant access' => 'org admin on an org admin account',
-        'B|organization admin of B|the actor|revoke access' => 'org admin on an org admin account',
-        'B|organization admin of B|the actor|add to group' => 'org admin on an org admin account',
-        'B|organization admin of A and B|the actor|edit profile' => 'org admin on an org admin account',
-        'B|organization admin of A and B|the actor|change email' => 'org admin on an org admin account',
-        'B|organization admin of A and B|the actor|send password reset' => 'org admin on an org admin account',
-        'B|organization admin of A and B|the actor|grant access' => 'org admin on an org admin account',
-        'B|organization admin of A and B|the actor|revoke access' => 'org admin on an org admin account',
-        'B|organization admin of A and B|the actor|add to group' => 'org admin on an org admin account',
-        'A|organization admin of A and B|the actor|edit profile' => 'org admin on an org admin account',
-        'A|organization admin of A and B|the actor|change email' => 'org admin on an org admin account',
-        'A|organization admin of A and B|the actor|send password reset' => 'org admin on an org admin account',
-        // ADR-0067 decision 20 lets a revoke through for an installation role
-        // holder. ADR-0022 forbids any change to an installation admin account
-        // by an actor without roles.manage, and the code follows ADR-0022.
-        'B|organization admin of B|installation admin|revoke access' => 'revoke of an installation admin grant',
-        'B|organization admin of A and B|installation admin|revoke access' => 'revoke of an installation admin grant',
-        // ADR-0022 forbids an installation manager any change to an admin
-        // account. The code still lets the manager remove an admin from a
-        // group, because a removal reduces access (GroupAccessService).
-        'B|installation manager|installation admin|remove from group' => 'manager removes an installation admin from a group',
+        // ADR-0067 decision 13 (one admin per organization) has no guard yet.
+        // A self-deletion can leave an organization without an admin, so the
+        // code still refuses it until the maintainer decides.
+        'B|organization admin of B|the actor|delete' => 'org admin deletes the own account',
     ];
 
     private Organization $organizationA;

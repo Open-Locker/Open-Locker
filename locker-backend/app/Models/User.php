@@ -337,18 +337,28 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
             return $query;
         }
 
-        // The same accounts as isAdminAnywhere(): installation admins and
-        // organization admins.
-        $query
-            ->whereNotIn('id', UserRole::query()->where('role', Role::Admin->value)->select('user_id'))
-            ->whereNotIn('id', DB::table('organization_user')->where('role', OrganizationRole::Admin->value)->select('user_id'));
+        $actorHasInstallationRole = $actor?->hasInstallationRole() ?? false;
 
-        // The query form of mayActOnInstallationRolesOf().
-        if ($actor === null || ! $actor->hasInstallationRole()) {
-            $query->whereNotIn('id', UserRole::query()->whereIn('role', array_map(static fn (Role $role): string => $role->value, self::INSTALLATION_ROLES))->select('user_id'));
+        $manageable = function (Builder $query) use ($actorHasInstallationRole): void {
+            // The same accounts as isAdminAnywhere(): installation admins and
+            // organization admins.
+            $query
+                ->whereNotIn('id', UserRole::query()->where('role', Role::Admin->value)->select('user_id'))
+                ->whereNotIn('id', DB::table('organization_user')->where('role', OrganizationRole::Admin->value)->select('user_id'));
+
+            // The query form of mayActOnInstallationRolesOf().
+            if (! $actorHasInstallationRole) {
+                $query->whereNotIn('id', UserRole::query()->whereIn('role', array_map(static fn (Role $role): string => $role->value, self::INSTALLATION_ROLES))->select('user_id'));
+            }
+        };
+
+        // The query form of mayActOnAdminAccountOf(): an organization admin
+        // acts on the own account.
+        if ($actor !== null && ! $actorHasInstallationRole) {
+            return $query->where(fn (Builder $query): Builder => $query->whereKey($actor->id)->orWhere($manageable));
         }
 
-        return $query;
+        return $query->where($manageable);
     }
 
     /**
@@ -375,6 +385,29 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
     public function mayActOnInstallationRolesOf(self $target): bool
     {
         return $this->hasInstallationRole() || ! $target->hasInstallationRole();
+    }
+
+    /**
+     * Whether the user may act on the target when the target is an admin
+     * (isAdminAnywhere()). Only roles.manage acts on every admin account.
+     * An organization admin acts on the own account (ADR-0067 decision 20),
+     * and may reduce the access of any admin in the own organization: a
+     * revoke or a removal is not an account change. A manager does not act
+     * on an admin account at all (ADR-0022).
+     *
+     * @param  bool  $reducesAccess  The action is a revoke or a group removal.
+     */
+    public function mayActOnAdminAccountOf(self $target, bool $reducesAccess = false): bool
+    {
+        if (! $target->isAdminAnywhere() || $this->can(Permission::RolesManage->value)) {
+            return true;
+        }
+
+        if ($this->hasInstallationRole()) {
+            return false;
+        }
+
+        return $reducesAccess || $this->is($target);
     }
 
     public static function adminRoleCount(): int

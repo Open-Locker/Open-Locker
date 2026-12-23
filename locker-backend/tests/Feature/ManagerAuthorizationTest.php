@@ -474,6 +474,24 @@ class ManagerAuthorizationTest extends TestCase
         app(GroupAccessService::class)->addUser($group, $organizationAdmin, actor: $manager);
     }
 
+    /**
+     * ADR-0022: a manager does not change the access of an admin, also not by
+     * a removal from a group.
+     */
+    public function test_manager_cannot_remove_an_installation_admin_from_a_group(): void
+    {
+        $manager = $this->makeManager();
+        $admin = User::factory()->create();
+        $admin->makeAdmin();
+        $groups = app(GroupAccessService::class);
+        $group = $groups->createGroup('Crew', actor: $admin);
+        $groups->addUser($group, $admin, actor: $admin);
+
+        $this->expectException(AuthorizationException::class);
+
+        $groups->removeUser($group, $admin, actor: $manager);
+    }
+
     private function makeOrganizationAdmin(): User
     {
         $organization = Organization::query()->create(['name' => 'Stadtwerke', 'slug' => 'stadtwerke']);

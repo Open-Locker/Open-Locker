@@ -84,9 +84,7 @@ class GroupAccessService
 
     public function removeUser(Group $group, User $user, ?User $actor = null): void
     {
-        // Not guarded against admin targets: removal reduces access, so it is
-        // not the escalation addUser prevents.
-        $actor = $this->ensureCanManageAccess($actor, $group);
+        $actor = $this->ensureCanManageAccess($actor, $group, $user, reducesAccess: true);
 
         GroupAggregate::retrieve((string) $group->id)
             ->removeUser(
@@ -178,10 +176,11 @@ class GroupAccessService
      *                                     permission of its organization counts.
      * @param  User|null  $target  The user being added or removed, when the
      *                             operation concerns a specific member.
+     * @param  bool  $reducesAccess  The operation removes the target.
      *
      * @throws AuthorizationException
      */
-    private function ensureCanManageAccess(?User $actor, Group|Organization $owner, ?User $target = null): User
+    private function ensureCanManageAccess(?User $actor, Group|Organization $owner, ?User $target = null, bool $reducesAccess = false): User
     {
         $resolvedActor = $this->resolveActor($actor);
         throw_unless(
@@ -190,20 +189,20 @@ class GroupAccessService
             'Only admins can manage groups and group access.'
         );
 
-        // ADR-0022: a manager may view admin accounts but not grant them
-        // compartment access. A group holding compartment access makes its
-        // members' access equal to a direct grant, so membership is the same
-        // decision and carries the same restriction.
+        // ADR-0022: a manager may view admin accounts but not change their
+        // access. A group holding compartment access makes its members'
+        // access equal to a direct grant, so membership is the same decision
+        // and carries the same restriction.
         throw_unless(
-            ! $target?->isAdminAnywhere() || $resolvedActor->can(Permission::RolesManage->value),
+            $target === null || $resolvedActor->mayActOnAdminAccountOf($target, $reducesAccess),
             AuthorizationException::class,
             'You are not allowed to change group membership for admin users.'
         );
 
         // ADR-0067 decision 20: an actor without an installation role does not
-        // act on a user who has one.
+        // add a user who has one. A removal reduces access, so it stays allowed.
         throw_unless(
-            $target === null || $resolvedActor->mayActOnInstallationRolesOf($target),
+            $target === null || $reducesAccess || $resolvedActor->mayActOnInstallationRolesOf($target),
             AuthorizationException::class,
             'You are not allowed to change group membership for this user.'
         );

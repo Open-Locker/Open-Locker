@@ -63,7 +63,7 @@ class UserAdministrationService
             return true;
         }
 
-        if ($target->isAdminAnywhere()) {
+        if (! $actor->mayActOnAdminAccountOf($target)) {
             return false;
         }
 
@@ -167,6 +167,18 @@ class UserAdministrationService
     }
 
     /**
+     * Whether the actor may delete the account. An organization admin does
+     * not delete the own account: ADR-0067 decision 13 (one admin per
+     * organization) has no guard yet, so a self-deletion could leave an
+     * organization without an admin.
+     */
+    public function canDeleteAccount(User $actor, User $target): bool
+    {
+        return $this->canManageAccount($actor, $target)
+            && ($actor->hasInstallationRole() || ! $actor->is($target));
+    }
+
+    /**
      * Delete the target user.
      *
      * Returns false when the deletion would leave no administrator.
@@ -191,7 +203,11 @@ class UserAdministrationService
         $targets = collect($targets);
 
         foreach ($targets as $target) {
-            $this->ensureCanManageAccount($actor, $target);
+            throw_unless(
+                $this->canDeleteAccount($actor, $target),
+                AuthorizationException::class,
+                'You are not allowed to delete this account.'
+            );
         }
 
         return $this->lastAdminGuard->attempt(function () use ($targets): void {

@@ -222,10 +222,16 @@ class OrganizationPanelScopingTest extends TestCase
      * account (#254), so the pickers do not offer one, also not an
      * organization admin.
      */
-    public function test_the_member_picker_offers_no_organization_admin(): void
+    /**
+     * ADR-0067 decision 20: an organization admin adds the own account, but
+     * not the account of another admin.
+     */
+    public function test_the_member_picker_offers_no_other_organization_admin(): void
     {
         $groupOfB = Group::factory()->create(['organization_id' => $this->organizationB->id]);
         $userOfB = $this->memberOf($this->organizationB);
+        $otherAdminOfB = User::factory()->withoutOrganization()->create();
+        app(OrganizationMembershipService::class)->addMember($this->organizationB, $otherAdminOfB, null, OrganizationRole::Admin);
         $this->actingInTenantB();
 
         $component = Livewire::test(MembersRelationManager::class, [
@@ -235,7 +241,8 @@ class OrganizationPanelScopingTest extends TestCase
         $options = (new ReflectionMethod(MembersRelationManager::class, 'addableUserOptions'))->invoke($component->instance());
 
         $this->assertArrayHasKey((string) $userOfB->id, $options);
-        $this->assertArrayNotHasKey((string) $this->adminB->id, $options);
+        $this->assertArrayHasKey((string) $this->adminB->id, $options);
+        $this->assertArrayNotHasKey((string) $otherAdminOfB->id, $options);
     }
 
     public function test_the_user_list_shows_only_members_of_the_tenant(): void

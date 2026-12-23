@@ -14,6 +14,7 @@ use Filament\Actions;
 use Filament\Forms\Components\Radio;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Password;
@@ -162,9 +163,9 @@ class EditUser extends EditRecord
                 ->icon('heroicon-o-ellipsis-horizontal')
                 ->button(),
             Actions\DeleteAction::make()
-                ->visible(fn (User $record): bool => UserResource::canManageAccount($record))
+                ->visible(fn (User $record): bool => UserResource::canDelete($record))
                 ->before(function (Actions\DeleteAction $action, User $record) {
-                    app(UserAdministrationService::class)->ensureCanManageAccount(self::currentUser(), $record);
+                    throw_unless(UserResource::canDelete($record), AuthorizationException::class);
 
                     if ($record->isAdmin() && ! User::hasOtherAdmin($record->id)) {
                         Notification::make()

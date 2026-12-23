@@ -362,7 +362,7 @@ class CompartmentAccessService
         );
 
         throw_unless(
-            ! $target->isAdminAnywhere() || $resolvedActor->can(Permission::RolesManage->value),
+            $resolvedActor->mayActOnAdminAccountOf($target, reducesAccess: ! $isGrant),
             AuthorizationException::class,
             'You are not allowed to grant or revoke compartment access for admin users.'
         );

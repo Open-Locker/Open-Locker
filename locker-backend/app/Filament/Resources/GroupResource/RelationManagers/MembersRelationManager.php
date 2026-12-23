@@ -93,7 +93,8 @@ class MembersRelationManager extends RelationManager
                     ->label(__('Remove'))
                     ->color('danger')
                     ->icon('heroicon-m-user-minus')
-                    ->visible(fn (): bool => $this->currentUserCanManageGroups())
+                    ->visible(fn (User $record): bool => $this->currentUserCanManageGroups()
+                        && (Filament::auth()->user()?->mayActOnAdminAccountOf($record, reducesAccess: true) ?? false))
                     ->requiresConfirmation()
                     ->action(function (User $record): void {
                         /** @var Group $group */
