@@ -40,7 +40,7 @@ compartments and coordinates asynchronous compartment opening.
 ## Authorization and tests
 
 - Use `Permission` values with gates/policies for capabilities.
-- Reserve role checks such as `isAdmin()` for role-identity rules, including
+- Reserve role checks such as `isPlatformAdmin()` for role-identity rules, including
   last-admin protection.
 - Decide access only through `CompartmentAccessService`
   (`hasActiveAccess`, `accessibleLockerBanksFor`, `userIdsWithActiveAccess`).

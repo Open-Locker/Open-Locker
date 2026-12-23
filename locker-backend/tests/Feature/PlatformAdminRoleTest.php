@@ -20,6 +20,7 @@ use App\Services\UserAdministrationService;
 use App\StorableEvents\UserOrganizationRoleChanged;
 use App\Support\Audit\AuditEventPresenter;
 use Filament\Notifications\Notification;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
@@ -129,6 +130,36 @@ class PlatformAdminRoleTest extends TestCase
 
         $this->assertTrue($admin->fresh()?->isPlatformAdmin());
         $this->assertTrue($admin->fresh()?->isAdminOfOrganization($this->defaultOrganization()->id));
+    }
+
+    public function test_a_role_change_of_a_user_who_was_just_deleted_records_nothing(): void
+    {
+        $actor = $this->platformAdmin();
+        $target = User::factory()->create();
+        User::query()->findOrFail($target->id)->delete();
+        $events = EloquentStoredEvent::query()->count();
+
+        try {
+            $this->changeRole($actor, $target, Role::PlatformAdmin);
+            $this->fail('The role change must not report success.');
+        } catch (ModelNotFoundException) {
+            $this->assertSame($events, EloquentStoredEvent::query()->count());
+        }
+    }
+
+    /**
+     * After a rollback, the previous version can promote a user to the old
+     * role. The migration runs again after the next upgrade (ADR-0067).
+     */
+    public function test_the_migration_can_run_again_for_an_admin_of_the_previous_version(): void
+    {
+        $promoted = $this->userWithDeprecatedAdminRole();
+
+        $this->artisan('migrate:refresh', ['--path' => 'database/migrations/2026_12_23_000001_make_admins_platform_admins.php', '--force' => true])->assertSuccessful();
+
+        $promoted = $promoted->fresh();
+        $this->assertTrue($promoted?->isPlatformAdmin());
+        $this->assertTrue($promoted?->isAdminOfOrganization($this->defaultOrganization()->id));
     }
 
     public function test_a_demotion_also_removes_the_deprecated_admin_role(): void

@@ -134,6 +134,10 @@ class UserAdministrationService
         $selected = $role === Role::User ? [] : [$role->value];
 
         $changed = $this->lastAdminGuard->attempt(function () use ($actor, $target, $role, $selected): void {
+            // A deleted user has no roles to change. The projector skips such a
+            // user, so without this check the change would look successful.
+            User::query()->whereKey($target->id)->lockForUpdate()->firstOrFail();
+
             // Read the current roles inside the guarded transaction: a concurrent
             // request may have changed them since the form was rendered.
             $target->flushPermissionCache();

@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Aggregates\OrganizationMembershipAggregate;
 use App\Aggregates\UserRoleAggregate;
 use App\Enums\OrganizationRole;
-use App\Enums\Role;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -15,8 +14,10 @@ use Illuminate\Support\Facades\DB;
  * Both are recorded as events without an actor, so a replay gives the same
  * roles and the audit log shows the change.
  *
- * The old `admin` row stays, deprecated ({@see Role::LEGACY_ADMIN}). It gives
- * no rights. A rollback to the previous version still finds its admins.
+ * The old `admin` row stays, deprecated. It gives no rights. A rollback to the previous version still finds its admins.
+ *
+ * The role values are literals, so this migration still runs after a later
+ * release removes the deprecated constant.
  */
 return new class extends Migration
 {
@@ -27,8 +28,8 @@ return new class extends Migration
 
         // A user who already is a platform admin was upgraded before.
         $adminIds = DB::table('user_roles')
-            ->where('role', Role::LEGACY_ADMIN)
-            ->whereNotIn('user_id', DB::table('user_roles')->where('role', Role::PlatformAdmin->value)->select('user_id'))
+            ->where('role', 'admin')
+            ->whereNotIn('user_id', DB::table('user_roles')->where('role', 'platform_admin')->select('user_id'))
             ->orderBy('user_id')
             ->pluck('user_id');
 
@@ -36,7 +37,7 @@ return new class extends Migration
             $userId = (int) $adminId;
 
             UserRoleAggregate::retrieve(UserRoleAggregate::aggregateUuidFor($userId))
-                ->grantRole($userId, Role::PlatformAdmin->value, null, $now)
+                ->grantRole($userId, 'platform_admin', null, $now)
                 ->persist();
 
             // addMember records nothing for a member, and changeRole nothing

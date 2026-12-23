@@ -345,6 +345,13 @@ has no installation role. The older code does not know
 becomes a `member` until a replay on the newer version. An action that adds
 such an admin to the organization again fails there.
 
+The older version writes only the old `admin` role. After the next upgrade,
+the operator runs the migration again for the admins it promoted:
+`php artisan migrate:refresh --force --path=database/migrations/2026_12_23_000001_make_admins_platform_admins.php`.
+A user whom the older version demoted stays `admin` of the default
+organization. While multi-organization mode is off, saving the role of this
+user again in the panel removes that role too.
+
 `organizations:create` stays a command-line command. The panel has no screen
 for it.
 
