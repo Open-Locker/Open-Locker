@@ -159,8 +159,8 @@ The review does not replace your own understanding.
    [`.github/commit-scopes.txt`](.github/commit-scopes.txt). The squash merge
    turns the PR title into the commit and appends the PR number, so keep the
    title at 64 characters or fewer. Release notes are built from it.
-3. Fill in the PR template: what changed and why, before-and-after evidence,
-   the decision record, and the merge danger.
+3. Fill in the PR template: the problem, what changes (with a picture), how you
+   know it works, and the risk. Write for a reader who does not know the code.
 4. Ensure CI passes for the components you modified.
 5. Respond to review feedback. Keep discussions in the PR unless moderators
    direct otherwise.

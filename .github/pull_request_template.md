@@ -1,35 +1,54 @@
 <!-- Title: type(scope): what changes, at most 64 characters, no issue number.
-     The squash merge uses it as the commit subject and appends (#PR). -->
+     The squash merge uses it as the commit subject and appends (#PR).
+     Write for a reader who knows nothing about this work.
+     Only "How we know it works" is technical.
+     Small change: one or two sentences for each section. -->
 
 Closes #
 
-## Summary
+## Problem
 
-<!-- What changes and why, in a few sentences. Add a diagram only when it shows what
-     the diff cannot: a Mermaid flow across components, or a state chart for a
-     behavior change. Do not restate the diff. -->
+<!-- One concrete situation: who has the problem, and what goes wrong today. -->
 
-## Evidence
+## What changes
 
-<!-- Before and after: a failing then passing test, command output, or screenshots. -->
+<!-- What people see after the merge. Add a picture: a before/after table, a Mermaid
+     diagram for a flow, or screenshots for a screen. -->
+
+| | Before | After |
+|---|---|---|
+| | | |
+
+## How we know it works
+
+<!-- Technical proof: a failing then passing test, or short command output.
+     Put long output and the other test runs under "Evidence" in the fold. -->
 
 - **Before:**
 - **After:**
 
-## Decision record
+**Not tested:** <!-- what nobody checked, or delete this line -->
 
-<!-- Pick one. See "When an ADR is needed" in AGENTS.md. -->
+## Risk
 
-- [ ] Full ADR: <!-- link the ADR PR -->
-- [ ] Plan: <!-- the choice and the rejected alternatives -->
-- [ ] None: <!-- bug fix, dependency bump, or a small change that follows an existing pattern -->
+<!-- Easy or hard to undo, and why. Who notices a mistake, and how. -->
 
-## Merge danger
+<!-- Add only the sections that this PR needs:
+## Before you merge
+## Before you deploy
+## Decisions for you
+## Still open
+## Try it
+## Words -->
 
-**Door:** <!-- two-way (easy to revert) or one-way (migration, deployed devices, stored data) -->
+<details>
+<summary>Details for the code reviewer</summary>
 
-**Blast radius:** <!-- which component, users or devices a mistake reaches -->
+**Decision record:** <!-- Full ADR (link its PR), Plan (the choice and the rejected
+alternatives), or None (say why). See "When an ADR is needed" in AGENTS.md. -->
 
-## AI assistance
+**Evidence:** <!-- long output, other test runs, linters; delete if all is shown above -->
 
-<!-- Which parts an AI tool wrote or drafted, if any (see CONTRIBUTING.md). -->
+**AI assistance:** <!-- which parts an AI tool wrote or drafted (see CONTRIBUTING.md) -->
+
+</details>
