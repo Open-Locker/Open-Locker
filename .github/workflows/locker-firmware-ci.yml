@@ -71,6 +71,15 @@ jobs:
           path: locker-firmware
           command: idf.py -B build/esp32s3 -D SDKCONFIG=build/esp32s3/sdkconfig build
 
+      # The bench build, which also has the development settings: it must not stop compiling.
+      - name: Build the bench firmware for the ESP32-S3
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v6.1
+          target: esp32s3
+          path: locker-firmware
+          command: idf.py -B build/simpanel -D SDKCONFIG=build/simpanel/sdkconfig -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.dev;sdkconfig.simpanel" build
+
       # The ESP-IDF adapters on the Linux target, against CMock mocks of the SDK. After the firmware
       # build: the mqtt mock takes its header from the firmware's resolved managed_components/.
       - name: Run the IDF host tests
@@ -81,10 +90,11 @@ jobs:
           path: locker-firmware/tests/idf_host
           command: idf.py --preview build && ./build/idf_host_test.elf
 
-      # The default build is the release configuration: plain MQTT must stay out (ADR-0072).
-      - name: Check plain MQTT is off in the default build
+      # The default build is the release configuration. Plain MQTT (ADR-0072), the panel simulator
+      # and core dumps, which can hold passwords (ADR-0094), must stay out.
+      - name: Check bench settings are off in the default build
         run: |
           for config in sdkconfig build/esp32s3/sdkconfig; do
             test -f "$config"
-            if grep -q '^CONFIG_LC_ALLOW_PLAINTEXT_MQTT=y' "$config"; then exit 1; fi
+            if grep -E '^CONFIG_(LC_ALLOW_PLAINTEXT_MQTT|LC_PANEL_BRIDGE|ESP_COREDUMP_ENABLE)=y' "$config"; then exit 1; fi
           done
