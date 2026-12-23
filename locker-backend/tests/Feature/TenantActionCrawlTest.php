@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Enums\OrganizationRole;
+use App\Exceptions\OrganizationMismatchException;
 use App\Models\Compartment;
 use App\Models\Group;
 use App\Models\Organization;
@@ -21,21 +22,24 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Schema;
 use Filament\Tables\Contracts\HasTable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Validation\ValidationException;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PhpMqtt\Client\Facades\MQTT;
 use ReflectionMethod;
 use ReflectionProperty;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\Fakes\FakeMqttClient;
 use Tests\Support\CreatesOrganizationRecords;
 use Tests\TestCase;
-use Throwable;
 
 /**
  * Crawls every page and every action of the admin panel as the
@@ -49,8 +53,11 @@ use Throwable;
  * - A header action with a record picker (a field that ends in `_id` or
  *   `_ids`) refuses a record of A and changes nothing.
  *
- * Each check also runs with a record of B, so that a broken fixture cannot
- * make the crawl pass by finding nothing.
+ * Each check also runs with a record of B, so that a broken fixture or a
+ * broken call cannot make the crawl pass by finding nothing. The table must
+ * find the record of B. For each kind of action (row, bulk, header with
+ * record ids), at least one call with B must change something. The call
+ * with B runs in a transaction that is rolled back.
  */
 class TenantActionCrawlTest extends TestCase
 {
@@ -103,6 +110,14 @@ class TenantActionCrawlTest extends TestCase
      * @var list<string>
      */
     protected array $covered = [];
+
+    /**
+     * Per kind of action: the calls with a record of A, and the calls with a
+     * record of B that changed something.
+     *
+     * @var array<string, array{withA: int, changedWithB: int}>
+     */
+    private array $calls = [];
 
     protected function setUp(): void
     {
@@ -195,6 +210,7 @@ class TenantActionCrawlTest extends TestCase
         }
 
         $this->assertGreaterThan(0, $exercised, 'The crawl called no list action.');
+        $this->assertEachKindChangedWithB();
     }
 
     public function test_no_relation_manager_action_reaches_a_record_of_another_organization(): void
@@ -223,6 +239,7 @@ class TenantActionCrawlTest extends TestCase
         }
 
         $this->assertGreaterThan(0, $exercised, 'The crawl called no relation manager action.');
+        $this->assertEachKindChangedWithB();
     }
 
     /**
@@ -256,11 +273,13 @@ class TenantActionCrawlTest extends TestCase
             $this->assertSame([], $component->instance()->mountedActions, "$label::$name mounts with a record of A.");
 
             $this->assertNothingChanges("$label::$name with a record of A", fn () => $this->craftedCalls($mount, $name, $context));
+            $this->countCall('row', fn () => $this->craftedCalls($mount, $name, ['table' => true, 'recordKey' => (string) $recordOfB->getKey()]));
             $exercised++;
         }
 
         foreach (array_keys($livewire->getTable()->getFlatBulkActions()) as $name) {
             $this->assertNothingChanges("$label::$name (bulk) with a record of A", fn () => $this->craftedCalls($mount, $name, ['table' => true, 'bulk' => true], selected: [$keyOfA]));
+            $this->countCall('bulk', fn () => $this->craftedCalls($mount, $name, ['table' => true, 'bulk' => true], selected: [(string) $recordOfB->getKey()]));
             $exercised++;
         }
 
@@ -300,12 +319,15 @@ class TenantActionCrawlTest extends TestCase
             }
 
             $data = [];
+            $dataOfB = [];
             foreach ($idFields as $field) {
                 $this->assertArrayHasKey($field, self::RECORD_ID_FIELDS, "$key has the id field $field. Map it to a model.");
                 $data[$field] = [(string) $this->recordIn(self::RECORD_ID_FIELDS[$field], $this->organizationA)->getKey()];
+                $dataOfB[$field] = [(string) $this->recordIn(self::RECORD_ID_FIELDS[$field], $this->organizationB)->getKey()];
             }
 
             $this->assertNothingChanges("$key with ids of A", fn () => $this->craftedCalls($mount, $name, $context, $data));
+            $this->countCall('header', fn () => $this->craftedCalls($mount, $name, $context, $dataOfB));
             $exercised++;
         }
 
@@ -409,6 +431,41 @@ class TenantActionCrawlTest extends TestCase
     }
 
     /**
+     * Runs a call with a record of B in a transaction that is rolled back,
+     * and counts it when it changed data, sent a notification, queued a job
+     * or published an MQTT message.
+     */
+    private function countCall(string $kind, callable $attempt): void
+    {
+        Notification::fake();
+        Queue::fake();
+        $this->mqtt->published = [];
+        $before = $this->snapshot();
+        DB::beginTransaction();
+
+        try {
+            $this->attempt($attempt);
+            $changed = $before !== $this->snapshot()
+                || Notification::sentNotifications() !== []
+                || Queue::pushedJobs() !== []
+                || $this->mqtt->published !== [];
+        } finally {
+            DB::rollBack();
+        }
+
+        $this->calls[$kind] ??= ['withA' => 0, 'changedWithB' => 0];
+        $this->calls[$kind]['withA']++;
+        $this->calls[$kind]['changedWithB'] += $changed ? 1 : 0;
+    }
+
+    private function assertEachKindChangedWithB(): void
+    {
+        foreach ($this->calls as $kind => $count) {
+            $this->assertGreaterThan(0, $count['changedWithB'], "No $kind action changed anything with a record of B, so the refusals with A prove nothing.");
+        }
+    }
+
+    /**
      * A hash of every table, so that any write shows.
      *
      * @return array<string, string>
@@ -485,11 +542,15 @@ class TenantActionCrawlTest extends TestCase
         return str_replace('App\\Filament\\Resources\\', '', $class);
     }
 
+    /**
+     * Only a refusal is caught. Any other exception fails the crawl, because
+     * a call that breaks before the action runs proves nothing.
+     */
     private function attempt(callable $call): void
     {
         try {
             $call();
-        } catch (Throwable) {
+        } catch (AuthorizationException|HttpException|ModelNotFoundException|OrganizationMismatchException|ValidationException) {
             // A refusal. The caller checks the result.
         }
     }
