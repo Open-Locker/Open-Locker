@@ -223,6 +223,7 @@ class UserResource extends Resource
                         // the "select all" path hands Filament a bare query and
                         // deletes through it, skipping model events entirely.
                         ->fetchSelectedRecords()
+                        ->modalDescription(fn (Collection $records): string => self::deleteConfirmation($records))
                         ->before(function (DeleteBulkAction $action, Collection $records) {
                             if ($records->contains(fn (Model $record): bool => $record instanceof User && ! self::canManageAccount($record))) {
                                 Notification::make()
@@ -314,6 +315,24 @@ class UserResource extends Resource
 
         return $actor instanceof User
             && app(UserAdministrationService::class)->canManageAccount($actor, $record);
+    }
+
+    /**
+     * The confirmation text of a user deletion. It names each organization
+     * that loses its last admin (ADR-0067 decision 13).
+     *
+     * @param  iterable<int, Model>  $records
+     */
+    public static function deleteConfirmation(iterable $records): string
+    {
+        $users = collect($records)->filter(fn (Model $record): bool => $record instanceof User);
+        $organizations = app(UserAdministrationService::class)->organizationsLeftWithoutAdmin($users);
+
+        if ($organizations === []) {
+            return __('filament-actions::modal.confirmation');
+        }
+
+        return __(':organizations will have no organization admin after this.', ['organizations' => implode(', ', $organizations)]);
     }
 
     private static function actor(): ?User

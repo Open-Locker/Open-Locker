@@ -671,6 +671,58 @@ class OrganizationPanelScopingTest extends TestCase
         $this->assertFalse(app(CompartmentAccessService::class)->hasActiveDirectAccess($managerOfB, $compartmentOfB));
     }
 
+    /**
+     * ADR-0067 decision 13: an installation admin may delete the last admin of
+     * an organization, but the confirmation names the organization.
+     */
+    public function test_deleting_the_last_org_admin_warns_with_the_organization_name(): void
+    {
+        $this->actingAsInstallationAdminInTenantB();
+        $warning = __(':organizations will have no organization admin after this.', ['organizations' => 'Stadtwerke']);
+
+        Livewire::test(EditUser::class, ['record' => $this->adminB->getKey()])
+            ->mountAction('delete')
+            ->assertMountedActionModalSee($warning);
+
+        Livewire::test(ListUsers::class)
+            ->selectTableRecords([$this->adminB->getKey()])
+            ->mountAction(TestAction::make('delete')->table()->bulk())
+            ->assertMountedActionModalSee($warning);
+    }
+
+    public function test_deleting_an_org_admin_does_not_warn_when_another_admin_stays(): void
+    {
+        $otherAdminOfB = User::factory()->withoutOrganization()->create();
+        app(OrganizationMembershipService::class)->addMember($this->organizationB, $otherAdminOfB, null, OrganizationRole::Admin);
+        $this->actingAsInstallationAdminInTenantB();
+        $warning = __(':organizations will have no organization admin after this.', ['organizations' => 'Stadtwerke']);
+
+        Livewire::test(EditUser::class, ['record' => $this->adminB->getKey()])
+            ->mountAction('delete')
+            ->assertMountedActionModalSee(__('filament-actions::modal.confirmation'))
+            ->assertMountedActionModalDontSee($warning);
+
+        Livewire::test(ListUsers::class)
+            ->selectTableRecords([$this->adminB->getKey()])
+            ->mountAction(TestAction::make('delete')->table()->bulk())
+            ->assertMountedActionModalSee(__('filament-actions::modal.confirmation'))
+            ->assertMountedActionModalDontSee($warning);
+
+        // Both admins in one selection leave B without an admin.
+        Livewire::test(ListUsers::class)
+            ->selectTableRecords([$this->adminB->getKey(), $otherAdminOfB->getKey()])
+            ->mountAction(TestAction::make('delete')->table()->bulk())
+            ->assertMountedActionModalSee($warning);
+    }
+
+    private function actingAsInstallationAdminInTenantB(): void
+    {
+        $installationAdmin = User::factory()->withoutOrganization()->create();
+        $installationAdmin->makeAdmin();
+        $this->actingAs($installationAdmin);
+        Filament::setTenant($this->organizationB);
+    }
+
     private function actingInTenantB(): void
     {
         $this->actingAs($this->adminB);

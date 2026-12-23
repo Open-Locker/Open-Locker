@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Aggregates\UserRoleAggregate;
+use App\Enums\OrganizationRole;
 use App\Enums\Permission;
 use App\Enums\Role;
 use App\Exceptions\LastAdminException;
 use App\Exceptions\MissingOrganizationContextException;
+use App\Models\Organization;
 use App\Models\User;
 use App\Notifications\Organizations\AddedToOrganizationNotification;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -164,6 +166,31 @@ class UserAdministrationService
         $target->unsetRelation('userRoles');
 
         return $changed;
+    }
+
+    /**
+     * The names of the organizations that lose their last admin when these
+     * users are deleted (ADR-0067 decision 13). The deletion stays allowed;
+     * the panel shows the names as a warning.
+     *
+     * @param  iterable<int, User>  $users
+     * @return list<string>
+     */
+    public function organizationsLeftWithoutAdmin(iterable $users): array
+    {
+        $userIds = collect($users)->map(fn (User $user): int => $user->id)->all();
+
+        if ($userIds === []) {
+            return [];
+        }
+
+        return array_values(Organization::query()
+            ->whereIn('id', DB::table('organization_user')->whereIn('user_id', $userIds)->where('role', OrganizationRole::Admin->value)->select('organization_id'))
+            ->whereNotIn('id', DB::table('organization_user')->whereNotIn('user_id', $userIds)->where('role', OrganizationRole::Admin->value)->select('organization_id'))
+            ->orderBy('name')
+            ->get(['name'])
+            ->map(fn (Organization $organization): string => $organization->name)
+            ->all());
     }
 
     /**

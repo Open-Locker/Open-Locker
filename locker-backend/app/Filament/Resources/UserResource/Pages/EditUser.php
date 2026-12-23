@@ -163,6 +163,7 @@ class EditUser extends EditRecord
                 ->button(),
             Actions\DeleteAction::make()
                 ->visible(fn (User $record): bool => UserResource::canManageAccount($record))
+                ->modalDescription(fn (User $record): string => UserResource::deleteConfirmation([$record]))
                 ->before(function (Actions\DeleteAction $action, User $record) {
                     app(UserAdministrationService::class)->ensureCanManageAccount(self::currentUser(), $record);
 
