@@ -4,7 +4,7 @@
 
 ## Status
 
-Accepted
+Accepted. The recipients of the note broadcast are now in ADR-0067, decision 12 (#493).
 
 ## Date
 

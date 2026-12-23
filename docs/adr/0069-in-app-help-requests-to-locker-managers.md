@@ -6,6 +6,8 @@ Implemented (2026-09-24, `37e56da8`; the call-back phone in `34d14c40`).
 
 Accepted 2026-09-24, before the 0068 cutoff in `adr-format-and-lifecycle.mdc`, so it can only be superseded. Renumbered from 0063, which two ADRs shared; the number does not reflect its age.
 
+The recipients of help requests are now in ADR-0067, decision 12 (#493).
+
 ## Date
 
 2026-09-24

@@ -5,24 +5,39 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Enums\Permission;
-use App\Enums\Role;
 use App\Models\Compartment;
 use App\Models\LockerBank;
-use App\Models\UserRole;
 
 class CompartmentStatusBroadcastService
 {
-    public function __construct(private readonly CompartmentAccessService $compartmentAccessService) {}
+    public function __construct(
+        private readonly CompartmentAccessService $compartmentAccessService,
+        private readonly OrganizationRoles $organizationRoles,
+    ) {}
 
     /**
      * Users who should receive realtime compartment status for this compartment:
-     * active access holders and operational roles allowed to open compartments.
+     * active access holders, the admins of its organization, and installation
+     * roles allowed to open compartments. An installation role can open the
+     * compartments of every organization, so it needs no membership here.
      *
      * @return list<int>
      */
     public function recipientUserIdsForCompartment(Compartment $compartment): array
     {
-        return $this->recipientUserIdsForCompartmentIds([$compartment->id]);
+        return $this->statusRecipientUserIds([$compartment->id], $compartment->organization_id);
+    }
+
+    /**
+     * Users who should receive the content note of this compartment. The note
+     * is free text of a member, so an installation role gets it only as a
+     * member of the organization (#493).
+     *
+     * @return list<int>
+     */
+    public function recipientUserIdsForCompartmentNote(Compartment $compartment): array
+    {
+        return $this->organizationRecipientUserIds([$compartment->id], $compartment->organization_id);
     }
 
     /**
@@ -36,28 +51,32 @@ class CompartmentStatusBroadcastService
      */
     public function recipientUserIdsForLockerBank(LockerBank $lockerBank): array
     {
-        return $this->recipientUserIdsForCompartmentIds(
-            array_values($lockerBank->compartments()->pluck('id')->all())
-        );
+        $compartmentIds = array_values($lockerBank->compartments()->pluck('id')->all());
+
+        return $compartmentIds === [] ? [] : $this->statusRecipientUserIds($compartmentIds, $lockerBank->organization_id);
     }
 
     /**
-     * @param  list<mixed>  $compartmentIds
+     * @param  list<mixed>  $compartmentIds  Compartments of this organization.
      * @return list<int>
      */
-    private function recipientUserIdsForCompartmentIds(array $compartmentIds): array
+    private function statusRecipientUserIds(array $compartmentIds, int $organizationId): array
     {
-        if ($compartmentIds === []) {
-            return [];
-        }
+        return array_values(array_unique([
+            ...$this->organizationRecipientUserIds($compartmentIds, $organizationId),
+            ...$this->organizationRoles->userIdsWithInstallationPermission(Permission::CompartmentOpen),
+        ]));
+    }
 
-        $accessUserIds = $this->compartmentAccessService->userIdsWithActiveAccess($compartmentIds);
-
-        $operationalRoleIds = UserRole::query()
-            ->whereIn('role', Role::valuesWithPermission(Permission::CompartmentOpen))
-            ->pluck('user_id')
-            ->all();
-
-        return array_values(array_unique(array_merge($accessUserIds, $operationalRoleIds)));
+    /**
+     * @param  list<mixed>  $compartmentIds  Compartments of this organization.
+     * @return list<int>
+     */
+    private function organizationRecipientUserIds(array $compartmentIds, int $organizationId): array
+    {
+        return array_values(array_unique([
+            ...$this->compartmentAccessService->userIdsWithActiveAccess($compartmentIds),
+            ...$this->organizationRoles->userIdsWithPermissionIn($organizationId, Permission::CompartmentOpen),
+        ]));
     }
 }

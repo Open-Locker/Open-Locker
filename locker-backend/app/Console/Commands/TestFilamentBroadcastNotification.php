@@ -6,6 +6,7 @@ namespace App\Console\Commands;
 
 use App\Enums\Role;
 use App\Models\User;
+use App\Services\OrganizationRoles;
 use Filament\Notifications\Notification;
 use Illuminate\Console\Command;
 
@@ -18,14 +19,14 @@ class TestFilamentBroadcastNotification extends Command
 
     protected $description = 'Send a realtime Filament broadcast notification to a user.';
 
-    public function handle(): int
+    public function handle(OrganizationRoles $roles): int
     {
         $userId = $this->argument('userId');
 
         $user = $userId
             ? User::query()->find((int) $userId)
             : User::query()
-                ->whereHas('userRoles', fn ($query) => $query->where('role', Role::Admin->value))
+                ->whereIn('id', $roles->installationRoleHolders(Role::Admin))
                 ->orderBy('id')
                 ->first();
 
