@@ -12,7 +12,7 @@ use App\Services\OrganizationRoles;
  * Resolves a user's effective roles and permissions from the event-sourced
  * user_roles read model plus static Role enum bindings.
  *
- * `admin` is the super-role: it implicitly holds every permission in the
+ * `platform_admin` is the super-role: it implicitly holds every permission in the
  * enum catalog (and is also short-circuited in Gate::before).
  *
  * Role names are memoized on the instance; call flushPermissionCache() after
@@ -40,7 +40,7 @@ trait HasPermissions
     /** @return list<Permission> */
     public function permissions(): array
     {
-        if ($this->hasRole(Role::Admin->value)) {
+        if ($this->hasRole(Role::PlatformAdmin->value)) {
             return Permission::cases();
         }
 

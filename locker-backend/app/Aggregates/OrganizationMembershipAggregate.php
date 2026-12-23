@@ -6,6 +6,7 @@ namespace App\Aggregates;
 
 use App\Enums\OrganizationRole;
 use App\StorableEvents\UserAddedToOrganization;
+use App\StorableEvents\UserOrganizationRoleChanged;
 use App\StorableEvents\UserRemovedFromOrganization;
 use Carbon\CarbonInterface;
 use Ramsey\Uuid\Uuid;
@@ -16,7 +17,8 @@ use Ramsey\Uuid\Uuid;
  */
 class OrganizationMembershipAggregate extends TransactionalAggregateRoot
 {
-    private bool $isMember = false;
+    /** The current role, or null for a user who is not a member. */
+    private ?string $role = null;
 
     public static function aggregateUuidFor(int $organizationId, int $userId): string
     {
@@ -31,7 +33,7 @@ class OrganizationMembershipAggregate extends TransactionalAggregateRoot
         CarbonInterface $joinedAt,
         OrganizationRole $role = OrganizationRole::Member,
     ): self {
-        if ($this->isMember) {
+        if ($this->role !== null) {
             return $this; // idempotent: already a member
         }
 
@@ -46,9 +48,35 @@ class OrganizationMembershipAggregate extends TransactionalAggregateRoot
         return $this;
     }
 
+    /**
+     * Change the role of an existing member. Records nothing when the user is
+     * not a member or already has the role.
+     */
+    public function changeRole(
+        int $organizationId,
+        int $userId,
+        OrganizationRole $role,
+        ?int $actorUserId,
+        CarbonInterface $changedAt,
+    ): self {
+        if ($this->role === null || $this->role === $role->value) {
+            return $this;
+        }
+
+        $this->recordThat(new UserOrganizationRoleChanged(
+            organizationId: $organizationId,
+            userId: $userId,
+            role: $role->value,
+            actorUserId: $actorUserId,
+            changedAt: $changedAt->toIso8601String(),
+        ));
+
+        return $this;
+    }
+
     public function removeMember(int $organizationId, int $userId, ?int $actorUserId, CarbonInterface $removedAt): self
     {
-        if (! $this->isMember) {
+        if ($this->role === null) {
             return $this; // idempotent: not a member
         }
 
@@ -64,11 +92,17 @@ class OrganizationMembershipAggregate extends TransactionalAggregateRoot
 
     protected function applyUserAddedToOrganization(UserAddedToOrganization $event): void
     {
-        $this->isMember = true;
+        // Events from before memberships had a role read as member.
+        $this->role = $event->role ?? OrganizationRole::Member->value;
+    }
+
+    protected function applyUserOrganizationRoleChanged(UserOrganizationRoleChanged $event): void
+    {
+        $this->role = $event->role;
     }
 
     protected function applyUserRemovedFromOrganization(UserRemovedFromOrganization $event): void
     {
-        $this->isMember = false;
+        $this->role = null;
     }
 }

@@ -24,7 +24,32 @@ class OrganizationMembershipService
             ->addMember($organization->id, $user->id, $actorUserId, now(), $role)
             ->persist();
 
-        // The user memoizes the memberships (User::organizationRoles()).
+        $this->forgetMemberships($user);
+    }
+
+    /**
+     * Change the role of an existing member. Idempotent, and records nothing
+     * for a user who is not a member. It checks no rights: the caller
+     * authorizes the actor.
+     */
+    public function changeRole(
+        Organization $organization,
+        User $user,
+        OrganizationRole $role,
+        ?int $actorUserId = null,
+    ): void {
+        OrganizationMembershipAggregate::retrieve(OrganizationMembershipAggregate::aggregateUuidFor($organization->id, $user->id))
+            ->changeRole($organization->id, $user->id, $role, $actorUserId, now())
+            ->persist();
+
+        $this->forgetMemberships($user);
+    }
+
+    /**
+     * The user memoizes the memberships (User::organizationRoles()).
+     */
+    private function forgetMemberships(User $user): void
+    {
         $user->flushPermissionCache();
         $user->unsetRelation('organizations');
     }

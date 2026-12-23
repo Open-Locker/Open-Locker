@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Architecture;
 
+use App\Enums\Role;
 use App\Models\Organization;
 use App\Models\User;
 use App\Projectors\OrganizationMembershipProjector;
 use App\Projectors\UserRoleProjector;
 use App\Services\OrganizationRoles;
+use App\Services\UserAdministrationService;
 use PHPUnit\Architecture\ArchitectureAsserts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -62,6 +64,37 @@ class RoleReadBoundaryTest extends TestCase
         }
 
         $this->assertSame([], $violations, 'Read roles through '.OrganizationRoles::class.' (ADR-0067 decision 12).');
+    }
+
+    /**
+     * The global `admin` role from before #485 is deprecated. It stays stored
+     * for a rollback and gives no rights, so nobody may grant or check it.
+     */
+    public function test_only_the_role_change_names_the_deprecated_admin_role(): void
+    {
+        $users = [];
+
+        foreach ($this->layer()->leaveByNameStart('App\\') as $object) {
+            if ($object->name !== Role::class && self::namesDeprecatedAdminRole((string) file_get_contents($object->path))) {
+                $users[] = $object->name;
+            }
+        }
+
+        $this->assertSame([UserAdministrationService::class], $users, 'Use Role::PlatformAdmin. Role::LEGACY_ADMIN is deprecated (ADR-0067).');
+    }
+
+    public function test_the_deprecated_role_check_finds_the_constant_and_the_value(): void
+    {
+        $this->assertTrue(self::namesDeprecatedAdminRole('$user->hasRole(Role::LEGACY_ADMIN)'));
+        $this->assertTrue(self::namesDeprecatedAdminRole("\$user->hasRole('admin')"));
+        $this->assertTrue(self::namesDeprecatedAdminRole("\$aggregate->grantRole(\$user->id, 'admin', null, now())"));
+        $this->assertFalse(self::namesDeprecatedAdminRole('$user->hasRole(Role::PlatformAdmin->value)'));
+        $this->assertFalse(self::namesDeprecatedAdminRole("Filament::getPanel('admin')"));
+    }
+
+    private static function namesDeprecatedAdminRole(string $source): bool
+    {
+        return preg_match('/\bLEGACY_ADMIN\b|\b(?:hasRole|grantRole|revokeRole)\([^;]*[\'"]admin[\'"]/', $source) === 1;
     }
 
     /**

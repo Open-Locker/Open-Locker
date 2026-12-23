@@ -21,9 +21,10 @@ class CreateFirstAdminTest extends TestCase
 
         $admin = User::query()->where('email', 'ops@example.test')->sole();
 
-        $this->assertTrue($admin->isAdmin());
+        $this->assertTrue($admin->isPlatformAdmin());
         $this->assertSame(1, User::adminRoleCount());
         $this->assertSame([Organization::DEFAULT_SLUG], $admin->organizations()->pluck('slug')->all());
+        $this->assertTrue($admin->isAdminOfOrganization($admin->organizationIds()[0]));
     }
 
     public function test_an_existing_account_keeps_its_profile_when_it_becomes_the_first_admin(): void
@@ -35,9 +36,10 @@ class CreateFirstAdminTest extends TestCase
         $this->artisan('first-admin:create')->assertSuccessful();
 
         $admin = $existing->fresh();
-        $this->assertTrue($admin?->isAdmin());
+        $this->assertTrue($admin?->isPlatformAdmin());
         $this->assertEquals($profile, $admin?->only(['first_name', 'last_name', 'password', 'email_verified_at']));
         $this->assertSame([Organization::DEFAULT_SLUG], $admin?->organizations()->pluck('slug')->all());
+        $this->assertTrue($admin->isAdminOfOrganization($admin->organizationIds()[0]));
     }
 
     public function test_the_created_admin_cannot_be_logged_in_as_without_a_password_reset(): void

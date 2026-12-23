@@ -44,9 +44,9 @@ class UserRoleManagementActionTest extends TestCase
             ->assertHasNoActionErrors();
         $this->assertSame([Role::Manager->value], $target->fresh()->roleNames());
 
-        $component->callAction('changeRole', data: ['role' => Role::Admin->value])
+        $component->callAction('changeRole', data: ['role' => Role::PlatformAdmin->value])
             ->assertHasNoActionErrors();
-        $this->assertSame([Role::Admin->value], $target->fresh()->roleNames());
+        $this->assertSame([Role::PlatformAdmin->value], $target->fresh()->roleNames());
 
         $component->callAction('changeRole', data: ['role' => Role::User->value])
             ->assertHasNoActionErrors();
@@ -70,7 +70,7 @@ class UserRoleManagementActionTest extends TestCase
         $admin = $this->admin();
         $target = User::factory()->create();
         $this->grantRole($target, Role::Manager);
-        $this->grantRole($target, Role::Admin);
+        $this->grantRole($target, Role::PlatformAdmin);
 
         Livewire::actingAs($admin)
             ->test(EditUser::class, ['record' => $target->getRouteKey()])
@@ -89,6 +89,6 @@ class UserRoleManagementActionTest extends TestCase
             ->callAction('changeRole', data: ['role' => Role::User->value])
             ->assertNotified(__('Cannot change role'));
 
-        $this->assertTrue($admin->fresh()->isAdmin());
+        $this->assertTrue($admin->fresh()->isPlatformAdmin());
     }
 }

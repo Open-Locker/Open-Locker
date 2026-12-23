@@ -216,7 +216,7 @@ class OrganizationPanelScopingTest extends TestCase
             ->assertActionHidden('changeRole');
 
         $this->expectException(AuthorizationException::class);
-        app(UserAdministrationService::class)->changeRole($this->adminB, $userOfB, Role::Admin);
+        app(UserAdministrationService::class)->changeRole($this->adminB, $userOfB, Role::PlatformAdmin);
     }
 
     /**

@@ -26,8 +26,8 @@ class AuthorizationBindingsTest extends TestCase
         // any creation path. Nothing creates an administrator implicitly now.
         $first = User::factory()->create();
 
-        $this->assertFalse($first->hasRole(Role::Admin->value));
-        $this->assertFalse($first->isAdmin());
+        $this->assertFalse($first->hasRole(Role::PlatformAdmin->value));
+        $this->assertFalse($first->isPlatformAdmin());
         $this->assertSame(0, User::adminRoleCount());
     }
 
@@ -44,7 +44,7 @@ class AuthorizationBindingsTest extends TestCase
             ->first();
 
         $this->assertNotNull($event);
-        $this->assertSame('admin', $event->event_properties['role']);
+        $this->assertSame('platform_admin', $event->event_properties['role']);
         $this->assertNull($event->event_properties['actorUserId']);
     }
 
@@ -71,7 +71,7 @@ class AuthorizationBindingsTest extends TestCase
         $this->assertTrue($manager->can(Permission::CompartmentAccessManage->value));
         $this->assertFalse($manager->can(Permission::LockerBankConfigure->value));
         $this->assertFalse($manager->can(Permission::RolesManage->value));
-        $this->assertFalse($manager->isAdmin());
+        $this->assertFalse($manager->isPlatformAdmin());
     }
 
     public function test_revoking_a_role_removes_its_permissions(): void
@@ -91,12 +91,12 @@ class AuthorizationBindingsTest extends TestCase
     public function test_make_admin_records_admin_role_without_legacy_column(): void
     {
         $user = User::factory()->create();
-        $this->assertFalse($user->isAdmin());
+        $this->assertFalse($user->isPlatformAdmin());
         $this->assertFalse(Schema::hasColumn('users', 'is_admin_since'));
 
         $user->makeAdmin();
 
-        $this->assertTrue($user->fresh()->hasRole(Role::Admin->value));
+        $this->assertTrue($user->fresh()->hasRole(Role::PlatformAdmin->value));
     }
 
     public function test_legacy_admin_column_migration_backfills_admin_roles_before_drop(): void
@@ -112,20 +112,20 @@ class AuthorizationBindingsTest extends TestCase
             ->where('id', $legacyAdmin->id)
             ->update(['is_admin_since' => $grantedAt]);
 
-        $this->assertFalse($legacyAdmin->fresh()->hasRole(Role::Admin->value));
+        $this->assertFalse($legacyAdmin->fresh()->hasRole('admin'));
         $this->assertDatabaseMissing('user_roles', [
             'user_id' => $legacyAdmin->id,
-            'role' => Role::Admin->value,
+            'role' => 'admin',
         ]);
 
         $migration = require database_path('migrations/2026_07_11_000001_backfill_admin_roles_and_drop_is_admin_since.php');
         $migration->up();
 
         $this->assertFalse(Schema::hasColumn('users', 'is_admin_since'));
-        $this->assertTrue($legacyAdmin->fresh()->hasRole(Role::Admin->value));
+        $this->assertTrue($legacyAdmin->fresh()->hasRole('admin'));
         $this->assertDatabaseHas('user_roles', [
             'user_id' => $legacyAdmin->id,
-            'role' => Role::Admin->value,
+            'role' => 'admin',
         ]);
         $this->assertDatabaseHas('stored_events', [
             'aggregate_uuid' => UserRoleAggregate::aggregateUuidFor($legacyAdmin->id),

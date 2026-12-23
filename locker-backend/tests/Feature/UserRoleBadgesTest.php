@@ -29,7 +29,7 @@ class UserRoleBadgesTest extends TestCase
 
         $plainUser = User::factory()->create();
 
-        $this->assertSame([__('Administrator')], UserResource::roleLabels($admin->fresh()));
+        $this->assertSame([__('Platform administrator')], UserResource::roleLabels($admin->fresh()));
         $this->assertSame([__('Manager')], UserResource::roleLabels($manager->fresh()));
         $this->assertSame([__('User')], UserResource::roleLabels($plainUser));
     }
@@ -43,6 +43,6 @@ class UserRoleBadgesTest extends TestCase
             ->test(ListUsers::class)
             ->assertTableColumnExists('roles')
             ->assertTableColumnDoesNotExist('is_admin')
-            ->assertTableColumnStateSet('roles', [__('Administrator')], record: $admin);
+            ->assertTableColumnStateSet('roles', [__('Platform administrator')], record: $admin);
     }
 }

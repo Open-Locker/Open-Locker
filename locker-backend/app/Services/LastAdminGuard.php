@@ -11,7 +11,7 @@ use Throwable;
 
 /**
  * Serializes every mutation that can remove an administrator and enforces the
- * cross-user invariant "at least one administrator remains" as a postcondition
+ * cross-user invariant "at least one platform admin remains" (ADR-0067 decision 13) as a postcondition
  * of the committed transaction.
  *
  * Checking before the mutation is not enough: two concurrent requests each read

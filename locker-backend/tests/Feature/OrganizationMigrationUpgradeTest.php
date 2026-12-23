@@ -7,6 +7,10 @@ namespace Tests\Feature;
 use App\Aggregates\CompartmentAccessAggregate;
 use App\Aggregates\GroupAggregate;
 use App\Aggregates\OrganizationMembershipAggregate;
+use App\Aggregates\UserRoleAggregate;
+use App\Enums\Permission;
+use App\Enums\Role;
+use App\Models\User;
 use App\Projectors\CompartmentAccessProjector;
 use App\Projectors\GroupProjector;
 use App\StorableEvents\CompartmentAccessRevoked;
@@ -32,6 +36,9 @@ use Tests\TestCase;
  * An installation on the release before #489 can have grants of users who
  * are not members of the organization of the compartment or group, and group
  * grants across organizations. The upgrade revokes them through events.
+ *
+ * Each global admin becomes platform admin and admin of the default
+ * organization (#485).
  *
  * The test runs outside a transaction, because a later migration uses
  * DROP INDEX CONCURRENTLY. It ends with migrate:fresh, the clean state that
@@ -210,6 +217,87 @@ class OrganizationMigrationUpgradeTest extends TestCase
 
         $this->assertEquals($live, $this->grantRows());
         $this->assertUpgradedGrants($groupId, $memberA, $memberB, $compartmentA, $compartmentB, $defaultId, $organizationB);
+    }
+
+    /**
+     * #485: each global admin of the oldest release becomes platform admin and
+     * admin of the default organization. A full replay gives the same roles,
+     * also when a role holder or the actor of a grant was deleted before.
+     */
+    public function test_the_upgrade_makes_each_admin_a_platform_admin_and_a_replay_gives_the_same_roles(): void
+    {
+        $laterMigrations = DB::table('migrations')->where('migration', '>', '2026_08_22_000001_add_revoked_at_to_mqtt_users_table')->count();
+        Artisan::call('migrate:rollback', ['--step' => $laterMigrations, '--force' => true]);
+
+        $admin = $this->user('admin@example.com');
+        $regrantedAdmin = $this->user('regranted@example.com');
+        $formerAdmin = $this->user('former@example.com');
+        $manager = $this->user('manager@example.com');
+        $plainUser = $this->user('plain@example.com');
+        $deletedAdmin = $this->user('deleted@example.com');
+        $roles = static fn (int $userId): UserRoleAggregate => UserRoleAggregate::retrieve(UserRoleAggregate::aggregateUuidFor($userId));
+        $roles($deletedAdmin)->grantRole($deletedAdmin, 'admin', null, now())->persist();
+        $roles($admin)->grantRole($admin, 'admin', $deletedAdmin, now())->persist();
+        $roles($regrantedAdmin)
+            ->grantRole($regrantedAdmin, 'admin', $admin, now())
+            ->revokeRole($regrantedAdmin, 'admin', $admin, now())
+            ->grantRole($regrantedAdmin, 'admin', $admin, now())
+            ->persist();
+        $roles($formerAdmin)
+            ->grantRole($formerAdmin, 'admin', $admin, now())
+            ->revokeRole($formerAdmin, 'admin', $admin, now())
+            ->persist();
+        $roles($manager)->grantRole($manager, 'manager', $admin, now())->persist();
+        DB::table('users')->where('id', $deletedAdmin)->delete();
+
+        $this->assertSame(0, Artisan::call('migrate', ['--force' => true]));
+
+        $live = $this->roleRows();
+        $platformAdmins = DB::table('user_roles')->where('role', 'platform_admin')->orderBy('user_id')->pluck('user_id')->all();
+        $this->assertSame([$admin, $regrantedAdmin], $platformAdmins);
+        $this->assertSame(
+            [$admin => 'admin', $regrantedAdmin => 'admin', $formerAdmin => 'member', $manager => 'member', $plainUser => 'member'],
+            DB::table('organization_user')->orderBy('user_id')->pluck('role', 'user_id')->all(),
+        );
+        foreach ([$admin, $regrantedAdmin] as $userId) {
+            $user = User::query()->findOrFail($userId);
+            foreach (Permission::cases() as $permission) {
+                $this->assertTrue($user->can($permission->value), $permission->value);
+            }
+        }
+        $this->assertFalse(User::query()->findOrFail($formerAdmin)->can(Permission::PanelAccess->value));
+
+        // The deprecated rows stay for a rollback to the previous version.
+        $this->assertSame([$admin, $regrantedAdmin], DB::table('user_roles')->where('role', Role::LEGACY_ADMIN)->orderBy('user_id')->pluck('user_id')->all());
+
+        // A second run records nothing.
+        $events = DB::table('stored_events')->count();
+        (require database_path('migrations/2026_12_23_000001_make_admins_platform_admins.php'))->up();
+        $this->assertSame($events, DB::table('stored_events')->count());
+
+        // Over the live rows, then into empty tables.
+        $this->assertSame(0, Artisan::call('event-sourcing:replay', ['--force' => true]));
+        $this->assertSame($live, $this->roleRows());
+        DB::table('user_roles')->delete();
+        DB::table('organization_user')->delete();
+        $this->assertSame(0, Artisan::call('event-sourcing:replay', ['--force' => true]));
+        $this->assertSame($live, $this->roleRows());
+    }
+
+    /**
+     * @return array<string, list<array<string, mixed>>>
+     */
+    private function roleRows(): array
+    {
+        $rows = static fn (string $table, array $columns): array => array_values(DB::table($table)
+            ->orderBy('user_id')->orderBy('role')->get($columns)
+            ->map(static fn (object $row): array => (array) $row)
+            ->all());
+
+        return [
+            'user_roles' => $rows('user_roles', ['user_id', 'role', 'granted_by_user_id', 'granted_at']),
+            'organization_user' => $rows('organization_user', ['user_id', 'organization_id', 'role', 'added_by_user_id', 'joined_at']),
+        ];
     }
 
     private function assertUpgradedGrants(string $groupId, int $memberA, int $memberB, string $compartmentA, string $compartmentB, int $defaultId, int $organizationB): void

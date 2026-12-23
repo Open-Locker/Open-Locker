@@ -4,18 +4,35 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
+/**
+ * The installation roles (ADR-0067 decisions 9 and 10). They are valid in
+ * every organization; {@see OrganizationRole} holds the roles inside one.
+ */
 enum Role: string
 {
     case User = 'user';
     case Manager = 'manager';
-    case Admin = 'admin';
+    case PlatformAdmin = 'platform_admin';
+
+    /**
+     * The global admin role from before #485. It is not a case, so it gives no
+     * rights. A stored row stays only for a rollback to the version before
+     * `platform_admin`. New code must not grant or read it; only the upgrade
+     * migration and UserAdministrationService::changeRole() may name it
+     * (RoleReadBoundaryTest). Old stored events with this value stay readable.
+     *
+     * @deprecated Replaced by {@see self::PlatformAdmin}. Remove it in a later
+     *             release, when a rollback to a version before
+     *             `platform_admin` is no longer supported.
+     */
+    public const LEGACY_ADMIN = 'admin';
 
     public function label(): string
     {
         return match ($this) {
             self::User => __('User'),
             self::Manager => __('Manager'),
-            self::Admin => __('Administrator'),
+            self::PlatformAdmin => __('Platform administrator'),
         };
     }
 
@@ -35,7 +52,7 @@ enum Role: string
                 Permission::SystemConfigure,
                 Permission::AuditLogViewAccess,
             ],
-            self::Admin => Permission::cases(),
+            self::PlatformAdmin => Permission::cases(),
         };
     }
 

@@ -4,7 +4,7 @@
 
 ## Status
 
-Accepted
+Accepted. ADR-0067 supersedes it in part: since 2026-12-23, `platform_admin` is the super-role instead of `admin` (#485).
 
 ## Date
 

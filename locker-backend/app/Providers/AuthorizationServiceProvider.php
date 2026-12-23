@@ -19,8 +19,8 @@ use Illuminate\Support\ServiceProvider;
 /**
  * Wires capability-based authorization into Laravel's Gate:
  *
- * - `admin` is the super-role: it passes every check unconditionally, so
- *   "admin is a strict superset" holds independent of static catalog bindings.
+ * - `platform_admin` is the super-role: it passes every check unconditionally, so
+ *   "platform admin is a strict superset" holds independent of static catalog bindings.
  * - Any ability that is a Permission enum value resolves to `$user->hasPermission()`.
  * - ADR-0067 decision 10: an organization admin also holds the permissions of
  *   {@see OrganizationRole::Admin} inside its own organization. The
@@ -36,7 +36,7 @@ class AuthorizationServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::before(function (User $user, string $ability, array $arguments): ?bool {
-            if ($user->hasRole(Role::Admin->value)) {
+            if ($user->hasRole(Role::PlatformAdmin->value)) {
                 return true;
             }
 

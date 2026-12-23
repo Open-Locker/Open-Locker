@@ -44,7 +44,7 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
      * The installation roles that hold rights. An old stored `user` row
      * holds none, so it does not count.
      */
-    private const INSTALLATION_ROLES = [Role::Manager, Role::Admin];
+    private const INSTALLATION_ROLES = [Role::Manager, Role::PlatformAdmin];
 
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, HasPermissions, Notifiable;
@@ -126,16 +126,16 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
 
     /**
      * Whether this user holds the admin role of that organization
-     * (ADR-0067 decision 9). Installation admins are not included.
+     * (ADR-0067 decision 9). Platform admins are not included.
      */
     /**
-     * An installation admin or the admin of any organization. A manager must
+     * A platform admin or the admin of any organization. A manager must
      * not act on such an account: it holds rights the manager does not have
      * (ADR-0022, ADR-0067).
      */
     public function isAdminAnywhere(): bool
     {
-        return $this->isAdmin() || $this->administeredOrganizationIds() !== [];
+        return $this->isPlatformAdmin() || $this->administeredOrganizationIds() !== [];
     }
 
     public function isMemberOfOrganization(int $organizationId): bool
@@ -291,27 +291,21 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
     }
 
     /**
-     * Check if the user is an admin
+     * Whether the user holds the installation-wide platform admin role
+     * (ADR-0067 decision 9). For the admin of one organization, use
+     * isAdminOfOrganization().
      */
-    public function isAdmin(): bool
+    public function isPlatformAdmin(): bool
     {
-        return $this->hasRole(Role::Admin->value);
+        return $this->hasRole(Role::PlatformAdmin->value);
     }
 
     /**
-     * Make user an admin through the event-sourced role assignment flow.
+     * Make the user a platform admin through the event-sourced role assignment flow.
      */
     public function makeAdmin(?int $actorUserId = null): void
     {
         app(UserAdministrationService::class)->grantAdmin($this, $actorUserId);
-    }
-
-    /**
-     * Remove admin privileges from user through the event-sourced role flow.
-     */
-    public function removeAdmin(?int $actorUserId = null): void
-    {
-        app(UserAdministrationService::class)->revokeAdmin($this, $actorUserId);
     }
 
     /**
@@ -331,11 +325,11 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
             return $query;
         }
 
-        // The same accounts as isAdminAnywhere(): installation admins and
+        // The same accounts as isAdminAnywhere(): platform admins and
         // organization admins.
         $roles = app(OrganizationRoles::class);
         $query
-            ->whereNotIn('id', $roles->installationRoleHolders(Role::Admin))
+            ->whereNotIn('id', $roles->installationRoleHolders(Role::PlatformAdmin))
             ->whereNotIn('id', $roles->organizationAdmins());
 
         // The query form of mayActOnInstallationRolesOf().
@@ -480,7 +474,7 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
      */
     private function accessibleOrganizations(): Collection
     {
-        if ($this->isAdmin()) {
+        if ($this->isPlatformAdmin()) {
             return Organization::query()->orderBy('id')->get();
         }
 
@@ -499,7 +493,7 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
     protected static function booted()
     {
         static::deleting(function (User $user) {
-            if ($user->isAdmin() && ! self::hasOtherAdmin($user->id)) {
+            if ($user->isPlatformAdmin() && ! self::hasOtherAdmin($user->id)) {
                 return false;
             }
         });

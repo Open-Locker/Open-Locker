@@ -41,7 +41,7 @@ class UserResource extends JsonResource
             'last_name' => $this->resource->last_name,
             'email' => $this->resource->email,
             'email_verified_at' => $this->resource->email_verified_at,
-            'is_admin' => $this->resource->isAdmin(),
+            'is_admin' => $this->resource->isPlatformAdmin(),
             'terms_last_accepted_version' => $this->resource->latestAcceptedTermsVersion(),
             'terms_current_version' => $this->resource->currentTermsVersion(),
             'terms_current_accepted' => $this->resource->hasAcceptedCurrentTerms(),

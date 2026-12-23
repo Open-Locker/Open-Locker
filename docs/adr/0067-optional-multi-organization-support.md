@@ -18,6 +18,10 @@ Accepted
   an admin (#490).
 - 2026-12-23: Decision 12 names the recipients of alerts and broadcasts. A
   content note leaves the installation-wide broadcast (#493).
+- 2026-12-23: Decision 9 states how the role of a member changes. Decision 13
+  states what a role change does while multi-organization mode is off. The
+  rollout section states how the upgrade stores the roles and deprecates the
+  old `admin` value (#485).
 
 ## Date
 
@@ -101,7 +105,10 @@ Constraints from the current code:
 ### Authorization
 
 9. **Roles are stored per organization.** A global `platform_admin` role holds
-   installation-scoped rights.
+   installation-scoped rights. "Installation admin" in this ADR means a user
+   with this role. Only a `platform_admin` grants or revokes it.
+   `UserOrganizationRoleChanged` changes the role of an existing member and
+   keeps the join date.
 10. **Every permission declares a scope.** Four permissions are
     installation-scoped; all other permissions are organization-scoped:
     - `system.configure`: legal and system-wide configuration.
@@ -137,6 +144,12 @@ Constraints from the current code:
 13. **Last-admin protection** keeps at least one `admin` per organization
     (lock per organization) and at least one `platform_admin` per
     installation (global lock).
+
+    While multi-organization mode is off, a change of the installation role
+    also changes the role in the default organization, in one transaction. A
+    `platform_admin` becomes its `admin`, and every other user a `member`.
+    Thus a demotion removes all admin rights, as before organizations. While
+    the mode is on, the organization roles stay.
 
 ### Mobile API
 
@@ -309,6 +322,31 @@ The #489 migration also changes stored data:
 - `actorUserId` is now nullable on `CompartmentAccessRevoked`,
   `GroupCompartmentAccessRevoked` and `UserRemovedFromGroup`. Code from
   before #489 cannot read these events after a rollback.
+
+The #485 migration splits the global `admin` role. For each holder it records
+two changes without an actor: a grant of `platform_admin`, and the `admin`
+role of the default organization. `first-admin:create` gives the same two
+roles.
+
+The old `admin` value is deprecated:
+
+- It gives no rights, has no name in the panel and cannot be selected.
+- The stored row stays only for a rollback to the version before
+  `platform_admin`. That version still finds its admins in it. A demotion
+  removes the row together with `platform_admin`.
+- New code does not grant or read it. `RoleReadBoundaryTest` enforces this.
+- A later release removes the rows and the value, when a rollback to a
+  version before `platform_admin` is no longer supported.
+- Old `admin` events stay readable without a time limit.
+
+After such a rollback, a user who became `platform_admin` after the upgrade
+has no installation role. The older code does not know
+`UserOrganizationRoleChanged`. A replay there skips the event, so the admin
+becomes a `member` until a replay on the newer version. An action that adds
+such an admin to the organization again fails there.
+
+`organizations:create` stays a command-line command. The panel has no screen
+for it.
 
 To enable multi-organization mode, a platform admin sets the flag and creates
 organizations. The switch cannot be reverted once a second organization exists.

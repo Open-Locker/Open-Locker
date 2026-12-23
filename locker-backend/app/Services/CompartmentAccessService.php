@@ -169,7 +169,7 @@ class CompartmentAccessService
         $lockerBanksQuery = LockerBank::query()
             ->orderBy('name');
 
-        if ($user->isAdmin()) {
+        if ($user->isPlatformAdmin()) {
             $lockerBanksQuery->with([
                 'compartments' => fn ($query) => $query
                     ->orderBy('number'),
@@ -265,7 +265,7 @@ class CompartmentAccessService
             ];
         }
 
-        if ($user->isAdmin()) {
+        if ($user->isPlatformAdmin()) {
             $aggregate->authorize(
                 commandId: $commandId,
                 actorUserId: $user->id,

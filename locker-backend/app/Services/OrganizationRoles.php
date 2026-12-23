@@ -137,12 +137,12 @@ class OrganizationRoles
 
     public function installationAdminCount(): int
     {
-        return $this->installationRoleHolders(Role::Admin)->count();
+        return $this->installationRoleHolders(Role::PlatformAdmin)->count();
     }
 
     public function hasOtherInstallationAdmin(int $excludedUserId): bool
     {
-        return $this->installationRoleHolders(Role::Admin)
+        return $this->installationRoleHolders(Role::PlatformAdmin)
             ->where('user_id', '!=', $excludedUserId)
             ->exists();
     }
@@ -152,7 +152,7 @@ class OrganizationRoles
      */
     public function lockInstallationAdmins(): void
     {
-        $this->installationRoleHolders(Role::Admin)->orderBy('id')->lockForUpdate()->get();
+        $this->installationRoleHolders(Role::PlatformAdmin)->orderBy('id')->lockForUpdate()->get();
     }
 
     /**

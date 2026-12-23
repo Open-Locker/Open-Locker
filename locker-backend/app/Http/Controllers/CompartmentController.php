@@ -188,7 +188,7 @@ class CompartmentController extends Controller
         }
 
         $user = $this->authenticatedUser($request);
-        if (! $user->isAdmin() && $openRequest->actor_user_id !== $user->id) {
+        if (! $user->isPlatformAdmin() && $openRequest->actor_user_id !== $user->id) {
             return (new ApiErrorResource([
                 'status' => false,
                 'message' => __('You are not allowed to view this command'),

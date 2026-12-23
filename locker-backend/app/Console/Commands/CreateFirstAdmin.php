@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Enums\OrganizationRole;
 use App\Models\User;
+use App\Services\OrganizationContext;
+use App\Services\OrganizationMembershipService;
 use App\Services\UserAdministrationService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
@@ -18,8 +21,11 @@ class CreateFirstAdmin extends Command
     /** @var string */
     protected $description = 'Create the first administrator on a fresh instance, if there is not one already.';
 
-    public function handle(UserAdministrationService $userAdministration): int
-    {
+    public function handle(
+        UserAdministrationService $userAdministration,
+        OrganizationMembershipService $memberships,
+        OrganizationContext $organizationContext,
+    ): int {
         $email = $this->argument('email') ?? config('admin.first_admin_email');
 
         // Runs unattended on every deploy, so "nothing to do" is a success. Failing
@@ -65,6 +71,10 @@ class CreateFirstAdmin extends Command
             $user->forceFill(['email_verified_at' => now()])->save();
         }
 
+        // The same two roles that the upgrade gives an admin (ADR-0067). The
+        // platform admin role comes last: a run that stops before it starts
+        // again on the next deploy.
+        $memberships->changeRole($organizationContext->require(), $user, OrganizationRole::Admin);
         $user->makeAdmin();
 
         $this->info(sprintf('Administrator created for %s.', $email));

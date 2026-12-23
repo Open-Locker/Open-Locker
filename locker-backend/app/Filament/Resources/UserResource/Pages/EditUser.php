@@ -145,7 +145,7 @@ class EditUser extends EditRecord
                         if (! $changed) {
                             Notification::make()
                                 ->title(__('Cannot change role'))
-                                ->body(__('The last admin cannot lose admin rights.'))
+                                ->body(__('The last platform administrator cannot lose this role.'))
                                 ->danger()
                                 ->send();
 
@@ -154,6 +154,7 @@ class EditUser extends EditRecord
 
                         Notification::make()
                             ->title(__('Role updated'))
+                            ->body(config('organizations.multi_organization') ? (string) __('The roles in the organizations stay the same.') : null)
                             ->success()
                             ->send();
                     }),
@@ -167,10 +168,10 @@ class EditUser extends EditRecord
                 ->before(function (Actions\DeleteAction $action, User $record) {
                     app(UserAdministrationService::class)->ensureCanManageAccount(self::currentUser(), $record);
 
-                    if ($record->isAdmin() && ! User::hasOtherAdmin($record->id)) {
+                    if ($record->isPlatformAdmin() && ! User::hasOtherAdmin($record->id)) {
                         Notification::make()
                             ->title(__('Cannot delete user'))
-                            ->body(__('The last admin cannot be deleted.'))
+                            ->body(__('The last platform administrator cannot be deleted.'))
                             ->danger()
                             ->send();
                         $action->cancel();
@@ -184,7 +185,7 @@ class EditUser extends EditRecord
                     if (! $deleted) {
                         Notification::make()
                             ->title(__('Cannot delete user'))
-                            ->body(__('The last admin cannot be deleted.'))
+                            ->body(__('The last platform administrator cannot be deleted.'))
                             ->danger()
                             ->send();
                     }
@@ -200,8 +201,8 @@ class EditUser extends EditRecord
      */
     private static function currentRole(User $record): Role
     {
-        if ($record->isAdmin()) {
-            return Role::Admin;
+        if ($record->isPlatformAdmin()) {
+            return Role::PlatformAdmin;
         }
 
         if ($record->hasRole(Role::Manager->value)) {

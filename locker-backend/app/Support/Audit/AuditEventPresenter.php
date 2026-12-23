@@ -8,6 +8,7 @@ use App\Enums\LegalDocumentType;
 use App\Models\Compartment;
 use App\Models\Group;
 use App\Models\LockerBank;
+use App\Models\Organization;
 use App\Models\User;
 use Closure;
 use ReflectionClass;
@@ -38,6 +39,9 @@ class AuditEventPresenter
 
     /** @var array<int, string|null> */
     private array $userCache = [];
+
+    /** @var array<int, string|null> */
+    private array $organizationCache = [];
 
     /** @var array<string, string|null> */
     private array $compartmentCache = [];
@@ -292,6 +296,12 @@ class AuditEventPresenter
                 'role' => $p['role'] ?? '-',
                 'user' => $this->user($p['userId'] ?? null),
             ]),
+            'UserOrganizationRoleChanged' => __(':actor changed the role of :user in organization :organization to :role', [
+                'actor' => $this->user($p['actorUserId'] ?? null),
+                'user' => $this->user($p['userId'] ?? null),
+                'organization' => $this->organization($p['organizationId'] ?? null),
+                'role' => $p['role'] ?? '-',
+            ]),
             'TermsDocumentCreated' => __(':actor created terms document :name', [
                 'actor' => $this->user($p['createdByUserId'] ?? null),
                 'name' => LegalDocumentType::Terms->label(),
@@ -400,6 +410,7 @@ class AuditEventPresenter
     public function primeDescribeCaches(iterable $events): void
     {
         $userIds = [];
+        $organizationIds = [];
         $compartmentUuids = [];
         $groupUuids = [];
         $lockerBankUuids = [];
@@ -409,6 +420,7 @@ class AuditEventPresenter
 
             $userIds[] = $this->actorId($event);
             $userIds[] = isset($p['userId']) ? (int) $p['userId'] : null;
+            $organizationIds[] = $this->short($event->event_class) === 'UserOrganizationRoleChanged' ? (int) $p['organizationId'] : null;
             $compartmentUuids[] = $p['compartmentUuid'] ?? null;
             $groupUuids[] = $p['groupUuid'] ?? null;
             $lockerBankUuids[] = $p['lockerBankUuid'] ?? null;
@@ -422,6 +434,7 @@ class AuditEventPresenter
                 ->all(),
             fn (int|string $id): string => (string) __('User #:id', ['id' => $id]),
         );
+        $this->primeOrganizations($organizationIds);
         $this->prime(
             $this->compartmentCache,
             $compartmentUuids,
@@ -472,6 +485,29 @@ class AuditEventPresenter
         foreach ($missing as $key) {
             $cache[$key] = ($labels[$key] ?? null) ?: ($fallback !== null ? $fallback($key) : (string) __('Unknown'));
         }
+    }
+
+    private function organization(int|string|null $id): string
+    {
+        if ($id === null) {
+            return (string) __('Unknown');
+        }
+
+        $this->primeOrganizations([(int) $id]);
+
+        return (string) $this->organizationCache[(int) $id];
+    }
+
+    /**
+     * @param  array<int, int|null>  $ids
+     */
+    private function primeOrganizations(array $ids): void
+    {
+        $this->prime(
+            $this->organizationCache,
+            $ids,
+            fn (array $missing): array => Organization::query()->whereKey($missing)->pluck('name', 'id')->all(),
+        );
     }
 
     private function user(int|string|null $id): string
