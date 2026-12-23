@@ -104,6 +104,10 @@ class RoleReadBoundaryTest extends TestCase
         yield 'pivot property' => ['$user->organizations->first()->pivot->role', true];
         yield 'nullsafe pivot property' => ['$user->organizations->first()?->pivot?->role', true];
         yield 'pivot attribute' => ["\$organization->pivot->getAttribute('role')", true];
+        yield 'pivot relation value' => ["\$organization->getRelationValue('pivot')?->getAttribute('role')", true];
+        yield 'pivot array access' => ["\$organization->pivot['role']", true];
+        yield 'plucked pivot role' => ["\$user->organizations->pluck('pivot.role')", true];
+        yield 'plucked role' => ["\$user->organizations()->pluck('role')", true];
         yield 'role on the relation' => ["\$user->organizations()->where('role', 'admin')", true];
         yield 'role in whereHas' => ["User::query()->whereHas('organizations', fn (\$query) => \$query->where('role', 'admin'))", true];
         yield 'membership relation without a role' => ["\$user->organizations()->where('slug', 'default')", false];
@@ -141,10 +145,10 @@ class RoleReadBoundaryTest extends TestCase
             .'|\buser_roles\b(?!:)'
             .'|\buserRoles\b(?!\(\): HasMany)'
             .'|\borganization_user\b(?!\.(?:user_id|organization_id)\b)'
-            .'|\bpivot\??->(?:role\b|getAttribute\(\s*[\'"]role[\'"])'
+            .'|\bpivot(?:[\'"]\))?(?:\??->(?:role\b|getAttribute\(\s*[\'"]role[\'"])|\[[\'"]role[\'"]\]|\.role\b)'
             .'|wherePivot\w*\(\s*[\'"]role[\'"]'
-            // A where on the role in the same statement as a membership relation.
-            .'|\b(?:organizations|members)\b[^;]*->\w*[wW]here\w*\(\s*[\'"](?:\w+\.)?role[\'"]/';
+            // A where on the role, or a pluck of it, in the same statement as a membership relation.
+            .'|\b(?:organizations|members)\b[^;]*->(?:\w*[wW]here\w*|pluck)\(\s*[\'"](?:\w+\.)?role[\'"]/';
 
         return preg_match($pattern, $code, $match) === 1 ? $match[0] : null;
     }
