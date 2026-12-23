@@ -729,6 +729,25 @@ class OrganizationPanelScopingTest extends TestCase
             ->assertMountedActionModalSee($warning);
     }
 
+    /**
+     * ADR-0067 decision 17: the warning must not show an organization that
+     * the actor may not see. The service refuses the deletion anyway.
+     */
+    public function test_the_delete_warning_hides_organizations_from_an_org_admin(): void
+    {
+        $secret = Organization::query()->create(['name' => 'SecretOrgXYZ', 'slug' => 'secret-org']);
+        $adminOfSecret = User::factory()->withoutOrganization()->create();
+        app(OrganizationMembershipService::class)->addMember($secret, $adminOfSecret, null, OrganizationRole::Admin);
+        app(OrganizationMembershipService::class)->addMember($this->organizationB, $adminOfSecret);
+        $this->actingInTenantB();
+
+        Livewire::test(ListUsers::class)
+            ->selectTableRecords([$adminOfSecret->getKey()])
+            ->mountAction(TestAction::make('delete')->table()->bulk())
+            ->assertMountedActionModalSee(__('filament-actions::modal.confirmation'))
+            ->assertMountedActionModalDontSee('SecretOrgXYZ');
+    }
+
     private function actingAsInstallationAdminInTenantB(): void
     {
         $installationAdmin = User::factory()->withoutOrganization()->create();

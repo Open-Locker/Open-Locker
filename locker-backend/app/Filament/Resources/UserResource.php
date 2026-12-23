@@ -319,14 +319,17 @@ class UserResource extends Resource
 
     /**
      * The confirmation text of a user deletion. It names each organization
-     * that loses its last admin (ADR-0067 decision 13).
+     * that loses its last admin (ADR-0067 decision 13). It names them only
+     * when the actor may delete every selected user, so the text never shows
+     * an organization outside the rights of the actor (decision 17).
      *
      * @param  iterable<int, Model>  $records
      */
     public static function deleteConfirmation(iterable $records): string
     {
         $users = collect($records)->filter(fn (Model $record): bool => $record instanceof User);
-        $organizations = app(UserAdministrationService::class)->organizationsLeftWithoutAdmin($users);
+        $mayDeleteAll = $users->every(fn (User $user): bool => self::canManageAccount($user));
+        $organizations = $mayDeleteAll ? app(UserAdministrationService::class)->organizationsLeftWithoutAdmin($users) : [];
 
         if ($organizations === []) {
             return __('filament-actions::modal.confirmation');
