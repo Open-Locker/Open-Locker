@@ -169,7 +169,8 @@ Constraints from the current code:
     An organization admin never changes the account of another admin. The
     same applies to a user who holds an installation role (manager or admin).
     The organization admin also never grants such a user compartment access
-    or group membership.
+    or group membership. The rule applies when a user joins a group. A group
+    grant does not check the existing members.
 
     In the own organization, an organization admin may revoke the grant of
     any other user, also of an installation admin. The admin may also remove
