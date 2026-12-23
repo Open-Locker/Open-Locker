@@ -157,8 +157,10 @@ class CompartmentAccessService
      *
      * Admins see every bank and all compartments. Other users see only banks
      * of their organizations that contain at least one compartment they can
-     * reach directly or via a group, with compartments filtered to those same
-     * ones. Results are ordered by bank name then compartment number.
+     * reach, with compartments filtered to those same ones. They reach every
+     * compartment of an organization they administer (ADR-0067 decision 14),
+     * and elsewhere the ones granted directly or via a group. Results are
+     * ordered by bank name then compartment number.
      *
      * @return Collection<int, LockerBank>
      */
@@ -176,10 +178,12 @@ class CompartmentAccessService
             return $lockerBanksQuery->get();
         }
 
-        // A compartment is accessible if reachable directly OR via a group.
-        $accessibleToUser = function ($query) use ($user): void {
+        $administeredOrganizationIds = $user->administeredOrganizationIds();
+
+        $accessibleToUser = function ($query) use ($user, $administeredOrganizationIds): void {
             $query
-                ->whereHas('accesses', function ($accessQuery) use ($user): void {
+                ->whereIn('compartments.organization_id', $administeredOrganizationIds)
+                ->orWhereHas('accesses', function ($accessQuery) use ($user): void {
                     $accessQuery->where('user_id', $user->id)->active();
                 })
                 ->orWhereHas('userGroupAccesses', function ($groupQuery) use ($user): void {
@@ -188,7 +192,7 @@ class CompartmentAccessService
         };
 
         $lockerBanksQuery
-            ->whereIn('organization_id', $user->organizations()->pluck('organizations.id'))
+            ->whereIn('organization_id', $user->organizationIds())
             ->whereHas('compartments', $accessibleToUser)
             ->with([
                 'compartments' => fn ($query) => $query
