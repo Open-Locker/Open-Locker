@@ -80,8 +80,8 @@ Report at most five Nits per review. Keep the five that help the most.
 - When the change makes an ADR wrong, the PR edits the ADR only while it is
   editable. Otherwise it supersedes the ADR or updates its status line (see
   the `writing-adrs` skill).
-- A design trade-off inside one component has a Plan section in the PR
-  description.
+- A design trade-off inside one component has a Plan under "Decision
+  record" in the PR description.
 - A git hook that changes into a component folder runs every git command as
   `git -C "$root" …`. In a linked worktree, git gives hooks an absolute
   `GIT_DIR`, so a plain `git add` in a component folder stages the path at the

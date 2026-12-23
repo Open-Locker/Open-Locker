@@ -46,7 +46,8 @@ lockers, but does not know the code, the issue, the ADRs or earlier PRs.
 - **Problem**: one concrete situation. Name who has the problem and what goes
   wrong today. State the background it needs, such as "two organizations can
   share one installation".
-- **What changes**: what people see after the merge, with a picture.
+- **What changes**: what people see after the merge, with the picture that
+  "Picture" below selects.
 - **How we know it works**: the technical proof, before and after. Prefer a test
   that fails before and passes after, then command output. Show the result that
   proves the change here, and put the full proof in the fold. Put each
@@ -100,8 +101,9 @@ to add it.
 
 - **Small change** (cleanup, dependency update, small fix): keep the four
   sections, with one or two sentences or one short output each.
-- **Work not started**: replace the sections with **Goal**, **Plan** and
-  **Open questions**. Write the full body before you ask for review.
+- **Work not started**: write only **Goal**, **Next steps** and **Open
+  questions**, without the other sections and the fold. Write the full body
+  before you ask for review.
 
 ## Writing style
 

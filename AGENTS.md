@@ -48,14 +48,14 @@ or stored data break? Choose the first tier that fits:
    formats, security boundaries (authentication, authorization, secrets, TLS),
    new infrastructure or runtime dependencies. Open the ADR as its own PR
    before the implementation, even when nobody asked for documentation.
-2. **Plan section in the PR description**: a design trade-off that stays
+2. **Plan under "Decision record" in the PR description**: a design trade-off that stays
    inside one component (internal structure, test tooling, CI, refactors).
    State the choice and the rejected alternatives.
 3. **Nothing**: bug fixes, dependency bumps, small features that follow an
    existing pattern.
 
 If unsure whether a change needs a Full ADR, write it. If unsure between a Plan
-section and nothing, pick nothing and say so in the PR. Check `docs/adr/` for
+and nothing, pick nothing and say so in the PR. Check `docs/adr/` for
 an ADR that already covers the decision. To write, edit or supersede an ADR,
 use the `writing-adrs` skill.
 

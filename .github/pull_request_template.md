@@ -1,7 +1,7 @@
 <!-- Title: type(scope): what changes, at most 64 characters, no issue number.
      The squash merge uses it as the commit subject and appends (#PR).
      Write for a reader who knows nothing about this work.
-     Only "How we know it works" is technical.
+     Above the fold, only "How we know it works" is technical.
      Small change: one or two sentences for each section. -->
 
 Closes #
@@ -13,7 +13,8 @@ Closes #
 ## What changes
 
 <!-- What people see after the merge. Add a picture: a before/after table, a Mermaid
-     diagram for a flow, or screenshots for a screen. -->
+     diagram for a flow, or screenshots for a screen. Delete the table when a
+     small change needs no picture. -->
 
 | | Before | After |
 |---|---|---|

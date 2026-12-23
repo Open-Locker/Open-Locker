@@ -31,15 +31,18 @@ The admin can also open these lockers from the app.
   admin of the sports club gets an empty list.
 - **After:** all 5 pass, and so does the full backend suite (1195 tests).
 
+**Not tested:** the app on a phone. We only read its code, which needs no change.
+
 ## Risk
 
 **Easy to undo.** No stored data changes. A mistake could show a person lockers
 of another organization. Tests check this.
 
-## Still open
+## Before you merge
 
-For lockers without a grant, the app shows a door change only after it loads the
-list again. #493 fixes this.
+Merge #511 first. It sends live updates to organization admins. Without it, the
+admin sees a door change on these other lockers only after the app loads the list
+again.
 
 <details>
 <summary>Details for the code reviewer</summary>
@@ -114,35 +117,40 @@ decisions from the author.
 
 ## Small change
 
-Title: `docs(agents): add REVIEW.md for pull request reviews`
+Title: `fix(mobile-app): accept openapi 3.1.2 in the client codegen`
 
 ````markdown
-Refs #89
+Refs #467
 
 ## Problem
 
-AI reviewers do not know what matters most in Open-Locker, so they rank serious
-and trivial findings by their own defaults.
+A tool writes part of the mobile app code from the description of our API. A
+dependency update (#467) writes that description in a newer format, and the tool
+stops.
 
 ## What changes
 
-A new file, `REVIEW.md`, tells reviewers what is important and limits small
-remarks to five.
+The tool can read the new format. The app itself does not change.
 
 ## How we know it works
 
-Each rule was checked against the CI workflows and the ADRs it names.
+- **Before:** the check `Scramble OpenAPI vs generatedApi.ts` fails on #467 with
+  `Unsupported OpenAPI version: 3.1.2`.
+- **After:** the same check passes, and `generatedApi.ts` does not change.
 
 ## Risk
 
-**Easy to undo.** It affects only review comments.
+**Easy to undo.** It affects only the tool. The app does not ship it.
 
 <details>
 <summary>Details for the code reviewer</summary>
 
-**Decision record:** None. Review guidance only, no architecture change.
+**Decision record:** None. A dependency fix in the existing override list: a pnpm
+override selects `@apidevtools/swagger-parser` 13.1.0.
 
-**AI assistance:** <the tool and the parts it wrote, or none>
+**Evidence:** typecheck, lint, format and `pnpm run test:ci` pass.
+
+**AI assistance:** Claude Code wrote the change, the test and this description.
 
 </details>
 ````
