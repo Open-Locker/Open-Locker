@@ -86,21 +86,15 @@ static bool trace_is_valid(const lc_commission_t *commission, const lc_setup_req
            (header[0] == '\0' || (header[0] != '=' && strchr(header, '=') != NULL));
 }
 
-static bool store_trace(const lc_trace_settings_store_port_t *store,
+static void store_trace(const lc_trace_settings_store_port_t *store,
                         const lc_setup_request_t *request)
 {
     lc_trace_settings_t trace;
 
-    if (request->trace_endpoint[0] == '\0') {
-        return true;
-    }
-    if (strcmp(request->trace_endpoint, LC_TRACE_OFF) == 0) {
-        return store->clear(store->ctx);
-    }
     memset(&trace, 0, sizeof(trace));
     (void)lc_text_copy(trace.endpoint, sizeof(trace.endpoint), request->trace_endpoint);
     (void)lc_text_copy(trace.header, sizeof(trace.header), request->trace_header);
-    return store->save(store->ctx, &trace);
+    (void)store->save(store->ctx, &trace);
 }
 
 static lc_commission_result_t answer(lc_commission_t *commission, lc_commission_channel_t channel,
@@ -161,6 +155,12 @@ lc_commission_result_t lc_commission_apply_from(lc_commission_t *commission,
         return answer(commission, channel, LC_COMMISSION_INVALID);
     }
 
+    const bool drop_trace = strcmp(request->trace_endpoint, LC_TRACE_OFF) == 0;
+    /* Before the rest is stored: "saved" must not hide a collector key that stayed. */
+    if (drop_trace && !ports->trace_store.clear(ports->trace_store.ctx)) {
+        return answer(commission, channel, LC_COMMISSION_SAVE_FAILED);
+    }
+
     lc_network_settings_t settings;
     memset(&settings, 0, sizeof(settings));
     settings.configured = true;
@@ -193,7 +193,9 @@ lc_commission_result_t lc_commission_apply_from(lc_commission_t *commission,
      * Last, and its failure changes nothing: a unit that cannot send traces still
      * opens doors, and the settings above are already stored.
      */
-    (void)store_trace(&ports->trace_store, request);
+    if (request->trace_endpoint[0] != '\0' && !drop_trace) {
+        store_trace(&ports->trace_store, request);
+    }
 
     /* Only once everything is stored: a failed save must leave the device taking commands. */
     ports->stop_commands(ports->ctx);

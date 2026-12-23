@@ -4,9 +4,12 @@
 
 #include "lc_domain/text.h"
 
-void lc_tracer_init(lc_tracer_t *tracer, lc_ring_t *finished, const lc_tracer_source_t *source)
+void lc_tracer_init(lc_tracer_t *tracer, lc_tracer_memory_t *memory, lc_ring_t *finished,
+                    const lc_tracer_source_t *source)
 {
     memset(tracer, 0, sizeof(*tracer));
+    memset(memory, 0, sizeof(*memory));
+    tracer->memory = memory;
     tracer->source = *source;
     tracer->finished = finished;
 }
@@ -25,13 +28,14 @@ static void random_id(const lc_tracer_t *tracer, uint8_t *id, size_t length)
 
 lc_span_t *lc_tracer_current(lc_tracer_t *tracer)
 {
-    return tracer->depth == 0 || tracer->depth > LC_TRACER_DEPTH ? NULL
-                                                                  : &tracer->open[tracer->depth - 1];
+    return tracer->depth == 0 || tracer->depth > LC_TRACER_DEPTH
+               ? NULL
+               : &tracer->memory->open[tracer->depth - 1];
 }
 
 lc_span_t *lc_tracer_root(lc_tracer_t *tracer)
 {
-    return tracer->depth == 0 ? NULL : &tracer->open[0];
+    return tracer->depth == 0 ? NULL : &tracer->memory->open[0];
 }
 
 lc_span_t *lc_tracer_begin(lc_tracer_t *tracer, const char *name, lc_span_kind_t kind,
@@ -44,7 +48,7 @@ lc_span_t *lc_tracer_begin(lc_tracer_t *tracer, const char *name, lc_span_kind_t
         return NULL;
     }
 
-    lc_span_t *span = &tracer->open[tracer->depth - 1];
+    lc_span_t *span = &tracer->memory->open[tracer->depth - 1];
     memset(span, 0, sizeof(*span));
     if (parent != NULL) {
         span->context = *parent;
@@ -90,17 +94,17 @@ void lc_tracer_end_on_publish(lc_tracer_t *tracer, uint32_t publish_id)
         size_t slot = 0;
         /* A free entry has order 0, so it is found before the oldest one in use. */
         for (size_t i = 1; i < LC_TRACER_PUBLISHES; ++i) {
-            if (tracer->publishes[i].order < tracer->publishes[slot].order) {
+            if (tracer->memory->publishes[i].order < tracer->memory->publishes[slot].order) {
                 slot = i;
             }
         }
-        if (tracer->publishes[slot].order != 0) {
-            lc_span_fail(&tracer->publishes[slot].span);
-            finish(tracer, &tracer->publishes[slot].span);
+        if (tracer->memory->publishes[slot].order != 0) {
+            lc_span_fail(&tracer->memory->publishes[slot].span);
+            finish(tracer, &tracer->memory->publishes[slot].span);
         }
-        tracer->publishes[slot].publish_id = publish_id;
-        tracer->publishes[slot].order = ++tracer->publish_order;
-        tracer->publishes[slot].span = *span;
+        tracer->memory->publishes[slot].publish_id = publish_id;
+        tracer->memory->publishes[slot].order = ++tracer->publish_order;
+        tracer->memory->publishes[slot].span = *span;
     }
     if (tracer->depth > 0) {
         --tracer->depth;
@@ -110,12 +114,12 @@ void lc_tracer_end_on_publish(lc_tracer_t *tracer, uint32_t publish_id)
 void lc_tracer_publish_result(lc_tracer_t *tracer, uint32_t publish_id, bool acknowledged)
 {
     for (size_t i = 0; i < LC_TRACER_PUBLISHES; ++i) {
-        if (tracer->publishes[i].order != 0 && tracer->publishes[i].publish_id == publish_id) {
+        if (tracer->memory->publishes[i].order != 0 && tracer->memory->publishes[i].publish_id == publish_id) {
             if (!acknowledged) {
-                lc_span_fail(&tracer->publishes[i].span);
+                lc_span_fail(&tracer->memory->publishes[i].span);
             }
-            finish(tracer, &tracer->publishes[i].span);
-            tracer->publishes[i].order = 0;
+            finish(tracer, &tracer->memory->publishes[i].span);
+            tracer->memory->publishes[i].order = 0;
             return;
         }
     }
@@ -128,9 +132,9 @@ void lc_tracer_remember(lc_tracer_t *tracer, const char *transaction_id)
         return;
     }
     size_t slot = tracer->next_transaction;
-    if (lc_text_copy(tracer->transactions[slot].id, sizeof(tracer->transactions[slot].id),
+    if (lc_text_copy(tracer->memory->transactions[slot].id, sizeof(tracer->memory->transactions[slot].id),
                      transaction_id)) {
-        tracer->transactions[slot].context = span->context;
+        tracer->memory->transactions[slot].context = span->context;
         tracer->next_transaction = (slot + 1) % LC_TRACER_TRANSACTIONS;
     }
 }
@@ -144,8 +148,8 @@ const lc_trace_context_t *lc_tracer_recall(const lc_tracer_t *tracer, const char
     for (size_t back = 1; back <= LC_TRACER_TRANSACTIONS; ++back) {
         size_t slot = (tracer->next_transaction + LC_TRACER_TRANSACTIONS - back) %
                       LC_TRACER_TRANSACTIONS;
-        if (strcmp(tracer->transactions[slot].id, transaction_id) == 0) {
-            return &tracer->transactions[slot].context;
+        if (strncmp(tracer->memory->transactions[slot].id, transaction_id, LC_ID_MAX + 1) == 0) {
+            return &tracer->memory->transactions[slot].context;
         }
     }
     return NULL;
@@ -153,9 +157,14 @@ const lc_trace_context_t *lc_tracer_recall(const lc_tracer_t *tracer, const char
 
 /* ---- Attributes ---- */
 
+static bool has_room(const lc_span_t *span)
+{
+    return span != NULL && span->attribute_count < LC_SPAN_ATTRIBUTES_MAX;
+}
+
 void lc_span_text(lc_span_t *span, const char *key, const char *value)
 {
-    if (span == NULL || span->attribute_count == LC_SPAN_ATTRIBUTES_MAX ||
+    if (!has_room(span) || span->text_length >= sizeof(span->text) ||
         !lc_text_copy(span->text + span->text_length, sizeof(span->text) - span->text_length,
                       value)) {
         return;
@@ -167,7 +176,7 @@ void lc_span_text(lc_span_t *span, const char *key, const char *value)
 
 void lc_span_number(lc_span_t *span, const char *key, int64_t value)
 {
-    if (span == NULL || span->attribute_count == LC_SPAN_ATTRIBUTES_MAX) {
+    if (!has_room(span)) {
         return;
     }
     span->attributes[span->attribute_count++] = (lc_span_attribute_t){.key = key, .number = value};

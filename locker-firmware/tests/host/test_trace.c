@@ -19,6 +19,7 @@
 static lc_traced_t traced;
 static lc_ring_t ring;
 static lc_span_t memory[SPANS_MAX];
+static lc_tracer_memory_t tracer_memory;
 static lc_span_t taken[SPANS_MAX];
 static size_t taken_count;
 static int64_t time_us;
@@ -61,7 +62,7 @@ static void start_tracer(size_t capacity)
     taken_count = 0;
     lc_ring_init(&ring, memory, sizeof(memory[0]), capacity);
     memset(&traced, 0, sizeof(traced));
-    lc_tracer_init(&traced.tracer, &ring, &source);
+    lc_tracer_init(&traced.tracer, &tracer_memory, &ring, &source);
     snprintf(traced.command_topic, sizeof(traced.command_topic), "locker/u/command");
     snprintf(traced.response_topic, sizeof(traced.response_topic), "locker/u/response");
     snprintf(traced.event_topic, sizeof(traced.event_topic), "locker/u/event");
@@ -499,6 +500,21 @@ void test_a_publish_without_an_answer_gives_its_place_to_a_newer_one(void)
     TEST_ASSERT_EQUAL_UINT(0, ring.count);
 }
 
+/* ADR-0091: no unlock depends on PSRAM, where the memory of the tracer is. */
+void test_an_unlock_survives_a_damaged_tracer_memory(void)
+{
+    memset(&tracer_memory, 0xFF, sizeof(tracer_memory));
+    const lc_command_t command = fx_open("t1", "m1", 1);
+    lc_traced_command_begin(&traced, &command);
+    memset(&tracer_memory, 0xFF, sizeof(tracer_memory));
+    lc_app_handle_command(&fx_app, &command);
+    lc_traced_command_end(&traced);
+    settle(true);
+
+    TEST_ASSERT_EQUAL_UINT(1, fx_bus.unlock_count);
+    TEST_ASSERT_EQUAL_INT(LC_ERROR_NONE, fake_outbound_last_response(&fx_outbound)->error);
+}
+
 void test_attributes_that_do_not_fit_are_left_out(void)
 {
     static char big[LC_SPAN_TEXT_MAX];
@@ -657,8 +673,8 @@ void test_S9_H13_an_esp_idf_log_line_is_read_and_made_safe(void)
 
 void test_S9_H14_data_waits_for_a_collector_and_is_given_up_only_when_it_is_refused(void)
 {
-    static const int RETRY[] = {0, 301, 401, 403, 404, 408, 429, 500, 502, 503};
-    static const int REFUSED[] = {400, 413, 422};
+    static const int RETRY[] = {0, 408, 429, 502, 503, 504};
+    static const int REFUSED[] = {301, 400, 401, 403, 404, 413, 500};
     char url[64];
 
     TEST_ASSERT_EQUAL_INT(LC_OTLP_DELIVERED, lc_otlp_outcome(200));
@@ -666,6 +682,7 @@ void test_S9_H14_data_waits_for_a_collector_and_is_given_up_only_when_it_is_refu
     for (size_t i = 0; i < sizeof(RETRY) / sizeof(RETRY[0]); ++i) {
         TEST_ASSERT_EQUAL_INT(LC_OTLP_RETRY, lc_otlp_outcome(RETRY[i]));
     }
+    /* One batch that the collector never takes must not stop the export for good. */
     for (size_t i = 0; i < sizeof(REFUSED) / sizeof(REFUSED[0]); ++i) {
         TEST_ASSERT_EQUAL_INT(LC_OTLP_REFUSED, lc_otlp_outcome(REFUSED[i]));
     }
@@ -695,6 +712,7 @@ int main(void)
     RUN_TEST(test_S9_H10_a_trace_the_backend_does_not_sample_is_passed_on_but_not_recorded);
     RUN_TEST(test_too_many_open_spans_are_counted_and_not_recorded);
     RUN_TEST(test_a_publish_without_an_answer_gives_its_place_to_a_newer_one);
+    RUN_TEST(test_an_unlock_survives_a_damaged_tracer_memory);
     RUN_TEST(test_attributes_that_do_not_fit_are_left_out);
     RUN_TEST(test_S9_H11_spans_are_written_as_otlp_json);
     RUN_TEST(test_S9_H12_log_lines_are_written_as_otlp_json_with_their_trace);

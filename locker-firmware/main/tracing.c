@@ -55,6 +55,9 @@ typedef struct {
     void *batch;
     size_t batch_max;
     size_t batched;
+    /* In a row, for the pause before the next try. */
+    unsigned failures;
+    int64_t next_try_us;
     uint32_t sent;
     uint32_t refused;
     char url[LC_TRACE_ENDPOINT_MAX + 16];
@@ -64,7 +67,7 @@ typedef struct {
 
 static bool recording;
 static bool exporting;
-static lc_traced_t *traced;
+static lc_traced_t traced;
 static SemaphoreHandle_t span_lock;
 static SemaphoreHandle_t log_lock;
 static StaticSemaphore_t span_lock_buffer;
@@ -140,7 +143,7 @@ static int record_log(const char *format, va_list arguments)
         xSemaphoreTake(log_lock, pdMS_TO_TICKS(LOG_LOCK_MS)) == pdTRUE) {
         vsnprintf(line, sizeof(line), format, copy);
         if (lc_log_parse(line, &record)) {
-            const lc_span_t *span = on_owner_task() ? lc_tracer_current(&traced->tracer) : NULL;
+            const lc_span_t *span = on_owner_task() ? lc_tracer_current(&traced.tracer) : NULL;
             record.time_us = esp_timer_get_time();
             record.has_context = span != NULL;
             if (span != NULL) {
@@ -164,8 +167,8 @@ static size_t take(signal_t *signal, SemaphoreHandle_t lock)
     return taken;
 }
 
-/* Sends until the ring is empty. False when the batch at hand has to wait. */
-static bool export_signal(signal_t *signal, SemaphoreHandle_t lock)
+/* Sends until the ring is empty. False when the collector did not take a batch. */
+static bool send_all(signal_t *signal, SemaphoreHandle_t lock)
 {
     struct timeval wall;
 
@@ -195,33 +198,45 @@ static bool export_signal(signal_t *signal, SemaphoreHandle_t lock)
         if (outcome == LC_OTLP_RETRY) {
             return false;
         }
-        if (outcome == LC_OTLP_DELIVERED) {
-            signal->sent += signal->batched;
-        } else {
-            signal->refused += signal->batched;
-        }
+        const bool delivered = outcome == LC_OTLP_DELIVERED;
+        *(delivered ? &signal->sent : &signal->refused) += signal->batched;
         signal->batched = 0;
+        if (!delivered) {
+            return false;
+        }
     }
+}
+
+/* Each signal has its own pause, so one that is not taken does not hold up the other. */
+static void export_signal(signal_t *signal, SemaphoreHandle_t lock)
+{
+    if (esp_timer_get_time() < signal->next_try_us) {
+        return;
+    }
+    if (send_all(signal, lock)) {
+        signal->failures = 0;
+        return;
+    }
+    ++signal->failures;
+    signal->next_try_us =
+        esp_timer_get_time() + (int64_t)lc_otlp_backoff_ms(signal->failures) * 1000;
+    ESP_LOGW(TAG, "the collector did not take %s (HTTP status %d)", signal->path,
+             last_status);
 }
 
 static void export_task(void *arg)
 {
     (void)arg;
-    unsigned failures = 0;
 
     for (;;) {
-        vTaskDelay(pdMS_TO_TICKS(failures == 0 ? EXPORT_INTERVAL_MS : lc_otlp_backoff_ms(failures)));
+        vTaskDelay(pdMS_TO_TICKS(EXPORT_INTERVAL_MS));
         /* Without the time neither the certificate nor a time stamp is right. */
         if (!lc_wifi_time_valid()) {
             continue;
         }
-        const bool sent = export_signal(&spans, span_lock) && export_signal(&logs, log_lock);
+        export_signal(&spans, span_lock);
+        export_signal(&logs, log_lock);
         lc_otlp_http_close();
-        if (!sent) {
-            ESP_LOGW(TAG, "the collector did not take the data (HTTP status %d), it is kept",
-                     last_status);
-        }
-        failures = sent ? 0 : failures + 1;
     }
 }
 
@@ -259,9 +274,9 @@ void tracing_start(const tracing_config_t *config)
         return;
     }
 
-    traced = allocate(sizeof(*traced));
+    lc_tracer_memory_t *memory = allocate(sizeof(*memory));
     document = allocate(DOCUMENT_SIZE);
-    if (traced == NULL || document == NULL ||
+    if (memory == NULL || document == NULL ||
         !allocate_signal(&spans, sizeof(lc_span_t), CONFIG_LC_TRACING_SPANS) ||
         !allocate_signal(&logs, sizeof(lc_log_record_t), CONFIG_LC_TRACING_LOGS)) {
         /* Nothing is given back: this happens once, on a board whose PSRAM failed. */
@@ -273,16 +288,16 @@ void tracing_start(const tracing_config_t *config)
 
     snprintf(instance_id, sizeof(instance_id), "%s", config->locker_uuid);
     snprintf(header, sizeof(header), "%s", config->settings.header);
-    lc_tracer_init(&traced->tracer, &spans.ring,
+    lc_tracer_init(&traced.tracer, memory, &spans.ring,
                    &(lc_tracer_source_t){.now_us = now_us,
                                          .random = fill_random,
                                          .lock = lock_spans,
                                          .unlock = unlock_spans});
-    set_topic(traced->command_topic, LC_TOPIC_COMMAND, "console/command");
-    set_topic(traced->response_topic, LC_TOPIC_RESPONSE, "console/response");
-    set_topic(traced->event_topic, LC_TOPIC_EVENT, "console/event");
-    snprintf(traced->locker_uuid, sizeof(traced->locker_uuid), "%s", instance_id);
-    traced->error_code = lc_mqtt_error_code;
+    set_topic(traced.command_topic, LC_TOPIC_COMMAND, "console/command");
+    set_topic(traced.response_topic, LC_TOPIC_RESPONSE, "console/response");
+    set_topic(traced.event_topic, LC_TOPIC_EVENT, "console/event");
+    snprintf(traced.locker_uuid, sizeof(traced.locker_uuid), "%s", instance_id);
+    traced.error_code = lc_mqtt_error_code;
     recording = true;
 
     if (config->configured &&
@@ -299,17 +314,17 @@ void tracing_start(const tracing_config_t *config)
 
 lc_command_journal_port_t tracing_journal(const lc_command_journal_port_t *journal)
 {
-    return recording ? lc_traced_journal(traced, journal) : *journal;
+    return recording ? lc_traced_journal(&traced, journal) : *journal;
 }
 
 lc_locker_bus_port_t tracing_bus(const lc_locker_bus_port_t *bus)
 {
-    return recording ? lc_traced_bus(traced, bus) : *bus;
+    return recording ? lc_traced_bus(&traced, bus) : *bus;
 }
 
 lc_outbound_port_t tracing_outbound(const lc_outbound_port_t *outbound)
 {
-    return recording ? lc_traced_outbound(traced, outbound) : *outbound;
+    return recording ? lc_traced_outbound(&traced, outbound) : *outbound;
 }
 
 /* ---- Owner task ---- */
@@ -322,27 +337,27 @@ void tracing_set_owner(void)
 void tracing_command_begin(const lc_command_t *command)
 {
     if (recording) {
-        lc_traced_command_begin(traced, command);
+        lc_traced_command_begin(&traced, command);
     }
 }
 
 void tracing_command_end(void)
 {
     if (recording) {
-        lc_traced_command_end(traced);
+        lc_traced_command_end(&traced);
     }
 }
 
 void tracing_publish_result(uint32_t publish_id, bool acknowledged)
 {
     if (recording) {
-        lc_tracer_publish_result(&traced->tracer, publish_id, acknowledged);
+        lc_tracer_publish_result(&traced.tracer, publish_id, acknowledged);
     }
 }
 
 void tracing_stamp(lc_mqtt_envelope_t *envelope)
 {
-    lc_span_t *span = recording ? lc_tracer_current(&traced->tracer) : NULL;
+    lc_span_t *span = recording ? lc_tracer_current(&traced.tracer) : NULL;
     if (span != NULL) {
         lc_traceparent_format(&span->context, envelope->traceparent);
         lc_span_text(span, LC_ATTR_MESSAGE_ID, envelope->message_id);
@@ -354,7 +369,7 @@ void tracing_stamp(lc_mqtt_envelope_t *envelope)
 void tracing_bus_waited(int64_t wait_us)
 {
     if (on_owner_task()) {
-        lc_span_number(lc_tracer_current(&traced->tracer), LC_ATTR_BUS_WAIT_US, wait_us);
+        lc_span_number(lc_tracer_current(&traced.tracer), LC_ATTR_BUS_WAIT_US, wait_us);
     }
 }
 

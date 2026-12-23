@@ -197,11 +197,18 @@ lc_otlp_outcome_t lc_otlp_outcome(int status)
     if (status >= 200 && status < 300) {
         return LC_OTLP_DELIVERED;
     }
-    /*
-     * A wrong key or URL is set right on the collector's side too, so the data
-     * waits for it; only a refusal of the content itself is final.
-     */
-    return status == 400 || status == 413 || status == 422 ? LC_OTLP_REFUSED : LC_OTLP_RETRY;
+    /* The specification of OTLP/HTTP: every status but these must not be sent again. */
+    switch (status) {
+    case 0:
+    case 408:
+    case 429:
+    case 502:
+    case 503:
+    case 504:
+        return LC_OTLP_RETRY;
+    default:
+        return LC_OTLP_REFUSED;
+    }
 }
 
 uint32_t lc_otlp_backoff_ms(unsigned failures)

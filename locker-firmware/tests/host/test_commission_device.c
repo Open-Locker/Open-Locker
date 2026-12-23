@@ -576,6 +576,15 @@ void test_S9_H15_the_collector_is_stored_when_it_is_given_and_valid(void)
     TEST_ASSERT_EQUAL_INT(LC_COMMISSION_SAVED, apply_trace("http://192.168.1.2:4318", ""));
     TEST_ASSERT_EQUAL_STRING("http://192.168.1.2:4318", trace.settings.endpoint);
 
+    /* A key that could not be removed is reported, and nothing else changes. */
+    lc_setup_request_t moved = request();
+    snprintf(moved.ssid, sizeof(moved.ssid), "other-network");
+    snprintf(moved.trace_endpoint, sizeof(moved.trace_endpoint), "off");
+    trace.clear_ok = false;
+    TEST_ASSERT_EQUAL_INT(LC_COMMISSION_SAVE_FAILED, lc_commission_apply(&commission, &moved));
+    TEST_ASSERT_TRUE(trace.has);
+    TEST_ASSERT_TRUE(strcmp(settings.settings.ssid, "other-network") != 0);
+
     /* No traces is no reason to keep a unit off its network. */
     trace.save_ok = false;
     TEST_ASSERT_EQUAL_INT(LC_COMMISSION_SAVED, apply_trace("https://other.example", ""));

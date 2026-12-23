@@ -68,29 +68,38 @@ typedef struct {
     void (*unlock)(void *ctx);
 } lc_tracer_source_t;
 
-/* Caller-allocated. Fields are private. */
+/* The bulk of a tracer: values only, so it may be in PSRAM. Fields are private. */
 typedef struct {
-    lc_tracer_source_t source;
-    lc_ring_t *finished;
     lc_span_t open[LC_TRACER_DEPTH];
-    /* May pass LC_TRACER_DEPTH: deeper spans are counted and not recorded. */
-    size_t depth;
     struct {
         uint32_t publish_id;
         /* 0 when the entry is free; otherwise the order of arrival. */
         uint32_t order;
         lc_span_t span;
     } publishes[LC_TRACER_PUBLISHES];
-    uint32_t publish_order;
     struct {
         char id[LC_ID_MAX + 1];
         lc_trace_context_t context;
     } transactions[LC_TRACER_TRANSACTIONS];
+} lc_tracer_memory_t;
+
+/*
+ * Caller-allocated, in internal RAM: an unlock follows these pointers, and no
+ * unlock depends on PSRAM (ADR-0091). Fields are private.
+ */
+typedef struct {
+    lc_tracer_source_t source;
+    lc_ring_t *finished;
+    lc_tracer_memory_t *memory;
+    /* May pass LC_TRACER_DEPTH: deeper spans are counted and not recorded. */
+    size_t depth;
+    uint32_t publish_order;
     size_t next_transaction;
 } lc_tracer_t;
 
 /* `finished` holds lc_span_t slots. */
-void lc_tracer_init(lc_tracer_t *tracer, lc_ring_t *finished, const lc_tracer_source_t *source);
+void lc_tracer_init(lc_tracer_t *tracer, lc_tracer_memory_t *memory, lc_ring_t *finished,
+                    const lc_tracer_source_t *source);
 
 /*
  * Opens a span. Its parent is `parent`, or the innermost open span when that is

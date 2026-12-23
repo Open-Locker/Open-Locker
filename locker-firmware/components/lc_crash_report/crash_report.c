@@ -80,7 +80,8 @@ void lc_crash_report_log(void)
     }
     ESP_LOGE(TAG, "the last run was ended by %s", fault);
 #if CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH
-    if (reason != ESP_RST_BROWNOUT) {
+    /* The others end the run without a new core dump; the stored one would be older. */
+    if (reason == ESP_RST_PANIC || reason == ESP_RST_INT_WDT || reason == ESP_RST_TASK_WDT) {
         log_core_dump();
     }
 #endif

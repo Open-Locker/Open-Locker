@@ -411,7 +411,7 @@ address. S9-H20 and S9-H21 are tests of `scripts/commission.py`:
 | S9-H11 | Spans are written as OTLP JSON; a document that does not fit is reported, not cut |
 | S9-H12 | Log lines are written as OTLP JSON with the trace they belong to |
 | S9-H13 | An ESP-IDF log line is read, bounded and reduced to printable ASCII |
-| S9-H14 | Data waits for a collector that is away, and is given up only when its content is refused |
+| S9-H14 | Data waits for a collector that is away, and is given up when the collector refuses it |
 | S9-H15 | Commissioning stores a valid collector, keeps a stored one, and removes it on `off` |
 | S9-H16 | A reset removes the collector before the network settings |
 | S9-H17 | The repair of a half-finished reset removes the collector too |
