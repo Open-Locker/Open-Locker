@@ -12,6 +12,9 @@ Accepted
   Decision 20 states when an organization admin may change an account or
   grant access, and that an existing account gets a notice instead of a reset
   link (#490).
+- 2026-12-23: Decision 20 lets an organization admin act on the own account,
+  and revoke or remove any user in the own organization. An installation
+  manager does not revoke or remove an admin (#490).
 
 ## Date
 
@@ -155,11 +158,19 @@ Constraints from the current code:
 
     An organization admin may change the account of a user (profile, email,
     deletion, reset or verification email) only when the admin administers
-    every organization of that user. An organization admin never changes the
-    account of a user who holds an installation role (manager or admin), and
-    never grants such a user compartment access or group membership. A revoke
-    or a removal stays allowed, because it reduces access. A changed email
-    loses its verification.
+    every organization of that user. The same rule applies to the own account
+    of the admin. An organization admin never changes the account of another
+    admin or of a user who holds an installation role (manager or admin), and
+    never grants such a user compartment access or group membership. The
+    admin may grant access and group membership in the own organization to
+    the own account. A changed email loses its verification.
+
+    In the own organization, an organization admin may revoke the grant of
+    any user and remove any user from a group, also an installation admin.
+    A revoke or a removal reduces access in one organization and does not
+    change the account, so the ADR-0022 rule for installation admin accounts
+    does not apply to it. An installation manager does not revoke the grant
+    of an admin and does not remove an admin from a group (ADR-0022).
 
 ### Mode switch
 
