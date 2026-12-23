@@ -21,6 +21,8 @@ use RuntimeException;
  * A member of organization B has grants on a compartment of B and on a
  * compartment of the default organization. The app must show only the bank
  * of B (ADR-0067 decision 4). The seeder runs once; later runs change nothing.
+ * Set MULTI_ORGANIZATION=true: with two organizations, the backend does not
+ * start while the mode is off.
  *
  * Since #489, CompartmentAccessService refuses the grant in the default
  * organization. Old events and rows can still hold such a grant, so the

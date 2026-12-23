@@ -289,6 +289,8 @@ export REVERB_SERVER_HOST=127.0.0.1
 export REVERB_SERVER_PORT="$REVERB_PORT"
 export MAIL_MAILER=log
 export BCRYPT_ROUNDS=4
+# seed.php creates a second organization, so no service starts with the mode off.
+export MULTI_ORGANIZATION=true
 export MQTT_BROKER_HOST=127.0.0.1
 export MQTT_BROKER_PORT="$MQTT_PORT"
 export MQTT_USERNAME=laravel_backend

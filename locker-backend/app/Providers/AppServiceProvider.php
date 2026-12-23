@@ -8,6 +8,7 @@ use App\Scramble\Transformers\AcceptLanguageHeaderTransformer;
 use App\Scramble\Transformers\AccessibleCompartmentsNullableTransformer;
 use App\Scramble\Transformers\NullableFieldsTransformer;
 use App\Services\OrganizationContext;
+use App\Services\OrganizationModeGuard;
 use App\Support\Audit\AuditEventPresenter;
 use App\Support\CaseInsensitiveUserProvider;
 use Carbon\CarbonImmutable;
@@ -15,6 +16,7 @@ use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\OpenApi;
 use Dedoc\Scramble\Support\Generator\SecurityScheme;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Hashing\Hasher;
 use Illuminate\Database\Eloquent\Model;
@@ -22,6 +24,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
@@ -56,6 +59,8 @@ class AppServiceProvider extends ServiceProvider
                 Log::warning('Lazy loading violation', ['model' => $model::class, 'relation' => $relation]);
             });
         }
+
+        Event::listen(CommandStarting::class, OrganizationModeGuard::class);
 
         Auth::provider('case-insensitive-eloquent', fn (Application $app, array $config): CaseInsensitiveUserProvider => new CaseInsensitiveUserProvider($app->make(Hasher::class), $config['model']));
 
