@@ -8,7 +8,10 @@ use App\Aggregates\UserRoleAggregate;
 use App\Enums\Role;
 use App\Models\Organization;
 use App\Models\User;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class CreateFirstAdminTest extends TestCase
@@ -104,6 +107,33 @@ class CreateFirstAdminTest extends TestCase
 
         $this->assertDatabaseMissing('users', ['email' => 'second@example.test']);
         $this->assertSame(0, User::adminRoleCount());
+    }
+
+    /**
+     * platform-admins:upgrade can commit between the two reads of the roles.
+     * One of the reads must see the admin.
+     */
+    public function test_it_creates_nothing_when_the_upgrade_command_finishes_at_the_same_time(): void
+    {
+        $admin = User::factory()->create();
+        UserRoleAggregate::retrieve(UserRoleAggregate::aggregateUuidFor($admin->id))
+            ->grantRole($admin->id, Role::LEGACY_ADMIN, null, now())
+            ->persist();
+        config(['admin.first_admin_email' => 'second@example.test']);
+
+        $upgraded = false;
+        DB::listen(function (QueryExecuted $query) use (&$upgraded): void {
+            if (! $upgraded && str_contains($query->sql, 'user_roles')) {
+                $upgraded = true;
+                Artisan::call('platform-admins:upgrade');
+            }
+        });
+
+        $this->artisan('first-admin:create')->assertSuccessful();
+
+        $this->assertTrue($admin->fresh()?->isPlatformAdmin());
+        $this->assertDatabaseMissing('users', ['email' => 'second@example.test']);
+        $this->assertSame(1, User::adminRoleCount());
     }
 
     public function test_running_it_twice_creates_only_one_admin(): void

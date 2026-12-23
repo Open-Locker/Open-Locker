@@ -46,21 +46,22 @@ class CreateFirstAdmin extends Command
             return self::FAILURE;
         }
 
+        // An admin of the previous version waits for the upgrade: the migrations
+        // did not run yet, or that version changed the role during a rollback.
+        // A container start must not give the top role to somebody new. This check
+        // comes first: an upgrade that finishes now shows in the next check.
+        if ($organizationRoles->deprecatedAdminIds() !== []) {
+            $this->warn('This installation has an administrator of an older version, so no administrator was created.');
+            $this->warn('When the database migrations are done, run "php artisan platform-admins:upgrade" to give this person the platform administrator role.');
+
+            return self::SUCCESS;
+        }
+
         // Bootstrap only. Granting admin to an existing user belongs in the panel,
         // where it goes through the role flow and leaves an audit trail; a console
         // command that did it at any time would be a way around that.
         if (User::adminRoleCount() > 0) {
             $this->info('An administrator already exists; grant further roles from the admin panel.');
-
-            return self::SUCCESS;
-        }
-
-        // An admin of the previous version waits for the upgrade: the migrations
-        // did not run yet, or that version changed the role during a rollback.
-        // A container start must not give the top role to somebody new.
-        if ($organizationRoles->deprecatedAdminIds() !== []) {
-            $this->warn('This installation has an administrator of an older version, so no administrator was created.');
-            $this->warn('When the database migrations are done, run "php artisan platform-admins:upgrade" to give this person the platform administrator role.');
 
             return self::SUCCESS;
         }

@@ -336,9 +336,9 @@ The old `admin` value is deprecated:
   removes the row together with `platform_admin`.
 - New code does not grant it or give rights for it. `RoleReadBoundaryTest`
   enforces this.
-- `first-admin:create` creates nothing while a holder of the old role exists
-  and no `platform_admin` does. With `ADMIN_EMAIL` set, it
-  prints a warning that names `platform-admins:upgrade`.
+- `first-admin:create` creates nothing while a holder of the old role waits
+  for the upgrade. With `ADMIN_EMAIL` set, it prints a warning that names
+  `platform-admins:upgrade`.
 - A later release removes the rows, the value and the
   `platform-admins:upgrade` command together, when a rollback to a version
   before `platform_admin` is no longer supported.
