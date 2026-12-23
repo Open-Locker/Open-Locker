@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Aggregates\UserRoleAggregate;
-use App\Enums\OrganizationRole;
 use App\Enums\Permission;
 use App\Enums\Role;
 use App\Exceptions\LastAdminException;
@@ -23,6 +22,7 @@ class UserAdministrationService
         private readonly LastAdminGuard $lastAdminGuard,
         private readonly OrganizationContext $organizationContext,
         private readonly OrganizationMembershipService $memberships,
+        private readonly OrganizationRoles $organizationRoles,
     ) {}
 
     /**
@@ -185,8 +185,7 @@ class UserAdministrationService
         }
 
         return array_values(Organization::query()
-            ->whereIn('id', DB::table('organization_user')->whereIn('user_id', $userIds)->where('role', OrganizationRole::Admin->value)->select('organization_id'))
-            ->whereNotIn('id', DB::table('organization_user')->whereNotIn('user_id', $userIds)->where('role', OrganizationRole::Admin->value)->select('organization_id'))
+            ->whereIn('id', $this->organizationRoles->organizationIdsAdministeredOnlyBy($userIds))
             ->orderBy('name')
             ->get(['name'])
             ->map(fn (Organization $organization): string => $organization->name)

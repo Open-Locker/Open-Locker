@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Enums\Role;
 use App\Exceptions\LastAdminException;
 use App\Models\User;
-use App\Models\UserRole;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -31,6 +29,8 @@ class LastAdminGuard
      * cannot deadlock against itself.
      */
     private const LOCK_NAME = 'open-locker:user_roles:admin';
+
+    public function __construct(private readonly OrganizationRoles $roles) {}
 
     /**
      * Run $mutation inside the serialized transaction.
@@ -85,11 +85,7 @@ class LastAdminGuard
             // is the boundary. Other drivers fall back to row locks, which is
             // enough while at least one admin row exists.
             'sqlite' => null,
-            default => UserRole::query()
-                ->where('role', Role::Admin->value)
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get(),
+            default => $this->roles->lockInstallationAdmins(),
         };
     }
 

@@ -16,6 +16,8 @@ Accepted
   other user in the own organization. The admin does not act on the own
   account in the panel. An installation manager does not revoke or remove
   an admin (#490).
+- 2026-12-23: Decision 12 names the recipients of alerts and broadcasts. A
+  content note leaves the installation-wide broadcast (#493).
 
 ## Date
 
@@ -119,6 +121,19 @@ Constraints from the current code:
     covers recipient lists for help requests, deviation alerts, and status
     broadcasts. An architecture test fails on direct `UserRole` queries
     elsewhere.
+
+    Help requests, deviation alerts and content-note broadcasts hold personal
+    data or free text. Of the role holders, only the admins of the owning
+    organization and the installation roles that are members of it receive
+    them. Door-state and connection broadcasts also go to all installation
+    roles that hold `compartment.open`, because these roles can open
+    compartments in every organization. Users with access still receive the
+    broadcasts, and no alerts. If nobody qualifies for an alert, the backend
+    logs a warning and sends nothing.
+
+    An installation admin who is not a member of the owning organization can
+    still open a content note. This admin sees a changed note only after a
+    reload.
 13. **Last-admin protection** keeps at least one `admin` per organization
     (lock per organization) and at least one `platform_admin` per
     installation (global lock).

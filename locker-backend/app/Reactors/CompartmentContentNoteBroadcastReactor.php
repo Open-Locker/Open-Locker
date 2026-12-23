@@ -31,7 +31,7 @@ class CompartmentContentNoteBroadcastReactor extends Reactor implements ShouldQu
             return;
         }
 
-        $recipientIds = $this->broadcastService->recipientUserIdsForCompartment($compartment);
+        $recipientIds = $this->broadcastService->recipientUserIdsForCompartmentNote($compartment);
         if ($recipientIds === []) {
             return;
         }

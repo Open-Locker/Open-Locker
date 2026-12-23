@@ -10,6 +10,7 @@ use App\Enums\Role;
 use App\Models\Concerns\HasPermissions;
 use App\Notifications\Auth\WebResetPasswordNotification;
 use App\Notifications\Auth\WebVerifyEmailNotification;
+use App\Services\OrganizationRoles;
 use App\Services\UserAdministrationService;
 use App\Support\CaseInsensitiveUserProvider;
 use Carbon\CarbonImmutable;
@@ -30,7 +31,6 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
@@ -179,17 +179,11 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
      */
     private function organizationRoles(): array
     {
-        if ($this->relationLoaded('organizations')) {
-            return $this->organizations
-                ->mapWithKeys(static fn (Organization $organization): array => [(int) $organization->getKey() => (string) $organization->getRelationValue('pivot')?->getAttribute('role')])
-                ->all();
-        }
+        $roles = app(OrganizationRoles::class);
 
-        return $this->cachedOrganizationRoles ??= DB::table('organization_user')
-            ->where('user_id', $this->getKey())
-            ->pluck('role', 'organization_id')
-            ->mapWithKeys(static fn (mixed $role, mixed $organizationId): array => [(int) $organizationId => (string) $role])
-            ->all();
+        return $this->relationLoaded('organizations')
+            ? $roles->membershipRolesOf($this)
+            : $this->cachedOrganizationRoles ??= $roles->membershipRolesOf($this);
     }
 
     /**
@@ -339,13 +333,14 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
 
         // The same accounts as isAdminAnywhere(): installation admins and
         // organization admins.
+        $roles = app(OrganizationRoles::class);
         $query
-            ->whereNotIn('id', UserRole::query()->where('role', Role::Admin->value)->select('user_id'))
-            ->whereNotIn('id', DB::table('organization_user')->where('role', OrganizationRole::Admin->value)->select('user_id'));
+            ->whereNotIn('id', $roles->installationRoleHolders(Role::Admin))
+            ->whereNotIn('id', $roles->organizationAdmins());
 
         // The query form of mayActOnInstallationRolesOf().
         if ($actor === null || ! $actor->hasInstallationRole()) {
-            $query->whereNotIn('id', UserRole::query()->whereIn('role', array_map(static fn (Role $role): string => $role->value, self::INSTALLATION_ROLES))->select('user_id'));
+            $query->whereNotIn('id', $roles->installationRoleHolders(...self::INSTALLATION_ROLES));
         }
 
         return $query;
@@ -403,17 +398,12 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
 
     public static function adminRoleCount(): int
     {
-        return UserRole::query()
-            ->where('role', Role::Admin->value)
-            ->count();
+        return app(OrganizationRoles::class)->installationAdminCount();
     }
 
     public static function hasOtherAdmin(int $excludedUserId): bool
     {
-        return UserRole::query()
-            ->where('role', Role::Admin->value)
-            ->where('user_id', '!=', $excludedUserId)
-            ->exists();
+        return app(OrganizationRoles::class)->hasOtherInstallationAdmin($excludedUserId);
     }
 
     /**

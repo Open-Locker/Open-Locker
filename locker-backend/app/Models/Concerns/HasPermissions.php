@@ -6,7 +6,7 @@ namespace App\Models\Concerns;
 
 use App\Enums\Permission;
 use App\Enums\Role;
-use App\Models\UserRole;
+use App\Services\OrganizationRoles;
 
 /**
  * Resolves a user's effective roles and permissions from the event-sourced
@@ -29,15 +29,7 @@ trait HasPermissions
     /** @return list<string> */
     public function roleNames(): array
     {
-        return $this->cachedRoleNames ??= array_values(array_map(
-            static fn (mixed $role): string => (string) $role,
-            $this->relationLoaded('userRoles')
-                ? $this->userRoles->pluck('role')->all()
-                : UserRole::query()
-                    ->where('user_id', $this->getKey())
-                    ->pluck('role')
-                    ->all()
-        ));
+        return $this->cachedRoleNames ??= app(OrganizationRoles::class)->installationRoleNamesOf($this);
     }
 
     public function hasRole(string $role): bool

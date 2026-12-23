@@ -6,11 +6,10 @@ namespace App\Reactors;
 
 use App\Enums\CompartmentOpenDeviation;
 use App\Enums\Permission;
-use App\Enums\Role;
 use App\Models\LockerBank;
 use App\Models\User;
-use App\Models\UserRole;
 use App\Notifications\Security\CompartmentOpenDeviationNotification;
+use App\Services\OrganizationRoles;
 use App\StorableEvents\CompartmentDoorAlreadyOpen;
 use App\StorableEvents\CompartmentOpenNotDetected;
 use App\StorableEvents\CompartmentUncommandedOpenDetected;
@@ -35,6 +34,8 @@ use Spatie\EventSourcing\EventHandlers\Reactors\Reactor;
 class CompartmentOpenDeviationAlertReactor extends Reactor implements ShouldQueue
 {
     public string $queue = 'events';
+
+    public function __construct(private readonly OrganizationRoles $organizationRoles) {}
 
     public function onCompartmentOpenNotDetected(CompartmentOpenNotDetected $event): void
     {
@@ -70,19 +71,21 @@ class CompartmentOpenDeviationAlertReactor extends Reactor implements ShouldQueu
         int $compartmentNumber,
         ?int $millisecondsSinceLastRelayFire = null,
     ): void {
-        $recipients = $this->recipients();
+        $lockerBank = LockerBank::query()->find($lockerBankUuid);
+        $recipients = $this->recipients($lockerBank);
 
         if ($recipients->isEmpty()) {
             Log::warning('Compartment deviation detected but no operator holds compartment.open.', [
                 'deviation' => $deviation->value,
                 'lockerBankUuid' => $lockerBankUuid,
                 'compartmentNumber' => $compartmentNumber,
+                'organizationId' => $lockerBank?->organization_id,
             ]);
 
             return;
         }
 
-        $lockerBankName = $this->lockerBankName($lockerBankUuid);
+        $lockerBankName = $lockerBank->name ?? $lockerBankUuid;
 
         FilamentNotification::make()
             ->danger()
@@ -100,23 +103,19 @@ class CompartmentOpenDeviationAlertReactor extends Reactor implements ShouldQueu
     }
 
     /**
-     * Mirrors the operational-role lookup in CompartmentStatusBroadcastService,
-     * minus the per-compartment access holders: a misbehaving locker is an
-     * operator concern, not something to mail everyone who holds access.
+     * The operators of the organization that owns the bank. Access holders get
+     * no alert: a misbehaving locker is an operator concern, not something to
+     * mail everyone who holds access. Without the bank the owner is unknown,
+     * so nobody gets the alert.
      *
      * @return Collection<int, User>
      */
-    private function recipients(): Collection
+    private function recipients(?LockerBank $lockerBank): Collection
     {
-        $operatorIds = UserRole::query()
-            ->whereIn('role', Role::valuesWithPermission(Permission::CompartmentOpen))
-            ->pluck('user_id');
+        $operatorIds = $lockerBank === null
+            ? []
+            : $this->organizationRoles->userIdsWithPermissionIn($lockerBank->organization_id, Permission::CompartmentOpen);
 
         return User::query()->whereIn('id', $operatorIds)->get();
-    }
-
-    private function lockerBankName(string $lockerBankUuid): string
-    {
-        return LockerBank::query()->find($lockerBankUuid)->name ?? $lockerBankUuid;
     }
 }
