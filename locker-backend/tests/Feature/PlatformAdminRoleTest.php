@@ -166,7 +166,9 @@ class PlatformAdminRoleTest extends TestCase
         $member = User::factory()->create();
         $this->assertSame(0, User::adminRoleCount());
 
-        $this->artisan('platform-admins:upgrade')->expectsOutputToContain('Upgraded 2 ')->assertSuccessful();
+        $this->artisan('platform-admins:upgrade')->expectsOutputToContain('Upgraded 2 ')
+            ->expectsOutputToContain("User ids: {$promoted->id}, {$savedAgain->id}")
+            ->assertSuccessful();
 
         foreach ([$promoted->fresh(), $savedAgain->fresh()] as $admin) {
             $this->assertTrue($admin?->isPlatformAdmin());

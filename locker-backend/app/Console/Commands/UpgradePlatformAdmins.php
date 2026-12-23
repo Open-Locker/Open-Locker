@@ -35,7 +35,7 @@ class UpgradePlatformAdmins extends Command
     ): int {
         // Read again under the lock of the role changes, so a demotion at the
         // same time is not undone.
-        $upgraded = $organizationRoles->deprecatedAdminIds() === [] ? 0 : $lastAdminGuard->protect(function () use ($organizationRoles, $memberships): int {
+        $upgraded = $organizationRoles->deprecatedAdminIds() === [] ? [] : $lastAdminGuard->protect(function () use ($organizationRoles, $memberships): array {
             $default = Organization::query()->where('slug', Organization::DEFAULT_SLUG)->firstOrFail();
             $admins = User::query()->whereKey($organizationRoles->deprecatedAdminIds())->orderBy('id')->get();
 
@@ -47,10 +47,15 @@ class UpgradePlatformAdmins extends Command
                 $admin->makeAdmin();
             }
 
-            return $admins->count();
+            return $admins->modelKeys();
         });
 
-        $this->info(sprintf('Upgraded %d administrator(s) of an older version to platform administrator.', $upgraded));
+        $this->info(sprintf('Upgraded %d administrator(s) of an older version to platform administrator.', count($upgraded)));
+
+        // The ids only: container logs must not hold personal data.
+        if ($upgraded !== []) {
+            $this->line('User ids: '.implode(', ', $upgraded));
+        }
 
         return self::SUCCESS;
     }
