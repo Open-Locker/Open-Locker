@@ -36,6 +36,8 @@ class MembersRelationManager extends RelationManager
     {
         return $table
             ->recordTitleAttribute('email')
+            // The Remove action reads the roles and organizations of each member.
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['userRoles', 'organizations']))
             ->columns([
                 Tables\Columns\TextColumn::make('name')
                     ->label(__('Name'))

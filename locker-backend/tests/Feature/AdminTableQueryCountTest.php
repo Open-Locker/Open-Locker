@@ -6,14 +6,18 @@ namespace Tests\Feature;
 
 use App\Enums\OrganizationRole;
 use App\Filament\Resources\AuditLogResource\Pages\ListAuditLog;
+use App\Filament\Resources\GroupResource\Pages\EditGroup;
+use App\Filament\Resources\GroupResource\RelationManagers\MembersRelationManager;
 use App\Filament\Resources\UserResource\Pages\ListUsers;
 use App\Models\AuditEvent;
 use App\Models\Compartment;
+use App\Models\Group;
 use App\Models\Organization;
 use App\Models\TermsDocument;
 use App\Models\TermsDocumentVersion;
 use App\Models\User;
 use App\Models\UserTermsAcceptance;
+use App\Services\GroupAccessService;
 use App\Services\OrganizationMembershipService;
 use App\StorableEvents\CompartmentAccessGranted;
 use App\Support\Audit\AuditEventPresenter;
@@ -99,6 +103,44 @@ class AdminTableQueryCountTest extends TestCase
         $many = $this->countQueries(fn () => Livewire::test(ListUsers::class));
 
         $this->assertSame($few, $many);
+    }
+
+    /**
+     * #490: the Remove action of each member checks the account rule. It
+     * reads the organizations and roles of the member.
+     */
+    public function test_group_member_list_query_count_does_not_grow_with_rows_for_an_organization_admin(): void
+    {
+        $organization = Organization::query()->where('slug', Organization::DEFAULT_SLUG)->firstOrFail();
+        $organizationAdmin = User::factory()->withoutOrganization()->create();
+        app(OrganizationMembershipService::class)->addMember($organization, $organizationAdmin, null, OrganizationRole::Admin);
+        $installationAdmin = User::factory()->create();
+        $installationAdmin->makeAdmin();
+        $group = Group::factory()->create();
+        $this->actingAs($organizationAdmin);
+        Filament::setCurrentPanel('admin');
+        Filament::setTenant($organization);
+
+        $render = fn () => Livewire::test(MembersRelationManager::class, [
+            'ownerRecord' => $group,
+            'pageClass' => EditGroup::class,
+        ]);
+
+        $this->addGroupMembers($group, 2, $installationAdmin);
+        $this->countQueries($render);
+
+        $few = $this->countQueries($render);
+        $this->addGroupMembers($group, 4, $installationAdmin);
+        $many = $this->countQueries($render);
+
+        $this->assertSame($few, $many);
+    }
+
+    private function addGroupMembers(Group $group, int $count, User $actor): void
+    {
+        foreach (User::factory()->count($count)->create() as $user) {
+            app(GroupAccessService::class)->addUser(group: $group, user: $user, actor: $actor);
+        }
     }
 
     private function countQueries(callable $render): int
