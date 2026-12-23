@@ -89,7 +89,8 @@ a USB reflash of every unit and a new ADR.
 
 - Supersedes: none
 - Superseded by: in part, [ADR-0088](0088-esp32-setup-secrets-partition.md) (the `lc_setup`
-  partition at `0x17000`)
+  partition at `0x17000`),
+  and [ADR-0091](0091-esp32-s3-with-psram-as-second-target.md) (the layout of the ESP32-S3)
 
 ## References
 
