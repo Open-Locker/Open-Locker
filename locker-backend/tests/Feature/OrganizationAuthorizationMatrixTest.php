@@ -100,6 +100,7 @@ class OrganizationAuthorizationMatrixTest extends TestCase
             'user in A and B' => '                     Y    N    N    N    N     N     Y     Y     Y    Y    N',
             'installation manager in B' => '           Y    N    N    N    N     N     N     Y     N    Y    N',
             'installation admin' => '                  Y    N    N    N    N     N     N     Y     N    Y    N',
+            // delete: B keeps the organization admin of A and B (decision 13).
             'the actor' => '                           Y    Y    Y    Y    Y     -     Y     Y     Y    Y    N',
         ],
         'organization admin of A and B' => [
@@ -108,6 +109,7 @@ class OrganizationAuthorizationMatrixTest extends TestCase
             'user in A and B' => '                     Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    N',
             'installation manager in B' => '           Y    N    N    N    N     N     N     Y     N    Y    N',
             'installation admin' => '                  Y    N    N    N    N     N     N     Y     N    Y    N',
+            // delete: the only organization admin of A (decision 13).
             'the actor' => '                           Y    Y    Y    N    Y     -     Y     Y     Y    Y    N',
         ],
         'member of B' => [
@@ -160,12 +162,7 @@ class OrganizationAuthorizationMatrixTest extends TestCase
      *
      * @var array<string, string>
      */
-    private const OPEN = [
-        // ADR-0067 decision 13 (one admin per organization) has no guard yet.
-        // A self-deletion can leave an organization without an admin, so the
-        // code still refuses it until the maintainer decides.
-        'B|organization admin of B|the actor|delete' => 'org admin deletes the own account',
-    ];
+    private const OPEN = [];
 
     private Organization $organizationA;
 

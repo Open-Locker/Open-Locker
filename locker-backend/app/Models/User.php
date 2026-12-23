@@ -160,6 +160,28 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
     }
 
     /**
+     * Whether an organization of this user has no other admin
+     * (ADR-0067 decision 13).
+     */
+    public function isLastAdminOfAnOrganization(): bool
+    {
+        $administered = $this->administeredOrganizationIds();
+
+        if ($administered === []) {
+            return false;
+        }
+
+        $withOtherAdmin = DB::table('organization_user')
+            ->whereIn('organization_id', $administered)
+            ->where('role', OrganizationRole::Admin->value)
+            ->where('user_id', '!=', $this->getKey())
+            ->distinct()
+            ->count('organization_id');
+
+        return $withOtherAdmin < count($administered);
+    }
+
+    /**
      * The organizations this user is a member of.
      *
      * @return list<int>

@@ -167,15 +167,21 @@ class UserAdministrationService
     }
 
     /**
-     * Whether the actor may delete the account. An organization admin does
-     * not delete the own account: ADR-0067 decision 13 (one admin per
-     * organization) has no guard yet, so a self-deletion could leave an
-     * organization without an admin.
+     * Whether the actor may delete the account. An organization admin deletes
+     * the own account only when each organization of the admin keeps another
+     * admin (ADR-0067 decision 13).
      */
     public function canDeleteAccount(User $actor, User $target): bool
     {
         return $this->canManageAccount($actor, $target)
-            && ($actor->hasInstallationRole() || ! $actor->is($target));
+            && ! $this->isSelfDeletionOfLastOrganizationAdmin($actor, $target);
+    }
+
+    private function isSelfDeletionOfLastOrganizationAdmin(User $actor, User $target): bool
+    {
+        return $actor->is($target)
+            && ! $actor->hasInstallationRole()
+            && $target->isLastAdminOfAnOrganization();
     }
 
     /**
@@ -210,8 +216,12 @@ class UserAdministrationService
             );
         }
 
-        return $this->lastAdminGuard->attempt(function () use ($targets): void {
+        return $this->lastAdminGuard->attempt(function () use ($actor, $targets): void {
             foreach ($targets as $target) {
+                // Check again under the lock: two admins of one organization
+                // may delete their own accounts at the same time.
+                throw_if($this->isSelfDeletionOfLastOrganizationAdmin($actor, $target), LastAdminException::class);
+
                 // The model's deleting hook vetoes by returning false rather
                 // than throwing, which would otherwise commit as a silent no-op.
                 throw_unless($target->delete(), LastAdminException::class);
