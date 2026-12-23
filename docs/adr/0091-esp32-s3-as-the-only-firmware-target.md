@@ -1,4 +1,4 @@
-# ADR-0091: ESP32-S3 with PSRAM as the second firmware target
+# ADR-0091: ESP32-S3 with PSRAM as the only firmware target
 
 ## Status
 
@@ -21,19 +21,25 @@ layout cannot change over the air, so it must be settled before units ship.
   journal write.
 - R8 modules are rated to 65 °C. With PSRAM ECC on, the limit is 85 °C and 1/16
   of the PSRAM is lost.
-- Only the classic ESP32 has run with a real lock panel.
+- Only the classic ESP32 has run with a real lock panel. No unit of either chip
+  is deployed.
 
 ## Decision
 
-1. `esp32s3` is a second target. `sdkconfig.defaults.esp32s3` holds its
-   settings, and CI builds both chips.
-2. The classic ESP32 stays until the S3 has passed the hardware acceptance on a
-   real panel. A later ADR then drops it.
-3. The S3 needs at least 8 MB of flash and uses `partitions_esp32s3.csv`:
+1. `esp32s3` is the only target. The build stops for each other chip.
+2. The firmware drops the classic ESP32 now, before the hardware acceptance of
+   the S3 on a real panel. That acceptance stays a condition for the first
+   locker in service.
+3. The S3 needs at least 8 MB of flash. `partitions.csv` holds this layout:
 
    | Name | Offset | Size |
    | --- | --- | --- |
-   | `nvs` to `lc_setup` | `0xD000` to `0x1A000` | as in ADR-0078 and ADR-0088 |
+   | partition table | `0xC000` | `0x1000` |
+   | `nvs` | `0xD000` | `0x6000` |
+   | `otadata` | `0x13000` | `0x2000` |
+   | `phy_init` | `0x15000` | `0x1000` |
+   | `nvs_keys` (encrypted) | `0x16000` | `0x1000` |
+   | `lc_setup` | `0x17000` | `0x3000` ([ADR-0088](0088-esp32-setup-secrets-partition.md)) |
    | `ota_0` | `0x20000` | `0x300000` |
    | `ota_1` | `0x320000` | `0x300000` |
    | `journal` | `0x620000` | `0x40000` |
@@ -51,9 +57,14 @@ layout cannot change over the air, so it must be settled before units ship.
 
 ## Rationale
 
+One chip needs one layout, one pin list and one set of tests. Traces need PSRAM,
+which the classic boards do not have. No unit is deployed, so nobody loses a
+working locker.
+
 Slots of 3 MB leave room for tracing, signatures and later features. The space
-costs nothing now and cannot be added later. The addresses below `0x20000` stay
-the same, so the setup secrets go to one address on every chip.
+costs nothing now and cannot be added later. The addresses below `0x20000`
+stay as in ADR-0078, and its reasons for two equal slots without a `factory`
+slot still apply.
 
 The journal keeps its size. ADR-0081 estimates six million commands, and a
 larger region makes the erase at start longer.
@@ -69,7 +80,7 @@ failure gave 23 restarts in 12 s, and no door could open.
 
 ### Alternative A: Keep the 4 MB layout on the S3
 
-- Pros: one layout for both chips.
+- Pros: a smaller flash chip is sufficient.
 - Cons: half of the flash stays unused for the life of the unit.
 - Why not chosen: no S3 unit is deployed, so a larger layout is free today.
 
@@ -79,11 +90,12 @@ failure gave 23 restarts in 12 s, and no door could open.
 - Cons: traces and logs would share internal RAM with the unlock path.
 - Why not chosen: the team wants tracing in the firmware (ADR-0092).
 
-### Alternative C: Drop the classic ESP32 now
+### Alternative C: Keep the classic ESP32 until the S3 has run on a real panel
 
-- Pros: one chip to test and document.
-- Cons: the only setup proven on a real panel would go.
-- Why not chosen: the S3 has no run on a real panel yet.
+- Pros: the only setup proven on a real panel stays available.
+- Cons: two layouts, two pin lists, two lock files, and code paths without
+  PSRAM. All of this would go away again soon.
+- Why not chosen: the product uses only the S3.
 
 ## Consequences
 
@@ -91,10 +103,12 @@ failure gave 23 restarts in 12 s, and no door could open.
 
 - Internal RAM is free for the network and the unlock path.
 - An N8R8 and an N16R8 run the same image.
+- Each check of the firmware counts for the chip that ships.
 
 ### Negative
 
-- Two partition tables, two pin lists and two dependency lock files.
+- The firmware no longer runs on the ESP32 D1 mini of the bench. A test on a real
+  panel needs an S3 board.
 - A 16 MB module leaves its upper half unused.
 - PSRAM support takes about 8 KiB of internal RAM.
 
@@ -104,17 +118,18 @@ failure gave 23 restarts in 12 s, and no door could open.
   defect.
 - PSRAM content is not encrypted until flash encryption is on (#387).
 - RS485 signals, reply times and heat are not proven on the S3 before a run on
-  a real panel.
+  a real panel. The bench results of the classic ESP32 do not prove them.
 
 ## Rollout / Migration
 
 New boards are flashed over USB. The bootloader starts at `0x0` on the S3, not
-at `0x1000`. A classic ESP32 keeps its layout.
+at `0x1000`. A classic ESP32 on the bench keeps its last firmware. It gets no new
+version.
 
 ## Confirmation
 
-- S7-H01 and S7-H02: the pin lists of both chips.
-- CI builds `esp32` and `esp32s3`.
+- S7-H01 and S7-H02: the pin list.
+- CI builds `esp32s3`, and the build stops for `esp32`.
 - `test_a_defective_psram_is_not_given_to_the_heap` in the ESP-IDF host tests. On
   the bench, a unit with a forced failure starts once and opens the lock.
 - On the bench: the boot log shows `Adding pool of 7680K of PSRAM`, and
@@ -123,7 +138,7 @@ at `0x1000`. A classic ESP32 keeps its layout.
 
 ## Supersedes / Superseded By
 
-- Supersedes: ADR-0078 in part (the flash layout, for the ESP32-S3 only)
+- Supersedes: [ADR-0078](0078-esp32-flash-layout.md) (the flash layout)
 - Superseded by: none
 
 ## References

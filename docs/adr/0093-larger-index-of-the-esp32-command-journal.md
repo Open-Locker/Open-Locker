@@ -23,7 +23,7 @@ transactions: 32 open ones and the newest 256 delivered ones.
 
 ## Decision
 
-1. The index holds 512 transactions and 736 message IDs, on both chips.
+1. The index holds 512 transactions and 736 message IDs.
 2. What a compaction keeps does not change: all open transactions and at most
    256 delivered ones, in half a region.
 3. The flash partition and the record format do not change.
@@ -62,7 +62,7 @@ after each command:
 
 - Pros: no internal RAM.
 - Cons: an unlock would depend on PSRAM, which
-  [ADR-0091](0091-esp32-s3-with-psram-as-second-target.md) rules out.
+  [ADR-0091](0091-esp32-s3-as-the-only-firmware-target.md) rules out.
 - Why not chosen: internal RAM is sufficient.
 
 ## Consequences
@@ -81,8 +81,7 @@ after each command:
 - A firmware with the old index reads more than 288 transactions as a corrupt
   journal and refuses all commands. A unit must not go back to such a firmware
   without erasing the journal.
-- Internal RAM with Wi-Fi and TLS is not measured with this index, on either
-  chip.
+- Internal RAM with Wi-Fi and TLS is not measured with this index.
 
 ## Rollout / Migration
 

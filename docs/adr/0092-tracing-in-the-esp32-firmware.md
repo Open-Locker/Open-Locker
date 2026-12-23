@@ -19,8 +19,7 @@ ignores `traceparent` and keeps its log on the USB console.
   an unlock.
 - One owner task runs every use case, and its input queues have a budget of
   24 KiB ([ADR-0080](0080-esp32-owner-task.md)).
-- The ESP32-S3 has PSRAM ([ADR-0091](0091-esp32-s3-with-psram-as-second-target.md)).
-  The classic ESP32 has none.
+- The ESP32-S3 has PSRAM ([ADR-0091](0091-esp32-s3-as-the-only-firmware-target.md)).
 - A changed NVS record is not readable any more: the firmware checks its size.
 
 ## Decision
@@ -39,7 +38,7 @@ ignores `traceparent` and keeps its log on the USB console.
    priority sends them. When a ring is full, the oldest entry is lost and
    counted. No task waits for the collector. The ports and counters of the
    tracer stay in internal RAM, so an unlock follows no pointer in PSRAM.
-5. Tracing is off on a chip without PSRAM, and on a unit without a collector.
+5. Tracing is off on a unit without a working PSRAM, and on a unit without a collector.
    A unit in bench mode records but sends nothing. The console command `trace`
    shows the newest spans.
 6. The installer enters the collector URL and one optional header at

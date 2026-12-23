@@ -22,11 +22,11 @@ watches the console.
 
 ## Decision
 
-1. The ESP32-S3 layout has a partition `coredump` of 128 KiB at `0x660000`. Its
+1. The flash layout has a partition `coredump` of 128 KiB at `0x660000`. Its
    flag `encrypted` takes effect when flash encryption is on.
 2. Only a development build writes core dumps. A release build can do so after
    #387, without a new layout.
-3. Every build on both chips logs at the start why the last run ended, if a
+3. Every build logs at the start why the last run ended, if a
    crash, a watchdog or a low supply voltage ended it.
 4. After a crash, a development build also logs the reason, the task, the
    address, the calls and the firmware hash. A collector gets these log lines
@@ -68,19 +68,16 @@ of Wi-Fi, MQTT and updates.
 ### Risks
 
 - A crash before ESP-IDF has prepared the partition leaves no core dump.
-- The classic ESP32 has no room for the partition. It logs only the kind of
-  restart.
 
 ## Rollout / Migration
 
-New ESP32-S3 boards get the partition when they are flashed over USB.
+New boards get the partition when they are flashed over USB.
 
 ## Confirmation
 
 - On the bench: a forced watchdog restart logs the reason with the blocked task,
   and `esp-coredump` decodes the partition.
-- CI builds release images for both chips; `CONFIG_ESP_COREDUMP_ENABLE_TO_NONE`
-  is set in them.
+- CI builds the release image; `CONFIG_ESP_COREDUMP_ENABLE_TO_NONE` is set in it.
 
 ## Supersedes / Superseded By
 
