@@ -66,4 +66,7 @@ RUN rm -rf node_modules
 # entrypoint.d so it runs after migrations, on the one container that runs them.
 USER root
 COPY --chmod=755 docker/entrypoint.d/50-first-admin.sh /etc/entrypoint.d/50-first-admin.sh
+
+# Refuse to start the web server in a forbidden organization mode (ADR-0067).
+COPY --chmod=755 docker/entrypoint.d/60-organization-mode.sh /etc/entrypoint.d/60-organization-mode.sh
 USER www-data
