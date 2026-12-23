@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Architecture;
 
+use App\Console\Commands\CreateFirstAdmin;
+use App\Console\Commands\UpgradePlatformAdmins;
 use App\Enums\Role;
 use App\Models\Organization;
 use App\Models\User;
@@ -69,8 +71,8 @@ class RoleReadBoundaryTest extends TestCase
     /**
      * The global `admin` role from before #485 is deprecated. It stays stored
      * for a rollback and gives no rights, so nobody may grant or check it.
-     * changeRole removes it, and OrganizationRoles tells first-admin:create
-     * that an admin still waits for the upgrade.
+     * changeRole removes it, and OrganizationRoles finds the admins that still
+     * wait for the upgrade.
      */
     public function test_only_the_allowed_classes_name_the_deprecated_admin_role(): void
     {
@@ -83,6 +85,23 @@ class RoleReadBoundaryTest extends TestCase
         }
 
         $this->assertEqualsCanonicalizing([OrganizationRoles::class, UserAdministrationService::class], $users, 'Use Role::PlatformAdmin. Role::LEGACY_ADMIN is deprecated (ADR-0067).');
+    }
+
+    /**
+     * Remove the command, the guard in first-admin:create and
+     * Role::LEGACY_ADMIN together.
+     */
+    public function test_only_two_commands_ask_for_the_admins_that_wait_for_the_upgrade(): void
+    {
+        $callers = [];
+
+        foreach ($this->layer()->leaveByNameStart('App\\') as $object) {
+            if (str_contains((string) file_get_contents($object->path), '->deprecatedAdminIds(')) {
+                $callers[] = $object->name;
+            }
+        }
+
+        $this->assertEqualsCanonicalizing([CreateFirstAdmin::class, UpgradePlatformAdmins::class], $callers);
     }
 
     public function test_the_deprecated_role_check_finds_the_constant_and_the_value(): void

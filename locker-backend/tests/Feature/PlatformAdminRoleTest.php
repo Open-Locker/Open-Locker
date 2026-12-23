@@ -152,24 +152,42 @@ class PlatformAdminRoleTest extends TestCase
     /**
      * After a rollback, the previous version can promote a user to the old
      * role. When it saves the role of an upgraded admin again, it revokes
-     * every other role, also `platform_admin`. The migration runs again after
+     * every other role, also `platform_admin`. The command repairs both after
      * the next upgrade (ADR-0067).
      */
-    public function test_the_migration_can_run_again_for_the_admins_of_the_previous_version(): void
+    public function test_the_upgrade_command_repairs_the_admins_of_the_previous_version(): void
     {
         $promoted = $this->userWithDeprecatedAdminRole();
         $savedAgain = $this->userWithDeprecatedAdminRole();
         $savedAgain->makeAdmin();
         app(OrganizationMembershipService::class)->changeRole($this->defaultOrganization(), $savedAgain, OrganizationRole::Admin);
         $this->revokePlatformAdmin($savedAgain);
+        $organizationAdmin = $this->userWithRoleInDefault(OrganizationRole::Admin);
+        $member = User::factory()->create();
         $this->assertSame(0, User::adminRoleCount());
 
-        $this->artisan('migrate:refresh', ['--path' => 'database/migrations/2026_12_23_000001_make_admins_platform_admins.php', '--force' => true])->assertSuccessful();
+        $this->artisan('platform-admins:upgrade')->expectsOutputToContain('Upgraded 2 ')->assertSuccessful();
 
         foreach ([$promoted->fresh(), $savedAgain->fresh()] as $admin) {
             $this->assertTrue($admin?->isPlatformAdmin());
             $this->assertTrue($admin?->isAdminOfOrganization($this->defaultOrganization()->id));
         }
+        $this->assertFalse($organizationAdmin->fresh()?->isPlatformAdmin());
+        $this->assertFalse($member->fresh()?->isAdminAnywhere());
+
+        $events = EloquentStoredEvent::query()->count();
+        $this->artisan('platform-admins:upgrade')->expectsOutputToContain('Upgraded 0 ')->assertSuccessful();
+        $this->assertSame($events, EloquentStoredEvent::query()->count());
+    }
+
+    public function test_the_upgrade_command_changes_nothing_without_an_admin_of_the_previous_version(): void
+    {
+        User::factory()->create();
+        $events = EloquentStoredEvent::query()->count();
+
+        $this->artisan('platform-admins:upgrade')->expectsOutputToContain('Upgraded 0 ')->assertSuccessful();
+
+        $this->assertSame($events, EloquentStoredEvent::query()->count());
     }
 
     public function test_a_demotion_also_removes_the_deprecated_admin_role(): void

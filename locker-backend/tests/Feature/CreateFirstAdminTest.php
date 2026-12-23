@@ -98,7 +98,8 @@ class CreateFirstAdminTest extends TestCase
         config(['admin.first_admin_email' => 'second@example.test']);
 
         $this->artisan('first-admin:create')
-            ->expectsOutputToContain('migrate:refresh --force --path=database/migrations/2026_12_23_000001_make_admins_platform_admins.php')
+            ->expectsOutputToContain('php artisan platform-admins:upgrade')
+            ->doesntExpectOutputToContain('migrate:refresh')
             ->assertSuccessful();
 
         $this->assertDatabaseMissing('users', ['email' => 'second@example.test']);

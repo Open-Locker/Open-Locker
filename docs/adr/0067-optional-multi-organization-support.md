@@ -338,9 +338,10 @@ The old `admin` value is deprecated:
   enforces this.
 - `first-admin:create` creates nothing while a holder of the old role exists
   and no `platform_admin` does. With `ADMIN_EMAIL` set, it
-  prints a warning that names the upgrade.
-- A later release removes the rows and the value, when a rollback to a
-  version before `platform_admin` is no longer supported.
+  prints a warning that names `platform-admins:upgrade`.
+- A later release removes the rows, the value and the
+  `platform-admins:upgrade` command together, when a rollback to a version
+  before `platform_admin` is no longer supported.
 - Old `admin` events stay readable without a time limit.
 
 Before a rollback, empty `ADMIN_EMAIL`. The older version does not see
@@ -356,12 +357,11 @@ such an admin to the organization again fails there.
 The older version knows only the old `admin` role. It gives that role to new
 admins, and it revokes `platform_admin` when somebody saves the role of an
 upgraded admin again. The next upgrade does not run the migration a second
-time. Thus the operator runs this command after every upgrade that follows a
-rollback:
-`php artisan migrate:refresh --force --path=database/migrations/2026_12_23_000001_make_admins_platform_admins.php`.
-It gives `platform_admin` to each holder of the old role who does not have it.
-The command prints `Migration not found` for every other migration, which is
-expected. Never run it without the full `--path`: it then deletes all data.
+time. Thus the operator runs `php artisan platform-admins:upgrade` after every
+upgrade that follows a rollback. It records the same events as the migration
+for each holder of the old role who is not a `platform_admin`, and changes
+nothing else. A second run changes nothing. The command is deprecated together
+with the old value.
 
 A user whom the older version demoted stays `admin` of the default
 organization. While multi-organization mode is off, saving the role of this

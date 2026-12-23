@@ -16,8 +16,6 @@ use Illuminate\Support\Str;
 
 class CreateFirstAdmin extends Command
 {
-    private const REFRESH_COMMAND = 'php artisan migrate:refresh --force --path=database/migrations/2026_12_23_000001_make_admins_platform_admins.php';
-
     /** @var string */
     protected $signature = 'first-admin:create {email? : Address of the administrator; defaults to ADMIN_EMAIL}';
 
@@ -60,10 +58,9 @@ class CreateFirstAdmin extends Command
         // An admin of the previous version waits for the upgrade: the migrations
         // did not run yet, or that version changed the role during a rollback.
         // A container start must not give the top role to somebody new.
-        if ($organizationRoles->hasDeprecatedAdmin()) {
+        if ($organizationRoles->deprecatedAdminIds() !== []) {
             $this->warn('This installation has an administrator of an older version, so no administrator was created.');
-            $this->warn('The upgrade gives this person the platform administrator role: run "php artisan migrate --force".');
-            $this->warn('After a rollback, run "'.self::REFRESH_COMMAND.'" instead (ADR-0067).');
+            $this->warn('When the database migrations are done, run "php artisan platform-admins:upgrade" to give this person the platform administrator role.');
 
             return self::SUCCESS;
         }

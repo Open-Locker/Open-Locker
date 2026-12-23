@@ -148,12 +148,21 @@ class OrganizationRoles
     }
 
     /**
-     * Whether a user still holds the deprecated global admin role. Such a row
-     * gives no rights; it only shows that the installation has an admin.
+     * The holders of the deprecated global admin role who are not platform
+     * admins, so they still wait for the upgrade. The role gives no rights.
+     *
+     * @deprecated Remove it together with {@see Role::LEGACY_ADMIN}.
+     *
+     * @return list<int>
      */
-    public function hasDeprecatedAdmin(): bool
+    public function deprecatedAdminIds(): array
     {
-        return UserRole::query()->where('role', Role::LEGACY_ADMIN)->exists();
+        return $this->toIds(UserRole::query()
+            ->where('role', Role::LEGACY_ADMIN)
+            ->whereNotIn('user_id', $this->installationRoleHolders(Role::PlatformAdmin))
+            ->orderBy('user_id')
+            ->pluck('user_id')
+            ->all());
     }
 
     /**
