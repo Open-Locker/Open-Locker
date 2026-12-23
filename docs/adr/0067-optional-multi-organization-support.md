@@ -13,8 +13,9 @@ Accepted
   grant access, and that an existing account gets a notice instead of a reset
   link (#490).
 - 2026-12-23: Decision 20 lets an organization admin act on the own account,
-  and revoke or remove any user in the own organization. An installation
-  manager does not revoke or remove an admin (#490).
+  and revoke or remove any user in the own organization. The admin deletes
+  the own account only when each organization keeps another admin. An
+  installation manager does not revoke or remove an admin (#490).
 
 ## Date
 
@@ -159,7 +160,9 @@ Constraints from the current code:
     An organization admin may change the account of a user (profile, email,
     deletion, reset or verification email) only when the admin administers
     every organization of that user. The same rule applies to the own account
-    of the admin. An organization admin never changes the account of another
+    of the admin. The admin deletes the own account only when each
+    organization of the admin keeps another admin (decision 13). An
+    organization admin never changes the account of another
     admin or of a user who holds an installation role (manager or admin), and
     never grants such a user compartment access or group membership. The
     admin may grant access and group membership in the own organization to
