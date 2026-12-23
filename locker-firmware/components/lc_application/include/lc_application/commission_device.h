@@ -31,6 +31,7 @@ typedef struct {
     lc_settings_store_port_t settings_store;
     lc_identity_store_port_t identity_store;
     lc_config_store_port_t config_store;
+    lc_trace_settings_store_port_t trace_store;
     lc_outbound_port_t outbound;
     lc_system_port_t system;
     void *ctx;
@@ -44,7 +45,7 @@ typedef struct {
 typedef struct {
     lc_commission_ports_t ports;
     bool online;
-    bool allow_plaintext_broker;
+    bool allow_plaintext;
 } lc_commission_t;
 
 void lc_commission_init(lc_commission_t *commission, const lc_commission_ports_t *ports);
@@ -52,13 +53,13 @@ void lc_commission_init(lc_commission_t *commission, const lc_commission_ports_t
 /* Whether the device is connected with its issued identity. */
 void lc_commission_set_online(lc_commission_t *commission, bool online);
 
-/* Development builds only: also accept an mqtt:// broker URL (ADR-0072). Off by default. */
-void lc_commission_allow_plaintext_broker(lc_commission_t *commission, bool allow);
+/* Development builds only: also accept mqtt:// and http:// URLs (ADR-0072). Off by default. */
+void lc_commission_allow_plaintext(lc_commission_t *commission, bool allow);
 
 /*
  * Validates, stores, replies, then requests a restart, in that order. On an
- * enrolled device only the network settings are taken; identity, mapping and
- * journal are left alone.
+ * enrolled device only the network and trace settings are taken; identity,
+ * mapping and journal are left alone.
  */
 lc_commission_result_t lc_commission_apply_from(lc_commission_t *commission,
                                                 lc_commission_channel_t channel,
@@ -74,14 +75,14 @@ typedef enum {
     /* The empty identity could not be stored; nothing was wiped, no restart. */
     LC_RESET_FAILED,
     /*
-     * The identity is empty but the mapping or the settings could not be cleared.
+     * The identity is empty but the mapping or any settings could not be cleared.
      * The restart is requested anyway; the boot repair finishes the wipe.
      */
     LC_RESET_PARTIAL,
 } lc_reset_result_t;
 
 /*
- * Clears identity, mapping and network settings, then requests a restart. The
+ * Clears identity, mapping, trace and network settings, then requests a restart. The
  * command journal is kept. The identity goes first: if that cannot be stored,
  * nothing is wiped.
  */

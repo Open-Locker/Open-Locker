@@ -19,8 +19,13 @@
 #define LC_JOURNAL_OPEN_MAX 32
 /* Delivered transactions kept across a compaction, newest first. */
 #define LC_JOURNAL_DELIVERED_KEEP 256
-#define LC_JOURNAL_TRANSACTIONS_MAX (LC_JOURNAL_OPEN_MAX + LC_JOURNAL_DELIVERED_KEEP)
-#define LC_JOURNAL_MESSAGES_MAX 512
+/*
+ * More than a compaction keeps, so that a region is 75 % full before the index
+ * is, and the background work compacts instead of a claim (ADR-0093). A
+ * firmware with a smaller index cannot read a journal that uses this one.
+ */
+#define LC_JOURNAL_TRANSACTIONS_MAX 512
+#define LC_JOURNAL_MESSAGES_MAX 736
 #define LC_JOURNAL_SECTOR_SIZE 4096
 
 /* The flash partition: two regions of whole sectors. Erased bytes read as 0xFF. */

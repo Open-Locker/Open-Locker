@@ -26,7 +26,7 @@ WLAN oder VLAN nur für Geräte verbinden. Die Verschlüsselung wird in
 | --- | --- | --- |
 | **Status** | [Empfohlen](/de/dokumentation/raspberry-pi/). Validiert mit dem Waveshare-Relaisboard; das RS485-Schlosspanel ist noch nicht auf Hardware validiert | Bench-Firmware |
 | **Schlosshardware** | RS485-Schlosspanel, vorerst ein Panel pro Bus | Nur RS485-Schlosspanel, ein Panel pro Bus |
-| **Läuft als** | Docker-Image unter Linux | Firmware auf einem ESP32 mit mindestens 4 MB Flash |
+| **Läuft als** | Docker-Image unter Linux | Firmware auf einem ESP32-S3 mit mindestens 8 MB Flash |
 | **Verbindet sich über** | [Client-Konfiguration und Token](/de/dokumentation/raspberry-pi/commissioning/) | Setup-WLAN vom Laptop aus, oder USB bei Bench-Builds |
 | **Updates** | Neues Image-Tag ziehen | Per USB neu flashen. Over-the-Air-Updates sind im Code vorhanden, liefen aber noch auf keinem Board |
 | **Zugangsdaten im Ruhezustand** | Im Dateisystem des Hosts | Unverschlüsselt auf dem Chip |
@@ -52,12 +52,12 @@ abgezeichnetes Ergebnis.
 
 | Hardwaregruppe | Inhalt | Stand |
 | --- | --- | --- |
-| A | Serieller Bus und Panel | Kein abgezeichneter Lauf. Panelmodell, Adresse und serielle Einstellungen wurden am Prüfaufbau bestätigt |
+| A | Serieller Bus und Panel | Kein abgezeichneter Lauf. Panelmodell, Adresse und serielle Einstellungen wurden an einem klassischen ESP32 bestätigt, am ESP32-S3 noch nicht |
 | B | Kommandos und Journal | Kein abgezeichneter Lauf |
 | C | Netzwerk, MQTT und Enrollment | Kein abgezeichneter Lauf. Keine Prüfung deckt bisher eine verifizierte `mqtts://`-Verbindung ab, weil der Bench-Broker kein TLS hat |
 | D | Zustand und Türereignisse | Kein abgezeichneter Lauf |
 | E | USB-Inbetriebnahme | Kein abgezeichneter Lauf |
-| F | Inbetriebnahme über das Setup-WLAN | Nicht bestanden. Ein Lauf auf einem Development-Build führte von einer gelöschten Einheit bis zum Öffnen aus dem Admin-Panel. Die Prüfung des Taster-Jumpers an GPIO 4 lief noch nicht |
+| F | Inbetriebnahme über das Setup-WLAN | Nicht bestanden. Ein Lauf auf einem klassischen ESP32 führte von einer gelöschten Einheit bis zum Öffnen aus dem Admin-Panel. Am ESP32-S3 lief das noch nicht. Die Prüfung des Taster-Jumpers an GPIO 4 lief noch nicht |
 | G | Dauerbetrieb | Nicht gelaufen |
 | H | Over-the-Air-Updates | Auf keinem Board gelaufen |
 

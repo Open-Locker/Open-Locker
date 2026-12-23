@@ -34,3 +34,10 @@ typedef struct {
     bool (*save)(void *ctx, const lc_network_settings_t *settings);
     bool (*clear)(void *ctx);
 } lc_settings_store_port_t;
+
+typedef struct {
+    void *ctx;
+    bool (*load)(void *ctx, lc_trace_settings_t *out);
+    bool (*save)(void *ctx, const lc_trace_settings_t *settings);
+    bool (*clear)(void *ctx);
+} lc_trace_settings_store_port_t;

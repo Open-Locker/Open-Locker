@@ -9,7 +9,7 @@
 /*
  * A minimal JSON writer into a caller buffer. Once a value does not fit, every
  * further call is ignored and `ok` stays false, so the caller checks it once
- * at the end. Not part of the codec's interface.
+ * at the end. Used by the MQTT codec and the trace export.
  */
 
 typedef struct {

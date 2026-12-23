@@ -2,12 +2,34 @@ menu "Locker reset button"
 
     config LC_RESET_BUTTON_GPIO
         int "Reset button GPIO"
-        range 0 39
+        range 0 48
         default 4
         help
             A button from this pin to GND, with the internal pull-up. Held for
             10 s and released, it wipes identity, mapping and network settings
-            and keeps the command journal (ADR-0074). The build refuses strapping,
-            flash, input-only, console and RS485 pins.
+            and keeps the command journal (ADR-0074). The build refuses pins that
+            the chip uses itself, and the console and RS485 pins.
+
+endmenu
+
+menu "Locker tracing"
+
+    # The firmware records what happens to each command, and the log, in PSRAM and
+    # sends both to the collector that was entered at commissioning (ADR-0092).
+    # Without a collector nothing is recorded or sent.
+
+    config LC_TRACING_SPANS
+        int "Spans kept while the collector cannot be reached"
+        range 64 4096
+        default 4096
+        help
+            About 800 bytes of PSRAM each. One command makes about seven spans.
+
+    config LC_TRACING_LOGS
+        int "Log lines kept while the collector cannot be reached"
+        range 64 4096
+        default 4096
+        help
+            About 250 bytes of PSRAM each.
 
 endmenu

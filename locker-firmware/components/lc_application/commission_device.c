@@ -15,9 +15,9 @@ void lc_commission_set_online(lc_commission_t *commission, bool online)
     commission->online = online;
 }
 
-void lc_commission_allow_plaintext_broker(lc_commission_t *commission, bool allow)
+void lc_commission_allow_plaintext(lc_commission_t *commission, bool allow)
 {
-    commission->allow_plaintext_broker = allow;
+    commission->allow_plaintext = allow;
 }
 
 /* A text field that fits its buffer, with room for the terminator. */
@@ -52,7 +52,7 @@ static bool broker_is_valid(const lc_commission_t *commission, const lc_setup_re
     /* Plain mqtt:// is for development builds only; mqtts:// is always verified. */
     return terminated(request->broker_url, sizeof(request->broker_url)) &&
            (has_scheme(request->broker_url, "mqtts://") ||
-            (commission->allow_plaintext_broker && has_scheme(request->broker_url, "mqtt://")));
+            (commission->allow_plaintext && has_scheme(request->broker_url, "mqtt://")));
 }
 
 static bool enrollment_is_valid(const lc_setup_request_t *request)
@@ -62,6 +62,39 @@ static bool enrollment_is_valid(const lc_setup_request_t *request)
            terminated(request->token, sizeof(request->token)) &&
            request->bootstrap_user[0] != '\0' && request->bootstrap_password[0] != '\0' &&
            request->token[0] != '\0';
+}
+
+/* Nothing, LC_TRACE_OFF alone, or a URL with an optional `Name=value` header. */
+static bool trace_is_valid(const lc_commission_t *commission, const lc_setup_request_t *request)
+{
+    if (!terminated(request->trace_endpoint, sizeof(request->trace_endpoint)) ||
+        !terminated(request->trace_header, sizeof(request->trace_header))) {
+        return false;
+    }
+    const char *header = request->trace_header;
+    if (request->trace_endpoint[0] == '\0' || strcmp(request->trace_endpoint, LC_TRACE_OFF) == 0) {
+        return header[0] == '\0';
+    }
+    for (const char *c = header; *c != '\0'; ++c) {
+        /* A line break would start another header. */
+        if (*c < 0x20 || *c > 0x7E) {
+            return false;
+        }
+    }
+    return (has_scheme(request->trace_endpoint, "https://") ||
+            (commission->allow_plaintext && has_scheme(request->trace_endpoint, "http://"))) &&
+           (header[0] == '\0' || (header[0] != '=' && strchr(header, '=') != NULL));
+}
+
+static void store_trace(const lc_trace_settings_store_port_t *store,
+                        const lc_setup_request_t *request)
+{
+    lc_trace_settings_t trace;
+
+    memset(&trace, 0, sizeof(trace));
+    (void)lc_text_copy(trace.endpoint, sizeof(trace.endpoint), request->trace_endpoint);
+    (void)lc_text_copy(trace.header, sizeof(trace.header), request->trace_header);
+    (void)store->save(store->ctx, &trace);
 }
 
 static lc_commission_result_t answer(lc_commission_t *commission, lc_commission_channel_t channel,
@@ -117,8 +150,15 @@ lc_commission_result_t lc_commission_apply_from(lc_commission_t *commission,
      */
     bool keep_broker = identity.enrolled && had_previous && previous.broker_url[0] != '\0';
     if (!wifi_is_valid(request) || (!keep_broker && !broker_is_valid(commission, request)) ||
-        (!identity.enrolled && !enrollment_is_valid(request))) {
+        (!identity.enrolled && !enrollment_is_valid(request)) ||
+        !trace_is_valid(commission, request)) {
         return answer(commission, channel, LC_COMMISSION_INVALID);
+    }
+
+    const bool drop_trace = strcmp(request->trace_endpoint, LC_TRACE_OFF) == 0;
+    /* Before the rest is stored: "saved" must not hide a collector key that stayed. */
+    if (drop_trace && !ports->trace_store.clear(ports->trace_store.ctx)) {
+        return answer(commission, channel, LC_COMMISSION_SAVE_FAILED);
     }
 
     lc_network_settings_t settings;
@@ -149,6 +189,14 @@ lc_commission_result_t lc_commission_apply_from(lc_commission_t *commission,
         }
     }
 
+    /*
+     * Last, and its failure changes nothing: a unit that cannot send traces still
+     * opens doors, and the settings above are already stored.
+     */
+    if (request->trace_endpoint[0] != '\0' && !drop_trace) {
+        store_trace(&ports->trace_store, request);
+    }
+
     /* Only once everything is stored: a failed save must leave the device taking commands. */
     ports->stop_commands(ports->ctx);
     (void)answer(commission, channel, LC_COMMISSION_SAVED);
@@ -169,11 +217,12 @@ lc_reset_result_t lc_commission_reset(lc_commission_t *commission)
     }
     ports->stop_commands(ports->ctx);
     /*
-     * The mapping before the settings, and the settings only once the mapping is
-     * gone: settings left over with an empty identity make the next boot finish
-     * the wipe, so a failed mapping clear is retried rather than left behind.
+     * The network settings last, and only once the rest is gone: settings left
+     * over with an empty identity make the next boot finish the wipe, so a
+     * failed clear is retried rather than left behind.
      */
-    bool config_cleared = ports->config_store.clear(ports->config_store.ctx);
+    bool config_cleared = ports->config_store.clear(ports->config_store.ctx) &&
+                          ports->trace_store.clear(ports->trace_store.ctx);
     bool settings_cleared = config_cleared && ports->settings_store.clear(ports->settings_store.ctx);
 
     say_goodbye(commission);

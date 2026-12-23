@@ -7,6 +7,7 @@
 #include "freertos/task.h"
 #include "lc_net_wifi/wifi.h"
 #include "runtime.h"
+#include "tracing.h"
 
 /*
  * The owner task: the one place the use cases run. Driving adapters (the MQTT
@@ -181,6 +182,7 @@ static void on_control(const owner_control_t *event)
         case LC_EVENT_PUBLISH_ACKNOWLEDGED:
         case LC_EVENT_PUBLISH_FAILED:
             app_event.publish_id = (lc_publish_id_t)event->value;
+            tracing_publish_result(event->value, event->app_kind == LC_EVENT_PUBLISH_ACKNOWLEDGED);
             break;
         case LC_EVENT_COMMAND:
         case LC_EVENT_CONNECTED:
@@ -230,7 +232,9 @@ static void on_control(const owner_control_t *event)
 static void on_command(const lc_command_t *command)
 {
     /* The slot is the command's only copy; handle_command reads it in place. */
+    tracing_command_begin(command);
     lc_app_handle_command(owner.app, command);
+    tracing_command_end();
 }
 
 static void on_setup(const owner_setup_t *setup)
@@ -251,6 +255,7 @@ static void owner_task(void *arg)
     (void)arg;
     int64_t last_tick_ms = esp_timer_get_time() / 1000;
 
+    tracing_set_owner();
     if (esp_task_wdt_add(NULL) != ESP_OK) {
         ESP_LOGE(TAG, "the owner task could not be put on the task watchdog");
     }

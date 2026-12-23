@@ -50,6 +50,7 @@ static void begin_event(lc_json_writer_t *writer, char *out, size_t capacity,
     lc_json_string(writer, event);
     lc_json_key(writer, "timestamp", false);
     lc_json_string(writer, envelope->timestamp);
+    lc_codec_traceparent(writer, envelope);
     lc_json_key(writer, "data", false);
     lc_json_raw(writer, "{");
 }

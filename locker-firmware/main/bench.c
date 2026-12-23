@@ -4,6 +4,7 @@
 #include "esp_random.h"
 #include "lc_mqtt_codec/codec.h"
 #include "runtime.h"
+#include "tracing.h"
 
 /*
  * Bench mode: a device with no network settings has no broker, so the console
@@ -29,6 +30,14 @@ static lc_mqtt_envelope_t envelope(void)
     return result;
 }
 
+/* For a message that has a span of its own: responses and door events. */
+static lc_mqtt_envelope_t traced_envelope(void)
+{
+    lc_mqtt_envelope_t result = envelope();
+    tracing_stamp(&result);
+    return result;
+}
+
 static lc_publish_id_t emit(const char *kind, size_t length)
 {
     if (length == 0) {
@@ -47,7 +56,7 @@ static lc_publish_id_t emit(const char *kind, size_t length)
 static lc_publish_id_t out_response(void *ctx, const lc_command_result_t *result)
 {
     (void)ctx;
-    const lc_mqtt_envelope_t stamp = envelope();
+    const lc_mqtt_envelope_t stamp = traced_envelope();
     return emit("response", lc_mqtt_encode_response(result, &stamp, encoded, sizeof(encoded)));
 }
 
@@ -69,14 +78,14 @@ static lc_publish_id_t out_snapshot(void *ctx, const lc_compartment_state_t *sta
 static lc_publish_id_t out_open_detection(void *ctx, const lc_open_detection_t *event)
 {
     (void)ctx;
-    const lc_mqtt_envelope_t stamp = envelope();
+    const lc_mqtt_envelope_t stamp = traced_envelope();
     return emit("event", lc_mqtt_encode_open_detection(event, &stamp, encoded, sizeof(encoded)));
 }
 
 static lc_publish_id_t out_uncommanded_open(void *ctx, const lc_uncommanded_open_t *event)
 {
     (void)ctx;
-    const lc_mqtt_envelope_t stamp = envelope();
+    const lc_mqtt_envelope_t stamp = traced_envelope();
     return emit("event", lc_mqtt_encode_uncommanded_open(event, &stamp, encoded, sizeof(encoded)));
 }
 

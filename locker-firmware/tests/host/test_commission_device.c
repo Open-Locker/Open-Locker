@@ -10,6 +10,7 @@
 static fake_settings_store_t settings;
 static fake_identity_store_t identity;
 static fake_config_store_t config;
+static fake_trace_store_t trace;
 static fake_outbound_t outbound;
 static fake_system_t device;
 static lc_commission_t commission;
@@ -40,6 +41,7 @@ void setUp(void)
     fake_settings_store_init(&settings);
     fake_identity_store_init(&identity);
     fake_config_store_init(&config);
+    fake_trace_store_init(&trace);
     fake_outbound_init(&outbound);
     memset(&device, 0, sizeof(device));
     stop_count = 0;
@@ -52,6 +54,7 @@ void setUp(void)
         .settings_store = fake_settings_store_port(&settings),
         .identity_store = fake_identity_store_port(&identity),
         .config_store = fake_config_store_port(&config),
+        .trace_store = fake_trace_store_port(&trace),
         .outbound = fake_outbound_port(&outbound),
         .system = fake_system_port(&device),
         .stop_commands = stop_commands,
@@ -180,7 +183,7 @@ void test_the_longest_ssid_and_wifi_password_are_saved(void)
 
 void test_S5_H19_a_development_build_also_accepts_a_plain_mqtt_broker(void)
 {
-    lc_commission_allow_plaintext_broker(&commission, true);
+    lc_commission_allow_plaintext(&commission, true);
 
     lc_setup_request_t empty_host = request();
     snprintf(empty_host.broker_url, sizeof(empty_host.broker_url), "mqtt://");
@@ -527,6 +530,82 @@ void test_a_failed_save_does_not_leave_the_device_refusing_commands(void)
     TEST_ASSERT_EQUAL_UINT(0, stop_count);
 }
 
+static lc_commission_result_t apply_trace(const char *endpoint, const char *header)
+{
+    lc_setup_request_t setup = request();
+    snprintf(setup.trace_endpoint, sizeof(setup.trace_endpoint), "%s", endpoint);
+    snprintf(setup.trace_header, sizeof(setup.trace_header), "%s", header);
+    return lc_commission_apply(&commission, &setup);
+}
+
+void test_S9_H15_the_collector_is_stored_when_it_is_given_and_valid(void)
+{
+    static const struct {
+        const char *endpoint;
+        const char *header;
+    } BAD[] = {
+        {"http://collector.example", ""},      {"https://", ""},
+        {"collector.example", ""},             {"", "Name=value"},
+        {"off", "Name=value"},                 {"https://collector.example", "no equals sign"},
+        {"https://collector.example", "=value"}, {"https://collector.example", "A=b\r\nC: d"},
+    };
+
+    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); ++i) {
+        TEST_ASSERT_EQUAL_INT_MESSAGE(LC_COMMISSION_INVALID,
+                                      apply_trace(BAD[i].endpoint, BAD[i].header), BAD[i].endpoint);
+    }
+    assert_nothing_stored();
+    TEST_ASSERT_EQUAL_UINT(0, trace.save_count + trace.clear_count);
+
+    lc_setup_request_t unterminated = request();
+    memset(unterminated.trace_header, 'x', sizeof(unterminated.trace_header));
+    TEST_ASSERT_EQUAL_INT(LC_COMMISSION_INVALID, lc_commission_apply(&commission, &unterminated));
+
+    TEST_ASSERT_EQUAL_INT(LC_COMMISSION_SAVED, apply_trace("https://collector.example", "Key=a=b"));
+    TEST_ASSERT_EQUAL_STRING("https://collector.example", trace.settings.endpoint);
+    TEST_ASSERT_EQUAL_STRING("Key=a=b", trace.settings.header);
+
+    /* An enrolled unit that moves to another network keeps it, and can take or drop one. */
+    enroll();
+    TEST_ASSERT_EQUAL_INT(LC_COMMISSION_SAVED, apply_trace("", ""));
+    TEST_ASSERT_TRUE(trace.has);
+    TEST_ASSERT_EQUAL_INT(LC_COMMISSION_SAVED, apply_trace("off", ""));
+    TEST_ASSERT_FALSE(trace.has);
+
+    lc_commission_allow_plaintext(&commission, true);
+    TEST_ASSERT_EQUAL_INT(LC_COMMISSION_SAVED, apply_trace("http://192.168.1.2:4318", ""));
+    TEST_ASSERT_EQUAL_STRING("http://192.168.1.2:4318", trace.settings.endpoint);
+
+    /* A key that could not be removed is reported, and nothing else changes. */
+    lc_setup_request_t moved = request();
+    snprintf(moved.ssid, sizeof(moved.ssid), "other-network");
+    snprintf(moved.trace_endpoint, sizeof(moved.trace_endpoint), "off");
+    trace.clear_ok = false;
+    TEST_ASSERT_EQUAL_INT(LC_COMMISSION_SAVE_FAILED, lc_commission_apply(&commission, &moved));
+    TEST_ASSERT_TRUE(trace.has);
+    TEST_ASSERT_TRUE(strcmp(settings.settings.ssid, "other-network") != 0);
+
+    /* No traces is no reason to keep a unit off its network. */
+    trace.save_ok = false;
+    TEST_ASSERT_EQUAL_INT(LC_COMMISSION_SAVED, apply_trace("https://other.example", ""));
+}
+
+void test_S9_H16_a_reset_removes_the_collector_before_the_network_settings(void)
+{
+    enroll();
+    trace.has = true;
+    TEST_ASSERT_EQUAL_INT(LC_RESET_DONE, lc_commission_reset(&commission));
+    TEST_ASSERT_FALSE(trace.has);
+    TEST_ASSERT_FALSE(settings.has);
+
+    /* A collector key that stays is found by the next start, because the settings stay too. */
+    enroll();
+    trace.has = true;
+    trace.clear_ok = false;
+    TEST_ASSERT_EQUAL_INT(LC_RESET_PARTIAL, lc_commission_reset(&commission));
+    TEST_ASSERT_TRUE(settings.has);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -550,5 +629,7 @@ int main(void)
     RUN_TEST(test_the_reply_goes_to_the_requesting_channel);
     RUN_TEST(test_S5_H08_offline_message_is_published_before_the_restart_when_online);
     RUN_TEST(test_S5_H09_new_commands_are_refused_from_the_moment_settings_are_accepted);
+    RUN_TEST(test_S9_H15_the_collector_is_stored_when_it_is_given_and_valid);
+    RUN_TEST(test_S9_H16_a_reset_removes_the_collector_before_the_network_settings);
     return UNITY_END();
 }

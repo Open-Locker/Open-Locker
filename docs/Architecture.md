@@ -146,6 +146,7 @@ polling.
 
 The ESP32 firmware drives the same RS485 lock panel (ADR-0061, ADR-0071). It
 records every command in a flash journal before touching the panel (ADR-0070).
+It runs only on the ESP32-S3 (ADR-0091).
 
 Modbus support was removed. `slaveId` and `modbus_connected` remain only as wire
 names in the MQTT contract.

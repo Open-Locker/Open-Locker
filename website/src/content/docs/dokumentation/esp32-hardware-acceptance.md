@@ -36,6 +36,18 @@ releases the lock, type `go` or `skip`.
 
 `python scripts/hwtest.py list` shows every check with its status. Ctrl+C ends a run, and the checks finished so far stay in the record.
 
+## Check with a simulated panel
+
+With no panel, run groups A and B with the [`simpanel` build](/dokumentation/esp32-development/#work-without-a-lock-panel).
+Stop `panel_sim.py` first: the tool brings its own panel and needs no operator.
+
+```bash
+python scripts/hwtest.py run --port <console port> --image build/simpanel/locker-firmware.bin --simulated-panel
+```
+
+It also runs HW-A9 and HW-B6, which are deferred on real hardware. The result goes to `hardware-record-simulated.json`. **It is not a hardware record**, and a release still needs
+the checks with a real panel.
+
 ## Rules for a run
 
 - Run the groups in order. A failure makes later results unreliable: stop, fix it, and restart from the failed group.
@@ -629,7 +641,7 @@ If no newer patch release exists yet, choose **Not run** and say so in the PR. `
 
 | Check | Reason |
 | --- | --- |
-| HW-A9 | 200 actuations. The bench measured about 265 ms against a 1500 ms deadline and a 3000 ms settle period, and HW-A7 rechecks queries |
+| HW-A9 | 200 actuations. The bench measured about 265 ms with a classic ESP32, against a 1500 ms deadline and a 3000 ms settle period, and HW-A7 rechecks queries |
 | HW-B5 | Needs fault injection. Covered by host tests |
 | HW-B6 | Needs a dedicated unit and 600 commands. Compaction and retention are covered by `tests/host/test_journal_retention.c` |
 | HW-C2 | Needs a TLS broker with bad certificates, and the bench broker has no TLS. No check covers a verified `mqtts://` connection yet |

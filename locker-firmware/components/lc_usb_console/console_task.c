@@ -42,5 +42,7 @@ static void console_task(void *arg)
 void lc_usb_console_start(const lc_console_t *console)
 {
     ESP_ERROR_CHECK(uart_driver_install(CONSOLE_UART, RX_BUFFER_SIZE, 0, 0, NULL, 0));
+    /* Bytes from before the driver raise no interrupt; every later line would then wait for the next. */
+    ESP_ERROR_CHECK(uart_flush_input(CONSOLE_UART));
     xTaskCreate(console_task, "lc_console", TASK_STACK_SIZE, (void *)console, TASK_PRIORITY, NULL);
 }
