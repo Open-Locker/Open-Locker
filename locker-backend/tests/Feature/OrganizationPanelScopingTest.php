@@ -748,6 +748,26 @@ class OrganizationPanelScopingTest extends TestCase
             ->assertMountedActionModalDontSee('SecretOrgXYZ');
     }
 
+    /**
+     * The Roles column shows the role in the current organization. It does
+     * not show the role in another organization (ADR-0067 decision 17).
+     */
+    public function test_the_roles_column_shows_the_organization_admin_of_the_current_tenant_only(): void
+    {
+        $adminOfAMemberOfB = User::factory()->withoutOrganization()->create();
+        app(OrganizationMembershipService::class)->addMember($this->organizationA, $adminOfAMemberOfB, null, OrganizationRole::Admin);
+        app(OrganizationMembershipService::class)->addMember($this->organizationB, $adminOfAMemberOfB);
+        $this->actingAs($this->adminB);
+        Filament::setTenant($this->organizationB);
+
+        Livewire::test(ListUsers::class)
+            ->assertTableColumnStateSet('roles', [__('Organization admin')], record: $this->adminB)
+            ->assertTableColumnStateSet('roles', [__('User')], record: $adminOfAMemberOfB);
+
+        Filament::setTenant($this->organizationA);
+        $this->assertSame([__('Organization admin')], UserResource::roleLabels($adminOfAMemberOfB));
+    }
+
     private function actingAsInstallationAdminInTenantB(): void
     {
         $installationAdmin = User::factory()->withoutOrganization()->create();

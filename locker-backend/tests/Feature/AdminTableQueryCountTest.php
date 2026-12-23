@@ -80,7 +80,8 @@ class AdminTableQueryCountTest extends TestCase
 
     /**
      * #490: for an organization admin, the row actions check the account
-     * rule of each user. It reads the organizations and roles of the user.
+     * rule of each user, and the Roles column shows the organization admin.
+     * Both read the organizations and roles of the user.
      */
     public function test_user_list_query_count_does_not_grow_with_rows_for_an_organization_admin(): void
     {
@@ -95,11 +96,11 @@ class AdminTableQueryCountTest extends TestCase
         Filament::setCurrentPanel('admin');
         Filament::setTenant(Organization::query()->where('slug', Organization::DEFAULT_SLUG)->firstOrFail());
 
-        User::factory()->count(2)->create();
+        $this->createMembersAndOrganizationAdmins(1);
         $this->countQueries(fn () => Livewire::test(ListUsers::class));
 
         $few = $this->countQueries(fn () => Livewire::test(ListUsers::class));
-        User::factory()->count(4)->create();
+        $this->createMembersAndOrganizationAdmins(2);
         $many = $this->countQueries(fn () => Livewire::test(ListUsers::class));
 
         $this->assertSame($few, $many);
@@ -134,6 +135,20 @@ class AdminTableQueryCountTest extends TestCase
         $many = $this->countQueries($render);
 
         $this->assertSame($few, $many);
+    }
+
+    /**
+     * Creates the given number of plain members and of organization admins
+     * in the default organization.
+     */
+    private function createMembersAndOrganizationAdmins(int $each): void
+    {
+        $organization = Organization::query()->where('slug', Organization::DEFAULT_SLUG)->firstOrFail();
+        User::factory()->count($each)->create();
+
+        foreach (User::factory()->count($each)->withoutOrganization()->create() as $user) {
+            app(OrganizationMembershipService::class)->addMember($organization, $user, null, OrganizationRole::Admin);
+        }
     }
 
     private function addGroupMembers(Group $group, int $count, User $actor): void

@@ -10,12 +10,14 @@ use App\Filament\Resources\UserResource\Pages;
 use App\Filament\Resources\UserResource\RelationManagers\CompartmentAccessesRelationManager;
 use App\Filament\Resources\UserResource\RelationManagers\GroupMembershipsRelationManager;
 use App\Filament\Support\TenantScope;
+use App\Models\Organization;
 use App\Models\TermsDocument;
 use App\Models\User;
 use App\Services\UserAdministrationService;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Facades\Filament;
 use Filament\Forms;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
@@ -136,7 +138,8 @@ class UserResource extends Resource
 
     /**
      * Localized labels for the user's assigned roles; users without any
-     * stored role binding are plain users.
+     * stored role binding are plain users. The organization role shows only
+     * for the current tenant (ADR-0067 decision 17).
      *
      * @return list<string>
      */
@@ -150,6 +153,12 @@ class UserResource extends Resource
             if ($role !== null) {
                 $labels[] = $role->label();
             }
+        }
+
+        $tenant = Filament::getTenant();
+
+        if ($tenant instanceof Organization && $user->isAdminOfOrganization((int) $tenant->getKey())) {
+            $labels[] = __('Organization admin');
         }
 
         return $labels === [] ? [Role::User->label()] : $labels;
