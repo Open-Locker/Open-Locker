@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Enums\OrganizationRole;
 use App\Enums\Permission;
 use App\Enums\Role;
+use App\Filament\Pages\Auth\EditProfile;
 use App\Filament\Resources\AuditLogResource;
 use App\Filament\Resources\CompartmentResource;
 use App\Filament\Resources\CompartmentResource\Pages\ViewCompartment;
@@ -36,6 +37,7 @@ use App\Services\OrganizationContext;
 use App\Services\OrganizationMembershipService;
 use App\Services\UserAdministrationService;
 use Filament\Actions\Testing\TestAction;
+use Filament\Auth\Notifications\VerifyEmail;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -733,6 +735,27 @@ class OrganizationPanelScopingTest extends TestCase
         $installationAdmin->makeAdmin();
         $this->actingAs($installationAdmin);
         Filament::setTenant($this->organizationB);
+    }
+
+    /**
+     * An organization admin changes the own email on the panel profile page
+     * (ADR-0067 decision 20). The new address needs a new verification.
+     */
+    public function test_an_email_changed_on_the_profile_page_must_be_verified_again(): void
+    {
+        NotificationFacade::fake();
+        $this->assertNotNull($this->adminB->email_verified_at);
+        $this->actingInTenantB();
+
+        Livewire::test(EditProfile::class)
+            ->fillForm(['email' => 'new-admin-b@example.test', 'currentPassword' => 'password'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $admin = $this->adminB->fresh();
+        $this->assertSame('new-admin-b@example.test', $admin?->email);
+        $this->assertNull($admin?->email_verified_at);
+        NotificationFacade::assertSentTo($admin, VerifyEmail::class);
     }
 
     private function actingInTenantB(): void
