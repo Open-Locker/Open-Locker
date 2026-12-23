@@ -21,9 +21,9 @@ use Tests\Fakes\FakeMqttClient;
 use Tests\TestCase;
 
 /**
- * ADR-0067 decision 14: in the app, an organization admin sees and uses every
- * compartment of the own organizations. In other organizations, the grants
- * decide.
+ * In the app, an organization admin sees every compartment of the own
+ * organizations (ADR-0067 decision 14) and may open it (decision 10). In
+ * other organizations, the grants decide.
  */
 class OrganizationAdminAppAccessTest extends TestCase
 {
