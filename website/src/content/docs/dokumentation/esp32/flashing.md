@@ -389,7 +389,7 @@ in service, see [Maintain and reset](/dokumentation/esp32/maintenance/#update-th
 | `Permission denied` on the port (Linux) | Not in the `dialout` group | `sudo usermod -aG dialout $USER`, then log in again |
 | `Failed to connect to ESP32` | Board did not enter download mode | Hold **BOOT** while connecting, or use `-b 115200` |
 | Flash size is below 8 MB | Different board | Use a board with more flash; the layout does not fit in less |
-| `The firmware runs only on the ESP32-S3` during the build | An old `sdkconfig` selects another chip | Delete `sdkconfig` and `build/`, build again |
+| `The firmware runs only on the ESP32-S3` during the build | An old `sdkconfig` or the variable `IDF_TARGET` selects another chip | Delete `sdkconfig` and `build/`, unset `IDF_TARGET`, build again |
 | `is inside the repository; keep signing keys outside it` | The key path is in the repository | Move the key outside the repository |
 | `LC_FIRMWARE_VERSION is '...', which is not a version the firmware accepts.` | For example a leading `v`, or `0.2` | Use a version like `0.2.0` or `0.2.0-rc.1` |
 | `mqtt://` refused, or accepted when it should not be | Old `sdkconfig` from another build | Delete `sdkconfig` and `build/`, build again |

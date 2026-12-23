@@ -641,7 +641,7 @@ If no newer patch release exists yet, choose **Not run** and say so in the PR. `
 
 | Check | Reason |
 | --- | --- |
-| HW-A9 | 200 actuations. The bench measured about 265 ms against a 1500 ms deadline and a 3000 ms settle period, and HW-A7 rechecks queries |
+| HW-A9 | 200 actuations. The bench measured about 265 ms with a classic ESP32, against a 1500 ms deadline and a 3000 ms settle period, and HW-A7 rechecks queries |
 | HW-B5 | Needs fault injection. Covered by host tests |
 | HW-B6 | Needs a dedicated unit and 600 commands. Compaction and retention are covered by `tests/host/test_journal_retention.c` |
 | HW-C2 | Needs a TLS broker with bad certificates, and the bench broker has no TLS. No check covers a verified `mqtts://` connection yet |

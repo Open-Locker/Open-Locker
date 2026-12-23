@@ -371,7 +371,7 @@ Weil `otadata` leer geschrieben wird, bootet die Einheit `ota_0`. Zum Aktualisie
 | `Permission denied` am Port (Linux) | Nicht in der Gruppe `dialout` | `sudo usermod -aG dialout $USER`, dann neu anmelden |
 | `Failed to connect to ESP32` | Board ging nicht in den Download-Modus | Beim Verbinden **BOOT** halten oder `-b 115200` verwenden |
 | Flash-Größe liegt unter 8 MB | Anderes Board | Board mit mehr Flash verwenden; in weniger passt das Layout nicht |
-| `The firmware runs only on the ESP32-S3` beim Bauen | Eine alte `sdkconfig` wählt einen anderen Chip | `sdkconfig` und `build/` löschen, neu bauen |
+| `The firmware runs only on the ESP32-S3` beim Bauen | Eine alte `sdkconfig` oder die Variable `IDF_TARGET` wählt einen anderen Chip | `sdkconfig` und `build/` löschen, `IDF_TARGET` entfernen, neu bauen |
 | `is inside the repository; keep signing keys outside it` | Der Schlüsselpfad liegt im Repository | Schlüssel außerhalb des Repositorys ablegen |
 | `LC_FIRMWARE_VERSION is '...', which is not a version the firmware accepts.` | Zum Beispiel ein führendes `v` oder `0.2` | Eine Version wie `0.2.0` oder `0.2.0-rc.1` verwenden |
 | `mqtt://` abgelehnt, oder akzeptiert, obwohl es nicht sollte | Altes `sdkconfig` eines anderen Builds | `sdkconfig` und `build/` löschen, neu bauen |

@@ -45,7 +45,7 @@ verwenden. Der native USB-Port des Chips dient nur dem simulierten Panel.
    entsprechen, steht in der Dokumentation des Verkäufers zum Panel.
 
 Die Firmware spricht standardmäßig mit 9600 Baud, 8N1. Das Panel des Prüfaufbaus antwortet mit diesen
-Einstellungen in etwa 265 ms, bei einer Antwortfrist von 1500 ms. Die
+Einstellungen in etwa 265 ms, gemessen mit einem klassischen ESP32, bei einer Antwortfrist von 1500 ms. Die
 [Referenz](/de/dokumentation/esp32/reference/#serielle-leitung-und-timing) nennt alle Einstellungen.
 
 ## Reset-Taster

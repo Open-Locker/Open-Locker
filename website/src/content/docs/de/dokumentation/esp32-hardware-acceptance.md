@@ -640,7 +640,7 @@ Gibt es noch kein neueres Patch-Release, **Not run** wählen und das im PR verme
 
 | Prüfung | Grund |
 | --- | --- |
-| HW-A9 | 200 Betätigungen. Der Prüfaufbau maß etwa 265 ms gegenüber 1500 ms Frist und 3000 ms Settle-Zeit, und HW-A7 prüft Abfragen erneut |
+| HW-A9 | 200 Betätigungen. Der Prüfaufbau maß mit einem klassischen ESP32 etwa 265 ms gegenüber 1500 ms Frist und 3000 ms Settle-Zeit, und HW-A7 prüft Abfragen erneut |
 | HW-B5 | Braucht Fehlerinjektion. Von Host-Tests abgedeckt |
 | HW-B6 | Braucht eine eigene Einheit und 600 Kommandos. Kompaktierung und Retention deckt `tests/host/test_journal_retention.c` ab |
 | HW-C2 | Braucht einen TLS-Broker mit fehlerhaften Zertifikaten, der Bench-Broker hat kein TLS. Noch keine Prüfung deckt eine verifizierte `mqtts://`-Verbindung ab |

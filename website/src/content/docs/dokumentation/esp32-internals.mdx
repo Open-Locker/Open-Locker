@@ -156,7 +156,7 @@ Each rule is held by the host tests with the given prefix, in the catalogue in `
 ## Known risks
 
 - **Late replies.** The panel protocol has no request ID. The settle period only covers replies inside the panel's worst reply time, which hardware check HW-A9 is meant to measure. The bench
-  has measured about 265 ms; the 200-unlock run is deferred.
+  has measured about 265 ms with a classic ESP32; the 200-unlock run is deferred.
 - **Flash under power loss.** Host tests cut journal writes and erases at every byte. Real flash can still fail differently.
 - **RAM.** The journal index, MQTT buffers and TLS share a few hundred kilobytes. See [Flash & RAM](/dokumentation/esp32/memory/).
 - **Drift from the Pi client.** There are two implementations of one contract. The shared schemas and golden frames are the controls.

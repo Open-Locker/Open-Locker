@@ -45,7 +45,7 @@ flashing. The native USB port of the chip carries only the simulated panel.
    in the seller's documentation for the panel.
 
 The firmware talks at 9600 baud, 8N1 by default. The bench panel answers at those settings,
-in about 265 ms against a 1500 ms reply deadline. The
+in about 265 ms against a 1500 ms reply deadline, measured with a classic ESP32. The
 [Reference](/dokumentation/esp32/reference/#serial-line-and-timing) lists every setting.
 
 ## Reset button

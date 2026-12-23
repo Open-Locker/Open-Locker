@@ -51,12 +51,12 @@ signed-off result yet.
 
 | Hardware group | What it covers | State |
 | --- | --- | --- |
-| A | Serial bus and panel | No signed-off run. Panel model, address and serial settings were confirmed on the bench |
+| A | Serial bus and panel | No signed-off run. Panel model, address and serial settings were confirmed on a classic ESP32, not yet on the ESP32-S3 |
 | B | Commands and journal | No signed-off run |
 | C | Network, MQTT and enrollment | No signed-off run. No check covers a verified `mqtts://` connection yet, because the bench broker has no TLS |
 | D | State and door events | No signed-off run |
 | E | USB commissioning | No signed-off run |
-| F | Commissioning over the setup Wi-Fi | Not passed. One bench run on a development build went from an erased unit to an open from the admin panel. The check of the button jumper on GPIO 4 has not run |
+| F | Commissioning over the setup Wi-Fi | Not passed. One bench run on a classic ESP32 went from an erased unit to an open from the admin panel. The ESP32-S3 has not run it. The check of the button jumper on GPIO 4 has not run |
 | G | Endurance | Not run |
 | H | Over-the-air updates | Not run on any board |
 

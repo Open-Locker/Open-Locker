@@ -148,7 +148,7 @@ Jede Regel wird von den Host-Tests mit dem genannten Präfix gehalten, im Katalo
 
 ## Bekannte Risiken
 
-- **Späte Antworten.** Das Panel-Protokoll hat keine Anfrage-ID. Die Settle-Zeit deckt nur Antworten innerhalb der schlechtesten Antwortzeit des Panels ab, die HW-A9 messen soll. Der Prüfaufbau maß etwa 265 ms; der Lauf mit 200 Freigaben ist zurückgestellt.
+- **Späte Antworten.** Das Panel-Protokoll hat keine Anfrage-ID. Die Settle-Zeit deckt nur Antworten innerhalb der schlechtesten Antwortzeit des Panels ab, die HW-A9 messen soll. Der Prüfaufbau maß mit einem klassischen ESP32 etwa 265 ms; der Lauf mit 200 Freigaben ist zurückgestellt.
 - **Flash bei Stromausfall.** Host-Tests schneiden Journal-Schreib- und Löschvorgänge an jedem Byte ab. Echter Flash kann trotzdem anders ausfallen.
 - **RAM.** Journal-Index, MQTT-Puffer und TLS teilen sich einige hundert Kilobyte. Siehe [Flash & RAM](/de/dokumentation/esp32/memory/).
 - **Abweichung vom Pi Client.** Es gibt zwei Implementierungen eines Vertrags. Die gemeinsamen Schemata und Golden Frames sind die Kontrolle.

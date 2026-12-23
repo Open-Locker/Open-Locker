@@ -62,6 +62,15 @@ jobs:
           target: esp32s3
           path: locker-firmware
 
+      # ADR-0091: the build stops for each other chip, with a message that says why.
+      - name: Check that the build refuses the classic ESP32
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v6.1
+          target: esp32
+          path: locker-firmware
+          command: (idf.py -B build/refused -D SDKCONFIG=build/refused/sdkconfig reconfigure || true) 2>&1 | grep "runs only on the ESP32-S3"
+
       # The bench build, which also has the development settings: it must not stop compiling.
       - name: Build the bench firmware
         uses: espressif/esp-idf-ci-action@v1
