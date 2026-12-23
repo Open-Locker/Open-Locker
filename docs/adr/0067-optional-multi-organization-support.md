@@ -157,23 +157,28 @@ Constraints from the current code:
     organization, with no password reset link. A new account gets the reset
     link to set its password.
 
-    An organization admin may change the account of a user (profile, email,
-    deletion, reset or verification email) only when the admin administers
-    every organization of that user. The same rule applies to the own account
-    of the admin. The admin deletes the own account only when each
-    organization of the admin keeps another admin (decision 13). An
-    organization admin never changes the account of another
-    admin or of a user who holds an installation role (manager or admin), and
-    never grants such a user compartment access or group membership. The
-    admin may grant access and group membership in the own organization to
-    the own account. A changed email loses its verification.
+    An account change is a change to the profile, the email, the password
+    reset, the verification email or the deletion. An organization admin may
+    change the account of a user only when the admin administers every
+    organization of that user. The same rule applies to the own account of
+    the admin. The admin deletes the own account only when each organization
+    of the admin keeps another admin (decision 13). A changed email loses its
+    verification.
+
+    An organization admin never changes the account of another admin. The
+    same applies to a user who holds an installation role (manager or admin).
+    The organization admin also never grants such a user compartment access
+    or group membership. The admin may grant access and group membership in
+    the own organization to the own account.
 
     In the own organization, an organization admin may revoke the grant of
-    any user and remove any user from a group, also an installation admin.
+    any user, also of an installation admin. The admin may also remove any
+    user from a group.
     A revoke or a removal reduces access in one organization and does not
-    change the account, so the ADR-0022 rule for installation admin accounts
-    does not apply to it. An installation manager does not revoke the grant
-    of an admin and does not remove an admin from a group (ADR-0022).
+    change the account. Thus the ADR-0022 rule for installation admin
+    accounts does not apply to it. An installation manager does not revoke
+    the grant of an installation or organization admin. The manager also
+    does not remove such an admin from a group (ADR-0022).
 
 ### Mode switch
 
