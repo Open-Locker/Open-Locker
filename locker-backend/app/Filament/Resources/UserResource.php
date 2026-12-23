@@ -332,7 +332,11 @@ class UserResource extends Resource
             return __('filament-actions::modal.confirmation');
         }
 
-        return __(':organizations will have no organization admin after this.', ['organizations' => implode(', ', $organizations)]);
+        return trans_choice(
+            '{1} :organizations will have no organization admin after this.|[2,*] :organizations will have no organization admin after this.',
+            count($organizations),
+            ['organizations' => implode(', ', $organizations)],
+        );
     }
 
     private static function actor(): ?User

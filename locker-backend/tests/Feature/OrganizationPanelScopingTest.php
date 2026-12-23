@@ -678,7 +678,7 @@ class OrganizationPanelScopingTest extends TestCase
     public function test_deleting_the_last_org_admin_warns_with_the_organization_name(): void
     {
         $this->actingAsInstallationAdminInTenantB();
-        $warning = __(':organizations will have no organization admin after this.', ['organizations' => 'Stadtwerke']);
+        $warning = trans_choice('{1} :organizations will have no organization admin after this.|[2,*] :organizations will have no organization admin after this.', 1, ['organizations' => 'Stadtwerke']);
 
         Livewire::test(EditUser::class, ['record' => $this->adminB->getKey()])
             ->mountAction('delete')
@@ -688,6 +688,18 @@ class OrganizationPanelScopingTest extends TestCase
             ->selectTableRecords([$this->adminB->getKey()])
             ->mountAction(TestAction::make('delete')->table()->bulk())
             ->assertMountedActionModalSee($warning);
+
+        // The plural form names each organization.
+        // The only admin of A, a plain member of B, so the table of B lists it.
+        $adminOfA = User::factory()->withoutOrganization()->create();
+        app(OrganizationMembershipService::class)->addMember($this->organizationA, $adminOfA, null, OrganizationRole::Admin);
+        app(OrganizationMembershipService::class)->addMember($this->organizationB, $adminOfA);
+        $names = collect([$this->organizationA->name, $this->organizationB->name])->sort()->implode(', ');
+
+        Livewire::test(ListUsers::class)
+            ->selectTableRecords([$adminOfA->getKey(), $this->adminB->getKey()])
+            ->mountAction(TestAction::make('delete')->table()->bulk())
+            ->assertMountedActionModalSee(trans_choice('{1} :organizations will have no organization admin after this.|[2,*] :organizations will have no organization admin after this.', 2, ['organizations' => $names]));
     }
 
     public function test_deleting_an_org_admin_does_not_warn_when_another_admin_stays(): void
@@ -695,7 +707,7 @@ class OrganizationPanelScopingTest extends TestCase
         $otherAdminOfB = User::factory()->withoutOrganization()->create();
         app(OrganizationMembershipService::class)->addMember($this->organizationB, $otherAdminOfB, null, OrganizationRole::Admin);
         $this->actingAsInstallationAdminInTenantB();
-        $warning = __(':organizations will have no organization admin after this.', ['organizations' => 'Stadtwerke']);
+        $warning = trans_choice('{1} :organizations will have no organization admin after this.|[2,*] :organizations will have no organization admin after this.', 1, ['organizations' => 'Stadtwerke']);
 
         Livewire::test(EditUser::class, ['record' => $this->adminB->getKey()])
             ->mountAction('delete')
