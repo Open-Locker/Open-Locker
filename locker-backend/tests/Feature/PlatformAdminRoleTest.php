@@ -25,6 +25,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
 use Spatie\EventSourcing\StoredEvents\Models\EloquentStoredEvent;
+use Tests\Support\RevokesPlatformAdmin;
 use Tests\TestCase;
 
 /**
@@ -35,6 +36,7 @@ use Tests\TestCase;
 class PlatformAdminRoleTest extends TestCase
 {
     use RefreshDatabase;
+    use RevokesPlatformAdmin;
 
     public function test_only_a_platform_admin_passes_every_check(): void
     {
@@ -149,17 +151,25 @@ class PlatformAdminRoleTest extends TestCase
 
     /**
      * After a rollback, the previous version can promote a user to the old
-     * role. The migration runs again after the next upgrade (ADR-0067).
+     * role. When it saves the role of an upgraded admin again, it revokes
+     * every other role, also `platform_admin`. The migration runs again after
+     * the next upgrade (ADR-0067).
      */
-    public function test_the_migration_can_run_again_for_an_admin_of_the_previous_version(): void
+    public function test_the_migration_can_run_again_for_the_admins_of_the_previous_version(): void
     {
         $promoted = $this->userWithDeprecatedAdminRole();
+        $savedAgain = $this->userWithDeprecatedAdminRole();
+        $savedAgain->makeAdmin();
+        app(OrganizationMembershipService::class)->changeRole($this->defaultOrganization(), $savedAgain, OrganizationRole::Admin);
+        $this->revokePlatformAdmin($savedAgain);
+        $this->assertSame(0, User::adminRoleCount());
 
         $this->artisan('migrate:refresh', ['--path' => 'database/migrations/2026_12_23_000001_make_admins_platform_admins.php', '--force' => true])->assertSuccessful();
 
-        $promoted = $promoted->fresh();
-        $this->assertTrue($promoted?->isPlatformAdmin());
-        $this->assertTrue($promoted?->isAdminOfOrganization($this->defaultOrganization()->id));
+        foreach ([$promoted->fresh(), $savedAgain->fresh()] as $admin) {
+            $this->assertTrue($admin?->isPlatformAdmin());
+            $this->assertTrue($admin?->isAdminOfOrganization($this->defaultOrganization()->id));
+        }
     }
 
     public function test_a_demotion_also_removes_the_deprecated_admin_role(): void

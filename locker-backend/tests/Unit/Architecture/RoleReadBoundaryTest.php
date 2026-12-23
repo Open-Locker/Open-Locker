@@ -69,8 +69,10 @@ class RoleReadBoundaryTest extends TestCase
     /**
      * The global `admin` role from before #485 is deprecated. It stays stored
      * for a rollback and gives no rights, so nobody may grant or check it.
+     * changeRole removes it, and OrganizationRoles tells first-admin:create
+     * that an admin still waits for the upgrade.
      */
-    public function test_only_the_role_change_names_the_deprecated_admin_role(): void
+    public function test_only_the_allowed_classes_name_the_deprecated_admin_role(): void
     {
         $users = [];
 
@@ -80,7 +82,7 @@ class RoleReadBoundaryTest extends TestCase
             }
         }
 
-        $this->assertSame([UserAdministrationService::class], $users, 'Use Role::PlatformAdmin. Role::LEGACY_ADMIN is deprecated (ADR-0067).');
+        $this->assertEqualsCanonicalizing([OrganizationRoles::class, UserAdministrationService::class], $users, 'Use Role::PlatformAdmin. Role::LEGACY_ADMIN is deprecated (ADR-0067).');
     }
 
     public function test_the_deprecated_role_check_finds_the_constant_and_the_value(): void
@@ -88,13 +90,24 @@ class RoleReadBoundaryTest extends TestCase
         $this->assertTrue(self::namesDeprecatedAdminRole('$user->hasRole(Role::LEGACY_ADMIN)'));
         $this->assertTrue(self::namesDeprecatedAdminRole("\$user->hasRole('admin')"));
         $this->assertTrue(self::namesDeprecatedAdminRole("\$aggregate->grantRole(\$user->id, 'admin', null, now())"));
+        $this->assertTrue(self::namesDeprecatedAdminRole('$user->hasRole(OrganizationRole::Admin->value)'));
+        $this->assertTrue(self::namesDeprecatedAdminRole("in_array('admin', \$user->roleNames(), true)"));
+        $this->assertTrue(self::namesDeprecatedAdminRole('in_array(OrganizationRole::Admin->value, $user->roleNames(), true)'));
+        $this->assertTrue(self::namesDeprecatedAdminRole("collect(\$user->roleNames())->contains('admin')"));
+        $this->assertFalse(self::namesDeprecatedAdminRole('$memberships->changeRole($organization, $user, OrganizationRole::Admin)'));
+        $this->assertFalse(self::namesDeprecatedAdminRole("\$names = \$user->roleNames(); \$panel = Filament::getPanel('admin')"));
         $this->assertFalse(self::namesDeprecatedAdminRole('$user->hasRole(Role::PlatformAdmin->value)'));
         $this->assertFalse(self::namesDeprecatedAdminRole("Filament::getPanel('admin')"));
     }
 
     private static function namesDeprecatedAdminRole(string $source): bool
     {
-        return preg_match('/\bLEGACY_ADMIN\b|\b(?:hasRole|grantRole|revokeRole)\([^;]*[\'"]admin[\'"]/', $source) === 1;
+        // OrganizationRole::Admin has the same value `admin`.
+        $value = '(?:[\'"]admin[\'"]|\bOrganizationRole::Admin\b)';
+
+        return preg_match('/\bLEGACY_ADMIN\b'
+            .'|\b(?:hasRole|grantRole|revokeRole|roleNames)\([^;]*'.$value
+            .'|'.$value.'[^;]*\broleNames\(/', $source) === 1;
     }
 
     /**

@@ -148,6 +148,15 @@ class OrganizationRoles
     }
 
     /**
+     * Whether a user still holds the deprecated global admin role. Such a row
+     * gives no rights; it only shows that the installation has an admin.
+     */
+    public function hasDeprecatedAdmin(): bool
+    {
+        return UserRole::query()->where('role', Role::LEGACY_ADMIN)->exists();
+    }
+
+    /**
      * Row locks for LastAdminGuard; held until the transaction ends.
      */
     public function lockInstallationAdmins(): void

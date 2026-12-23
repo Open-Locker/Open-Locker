@@ -17,9 +17,11 @@ enum Role: string
     /**
      * The global admin role from before #485. It is not a case, so it gives no
      * rights. A stored row stays only for a rollback to the version before
-     * `platform_admin`. New code must not grant or read it; in the app, only
-     * UserAdministrationService::changeRole() may name it, to remove it
-     * (RoleReadBoundaryTest). Old stored events with this value stay readable.
+     * `platform_admin`. New code must not grant it or give rights for it.
+     * In the app, only two places may name it (RoleReadBoundaryTest):
+     * UserAdministrationService::changeRole() removes it, and
+     * OrganizationRoles::hasDeprecatedAdmin() lets `first-admin:create` see
+     * that an admin still waits for the upgrade. Old stored events with this value stay readable.
      *
      * @deprecated Replaced by {@see self::PlatformAdmin}. Remove it in a later
      *             release, when a rollback to a version before

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Aggregates\UserRoleAggregate;
+use App\Enums\Role;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -80,6 +82,27 @@ class CreateFirstAdminTest extends TestCase
 
         $this->assertDatabaseMissing('users', ['email' => 'second@example.test']);
         $this->assertSame(1, User::adminRoleCount());
+    }
+
+    /**
+     * The upgrade did not run yet, or the previous version changed the role
+     * during a rollback. The installation has an admin, so a container start
+     * must not give the role to somebody new.
+     */
+    public function test_it_creates_nothing_while_an_admin_of_the_previous_version_waits_for_the_upgrade(): void
+    {
+        $admin = User::factory()->create();
+        UserRoleAggregate::retrieve(UserRoleAggregate::aggregateUuidFor($admin->id))
+            ->grantRole($admin->id, Role::LEGACY_ADMIN, null, now())
+            ->persist();
+        config(['admin.first_admin_email' => 'second@example.test']);
+
+        $this->artisan('first-admin:create')
+            ->expectsOutputToContain('migrate:refresh --force --path=database/migrations/2026_12_23_000001_make_admins_platform_admins.php')
+            ->assertSuccessful();
+
+        $this->assertDatabaseMissing('users', ['email' => 'second@example.test']);
+        $this->assertSame(0, User::adminRoleCount());
     }
 
     public function test_running_it_twice_creates_only_one_admin(): void

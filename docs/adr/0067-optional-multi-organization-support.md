@@ -334,7 +334,10 @@ The old `admin` value is deprecated:
 - The stored row stays only for a rollback to the version before
   `platform_admin`. That version still finds its admins in it. A demotion
   removes the row together with `platform_admin`.
-- New code does not grant or read it. `RoleReadBoundaryTest` enforces this.
+- New code does not grant it or give rights for it. `RoleReadBoundaryTest`
+  enforces this.
+- `first-admin:create` creates nothing while a holder of the old role exists
+  and no `platform_admin` does. It prints a warning that names the upgrade.
 - A later release removes the rows and the value, when a rollback to a
   version before `platform_admin` is no longer supported.
 - Old `admin` events stay readable without a time limit.
@@ -345,11 +348,16 @@ has no installation role. The older code does not know
 becomes a `member` until a replay on the newer version. An action that adds
 such an admin to the organization again fails there.
 
-The older version writes only the old `admin` role. After the next upgrade,
-the operator runs the migration again for the admins it promoted:
+The older version knows only the old `admin` role. It gives that role to new
+admins, and it revokes `platform_admin` when somebody saves the role of an
+upgraded admin again. The next upgrade does not run the migration a second
+time. Thus the operator runs this command after every upgrade that follows a
+rollback:
 `php artisan migrate:refresh --force --path=database/migrations/2026_12_23_000001_make_admins_platform_admins.php`.
+It gives `platform_admin` to each holder of the old role who does not have it.
 The command prints `Migration not found` for every other migration, which is
 expected. Never run it without the full `--path`: it then deletes all data.
+
 A user whom the older version demoted stays `admin` of the default
 organization. While multi-organization mode is off, saving the role of this
 user again in the panel removes that role too.

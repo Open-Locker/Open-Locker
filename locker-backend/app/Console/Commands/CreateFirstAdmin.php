@@ -8,6 +8,7 @@ use App\Enums\OrganizationRole;
 use App\Models\User;
 use App\Services\OrganizationContext;
 use App\Services\OrganizationMembershipService;
+use App\Services\OrganizationRoles;
 use App\Services\UserAdministrationService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
@@ -15,6 +16,8 @@ use Illuminate\Support\Str;
 
 class CreateFirstAdmin extends Command
 {
+    private const REFRESH_COMMAND = 'php artisan migrate:refresh --force --path=database/migrations/2026_12_23_000001_make_admins_platform_admins.php';
+
     /** @var string */
     protected $signature = 'first-admin:create {email? : Address of the administrator; defaults to ADMIN_EMAIL}';
 
@@ -25,6 +28,7 @@ class CreateFirstAdmin extends Command
         UserAdministrationService $userAdministration,
         OrganizationMembershipService $memberships,
         OrganizationContext $organizationContext,
+        OrganizationRoles $organizationRoles,
     ): int {
         $email = $this->argument('email') ?? config('admin.first_admin_email');
 
@@ -49,6 +53,17 @@ class CreateFirstAdmin extends Command
         // command that did it at any time would be a way around that.
         if (User::adminRoleCount() > 0) {
             $this->info('An administrator already exists; grant further roles from the admin panel.');
+
+            return self::SUCCESS;
+        }
+
+        // An admin of the previous version waits for the upgrade: the migrations
+        // did not run yet, or that version changed the role during a rollback.
+        // A container start must not give the top role to somebody new.
+        if ($organizationRoles->hasDeprecatedAdmin()) {
+            $this->warn('This installation has an administrator of an older version, so no administrator was created.');
+            $this->warn('The upgrade gives this person the platform administrator role: run "php artisan migrate --force".');
+            $this->warn('After a rollback, run "'.self::REFRESH_COMMAND.'" instead (ADR-0067).');
 
             return self::SUCCESS;
         }

@@ -250,6 +250,10 @@ class OrganizationMigrationUpgradeTest extends TestCase
         $roles($manager)->grantRole($manager, 'manager', $admin, now())->persist();
         DB::table('users')->where('id', $deletedAdmin)->delete();
 
+        // A container can run first-admin:create before the migrations. The
+        // installation has an admin, so nobody new gets the role.
+        $this->assertFirstAdminCommandChangesNothing();
+
         $this->assertSame(0, Artisan::call('migrate', ['--force' => true]));
 
         $live = $this->roleRows();
@@ -267,6 +271,8 @@ class OrganizationMigrationUpgradeTest extends TestCase
         }
         $this->assertFalse(User::query()->findOrFail($formerAdmin)->can(Permission::PanelAccess->value));
 
+        $this->assertFirstAdminCommandChangesNothing();
+
         // The deprecated rows stay for a rollback to the previous version.
         $this->assertSame([$admin, $regrantedAdmin], DB::table('user_roles')->where('role', Role::LEGACY_ADMIN)->orderBy('user_id')->pluck('user_id')->all());
 
@@ -282,6 +288,18 @@ class OrganizationMigrationUpgradeTest extends TestCase
         DB::table('organization_user')->delete();
         $this->assertSame(0, Artisan::call('event-sourcing:replay', ['--force' => true]));
         $this->assertSame($live, $this->roleRows());
+    }
+
+    private function assertFirstAdminCommandChangesNothing(): void
+    {
+        $counts = static fn (): array => [DB::table('users')->count(), DB::table('user_roles')->count(), DB::table('stored_events')->count()];
+        $before = $counts();
+
+        foreach (['new@example.com', 'former@example.com'] as $email) {
+            $this->assertSame(0, Artisan::call('first-admin:create', ['email' => $email]));
+        }
+
+        $this->assertSame($before, $counts());
     }
 
     /**
