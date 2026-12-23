@@ -36,6 +36,7 @@ class UserAccessesRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            ->emptyStateHeading(__('No user access'))
             ->recordTitleAttribute('id')
             ->modifyQueryUsing(function (Builder $query): Builder {
                 /** @var Builder<CompartmentAccess> $query */

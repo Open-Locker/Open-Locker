@@ -39,6 +39,7 @@ class CompartmentAccessesRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            ->emptyStateHeading(__('No compartment access'))
             ->recordTitleAttribute('id')
             ->defaultSort('compartment.number')
             // Every column below reaches through `compartment`, and two reach a

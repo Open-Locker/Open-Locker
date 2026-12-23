@@ -654,5 +654,12 @@
     "You were added to :organization": "Sie wurden zu :organization hinzugefügt",
     "An administrator added your account to the organization :organization.": "Ein Administrator hat Ihr Konto zur Organisation :organization hinzugefügt.",
     "Sign in with your existing account. You do not need a new password.": "Melden Sie sich mit Ihrem bestehenden Konto an. Sie brauchen kein neues Passwort.",
-    "{1} :organizations will have no organization admin after this.|[2,*] :organizations will have no organization admin after this.": "{1} Nach dem Löschen hat :organizations keinen Organisations-Admin mehr.|[2,*] Nach dem Löschen haben :organizations keinen Organisations-Admin mehr."
+    "{1} :organizations will have no organization admin after this.|[2,*] :organizations will have no organization admin after this.": "{1} Nach dem Löschen hat :organizations keinen Organisations-Admin mehr.|[2,*] Nach dem Löschen haben :organizations keinen Organisations-Admin mehr.",
+    "No user access": "Keine Benutzerzugänge",
+    "No group access": "Keine Gruppenzugänge",
+    "No compartment access": "Keine Fachzugänge",
+    "No members": "Keine Mitglieder",
+    "No compartments": "Keine Fächer",
+    "No open commands": "Keine Öffnungsbefehle",
+    "No groups": "Keine Gruppen"
 }

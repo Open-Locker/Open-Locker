@@ -35,6 +35,7 @@ class MembersRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            ->emptyStateHeading(__('No members'))
             ->recordTitleAttribute('email')
             // The Remove action reads the roles and organizations of each member.
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['userRoles', 'organizations']))

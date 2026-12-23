@@ -31,6 +31,7 @@ class GroupMembershipsRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            ->emptyStateHeading(__('No groups'))
             ->recordTitleAttribute('name')
             ->modelLabel(__('Group'))
             ->pluralModelLabel(__('Groups'))
