@@ -374,26 +374,50 @@ class OrganizationAuthorizationMatrixTest extends TestCase
         $this->actingAs($actor);
 
         if (in_array($action, ['add to group', 'remove from group'], true)) {
-            return $this->groupPanelResult($target, $action === 'add to group') ? 'allowed' : 'refused';
+            return $this->groupPanelResult($target, $action === 'add to group');
         }
 
         if ($page !== 200) {
             return 'refused';
         }
 
-        $done = match ($action) {
-            'view' => $this->listShows($target),
-            'edit profile' => $this->saves($target, ['first_name' => 'Changed'], fn (User $user): bool => $user->first_name === 'Changed'),
-            'change email' => $this->saves($target, ['email' => 'changed-'.$target->id.'@example.test'], fn (User $user): bool => $user->email === 'changed-'.$target->id.'@example.test'),
+        return match ($action) {
+            'view' => $this->listShows($target) ? 'allowed' : 'refused',
+            'edit profile' => $this->saves($target, ['first_name' => 'Changed'], fn (User $user): bool => $user->first_name === 'Changed') ? 'allowed' : 'refused',
+            'change email' => $this->saves($target, ['email' => 'changed-'.$target->id.'@example.test'], fn (User $user): bool => $user->email === 'changed-'.$target->id.'@example.test') ? 'allowed' : 'refused',
             'delete' => $this->editPageAction($target, 'delete', [], fn (): bool => User::query()->whereKey($target->id)->doesntExist()),
             'send password reset' => $this->editPageAction($target, 'sendPasswordResetLink', [], fn (): bool => $this->wasNotified($target, WebResetPasswordNotification::class)),
             'send verification email' => $this->editPageAction($target, 'sendVerificationEmail', [], fn (): bool => $this->wasNotified($target, WebVerifyEmailNotification::class)),
-            'change role' => $this->editPageAction($target, 'changeRole', ['role' => Role::Manager->value], fn (): bool => $this->fresh($target->id)->roleNames() === [Role::Manager->value]),
+            'change role' => $this->changesRole($target),
             'grant access' => $this->grantsOnUserPage($target),
             'revoke access' => $this->revokesOnUserPage($target),
         };
+    }
 
-        return $done ? 'allowed' : 'refused';
+    /**
+     * The new role differs from the current one, so a refused call cannot
+     * look like an effect.
+     */
+    private function changesRole(User $target): string
+    {
+        $before = $target->roleNames();
+        $role = in_array(Role::Manager->value, $before, true) ? Role::User : Role::Manager;
+
+        return $this->editPageAction($target, 'changeRole', ['role' => $role->value], fn (): bool => $this->fresh($target->id)->roleNames() !== $before);
+    }
+
+    /**
+     * Visibility and effect are separate results. "allowed" needs both,
+     * "refused" needs neither. Any other mix is a defect of the panel.
+     */
+    private function outcome(bool $offered, bool $effect): string
+    {
+        return match (true) {
+            $offered && $effect => 'allowed',
+            ! $offered && ! $effect => 'refused',
+            $offered => 'offered without effect',
+            default => 'changed while not offered',
+        };
     }
 
     private function listShows(User $target): bool
@@ -415,46 +439,45 @@ class OrganizationAuthorizationMatrixTest extends TestCase
     }
 
     /**
-     * The action counts as offered when it is visible and its call has the
-     * effect. A hidden action is still called, as a crafted request would.
+     * A hidden action is still called, as a crafted request would.
      *
      * @param  array<string, string>  $data
      * @param  Closure(): bool  $effect
      */
-    private function editPageAction(User $target, string $name, array $data, Closure $effect): bool
+    private function editPageAction(User $target, string $name, array $data, Closure $effect): string
     {
         $visible = $this->attempt(fn () => Livewire::test(EditUser::class, ['record' => $target->getKey()])->assertActionVisible($name));
         $this->attempt(fn () => Livewire::test(EditUser::class, ['record' => $target->getKey()])->callAction($name, $data));
 
-        return $effect() && $visible;
+        return $this->outcome($visible, $effect());
     }
 
-    private function grantsOnUserPage(User $target): bool
+    private function grantsOnUserPage(User $target): string
     {
         $component = Livewire::test(CompartmentAccessesRelationManager::class, ['ownerRecord' => $target, 'pageClass' => EditUser::class]);
         $visible = $this->attempt(fn () => $component->assertActionVisible(TestAction::make('grantAccess')->table()));
         $offered = array_key_exists((string) $this->grantCompartment->id, (new ReflectionMethod(CompartmentAccessesRelationManager::class, 'grantableCompartmentOptions'))->invoke($component->instance()));
         $this->attempt(fn () => $component->callAction(TestAction::make('grantAccess')->table(), data: ['compartment_ids' => [(string) $this->grantCompartment->id]]));
 
-        return $visible && $offered && app(CompartmentAccessService::class)->hasActiveDirectAccess($target, $this->grantCompartment);
+        return $this->outcome($visible && $offered, app(CompartmentAccessService::class)->hasActiveDirectAccess($target, $this->grantCompartment));
     }
 
-    private function revokesOnUserPage(User $target): bool
+    private function revokesOnUserPage(User $target): string
     {
         $grant = CompartmentAccess::query()->where('user_id', $target->id)->where('compartment_id', $this->revokeCompartment->id)->sole();
         $component = Livewire::test(CompartmentAccessesRelationManager::class, ['ownerRecord' => $target, 'pageClass' => EditUser::class]);
         $visible = $this->attempt(fn () => $component->assertActionVisible(TestAction::make('revokeAccess')->table($grant)));
         $this->attempt(fn () => $component->callAction(TestAction::make('revokeAccess')->table($grant)));
 
-        return $visible && ! app(CompartmentAccessService::class)->hasActiveDirectAccess($target, $this->revokeCompartment);
+        return $this->outcome($visible, ! app(CompartmentAccessService::class)->hasActiveDirectAccess($target, $this->revokeCompartment));
     }
 
-    private function groupPanelResult(User $target, bool $add): bool
+    private function groupPanelResult(User $target, bool $add): string
     {
         $group = $add ? $this->addGroup : $this->removeGroup;
 
         if ($this->get(GroupResource::getUrl('edit', ['record' => $group], tenant: $this->organizationB))->status() !== 200) {
-            return false;
+            return 'refused';
         }
 
         Filament::setTenant($this->organizationB);
@@ -466,13 +489,13 @@ class OrganizationAuthorizationMatrixTest extends TestCase
             $offered = array_key_exists((string) $target->id, (new ReflectionMethod(MembersRelationManager::class, 'addableUserOptions'))->invoke($component->instance()));
             $this->attempt(fn () => $component->callAction(TestAction::make('addMember')->table(), data: ['user_ids' => [(string) $target->id]]));
 
-            return $visible && $offered && $isMember();
+            return $this->outcome($visible && $offered, $isMember());
         }
 
         $visible = $this->attempt(fn () => $component->assertActionVisible(TestAction::make('removeMember')->table($target)));
         $this->attempt(fn () => $component->callAction(TestAction::make('removeMember')->table($target)));
 
-        return $visible && ! $isMember();
+        return $this->outcome($visible, ! $isMember());
     }
 
     /**
