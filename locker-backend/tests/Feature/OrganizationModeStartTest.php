@@ -202,6 +202,14 @@ class OrganizationModeStartTest extends TestCase
         $this->assertSame('', $output);
     }
 
+    public function test_the_image_contains_the_entrypoint_check(): void
+    {
+        $this->assertStringContainsString(
+            'COPY --chmod=755 docker/entrypoint.d/60-organization-mode.sh /etc/entrypoint.d/60-organization-mode.sh',
+            (string) file_get_contents(base_path('docker/8.4/Dockerfile')),
+        );
+    }
+
     /**
      * Runs the script with a `php` that prints its arguments.
      *
