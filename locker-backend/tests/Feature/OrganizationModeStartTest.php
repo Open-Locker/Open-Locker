@@ -57,14 +57,21 @@ class OrganizationModeStartTest extends TestCase
     }
 
     /**
+     * Written out, so that a command removed from the guard fails a test.
+     *
      * @return array<string, array{string}>
      */
     public static function servingCommands(): array
     {
-        return array_map(
-            static fn (string $command): array => [$command],
-            array_combine(OrganizationModeGuard::SERVING_COMMANDS, OrganizationModeGuard::SERVING_COMMANDS),
-        );
+        return [
+            'mqtt:listen' => ['mqtt:listen'],
+            'queue:listen' => ['queue:listen'],
+            'queue:work' => ['queue:work'],
+            'reverb:start' => ['reverb:start'],
+            'schedule:run' => ['schedule:run'],
+            'schedule:work' => ['schedule:work'],
+            'serve' => ['serve'],
+        ];
     }
 
     public function test_the_guard_runs_when_artisan_runs_a_worker(): void
@@ -88,7 +95,7 @@ class OrganizationModeStartTest extends TestCase
         } catch (MultiOrganizationModeOffException $exception) {
             $this->assertStringContainsString('3 organizations', $exception->getMessage());
             $this->assertStringContainsString('Set MULTI_ORGANIZATION=true', $exception->getMessage());
-            $this->assertStringContainsString('docker compose up -d', $exception->getMessage());
+            $this->assertStringContainsString('--force-recreate', $exception->getMessage());
             $this->assertStringContainsString('php artisan config:clear', $exception->getMessage());
         }
     }

@@ -17,9 +17,10 @@ class MultiOrganizationModeOffException extends RuntimeException
         parent::__construct(sprintf(
             'Open-Locker does not start: the database has %d organizations, but multi-organization mode is off. '
             .'You cannot turn this mode off while more than one organization exists. '
-            .'Set MULTI_ORGANIZATION=true in the environment. '
-            .'Then recreate the containers with `docker compose up -d` (`docker compose restart` keeps the old value), '
-            .'or, without Docker, run `php artisan config:clear` and start the process again.',
+            .'Set MULTI_ORGANIZATION=true in the .env file of the backend (in Coolify: in the environment variables). '
+            .'Then recreate the containers: add --force-recreate to the "docker compose ... up -d" command of your installation, '
+            .'or redeploy in Coolify. A restart can keep the old value. '
+            .'Without Docker, run "php artisan config:clear" and start the process again.',
             $organizationCount,
         ));
     }
