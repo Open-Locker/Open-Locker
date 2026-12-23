@@ -1,5 +1,5 @@
-# For an ESP32-S3 with no lock panel, never for a release (ADR-0091):
-#   idf.py -B build/simpanel -D SDKCONFIG=build/simpanel/sdkconfig -D IDF_TARGET=esp32s3 \
+# For a board with no lock panel, never for a release (ADR-0091):
+#   idf.py -B build/simpanel -D SDKCONFIG=build/simpanel/sdkconfig \
 #     -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.dev;sdkconfig.simpanel" build
 # Then run scripts/panel_sim.py. Do not connect an RS485 converter to this build.
 CONFIG_LC_PANEL_BRIDGE=y

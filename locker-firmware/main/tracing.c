@@ -1,9 +1,5 @@
 #include "tracing.h"
 
-#include "sdkconfig.h"
-
-#if CONFIG_LC_TRACING
-
 #include <inttypes.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -24,6 +20,7 @@
 #include "lc_trace/otlp.h"
 #include "lc_trace/ring.h"
 #include "lc_trace/traced_ports.h"
+#include "sdkconfig.h"
 
 /*
  * The owner task records spans and every task records log lines, into two
@@ -422,61 +419,3 @@ void tracing_show(void (*write)(void *ctx, const char *text), void *ctx)
              logs.ring.dropped + logs.refused, last_status);
     write(ctx, text);
 }
-
-#else
-
-void tracing_start(const tracing_config_t *config)
-{
-    (void)config;
-}
-
-lc_command_journal_port_t tracing_journal(const lc_command_journal_port_t *journal)
-{
-    return *journal;
-}
-
-lc_locker_bus_port_t tracing_bus(const lc_locker_bus_port_t *bus)
-{
-    return *bus;
-}
-
-lc_outbound_port_t tracing_outbound(const lc_outbound_port_t *outbound)
-{
-    return *outbound;
-}
-
-void tracing_set_owner(void)
-{
-}
-
-void tracing_command_begin(const lc_command_t *command)
-{
-    (void)command;
-}
-
-void tracing_command_end(void)
-{
-}
-
-void tracing_publish_result(uint32_t publish_id, bool acknowledged)
-{
-    (void)publish_id;
-    (void)acknowledged;
-}
-
-void tracing_stamp(lc_mqtt_envelope_t *envelope)
-{
-    (void)envelope;
-}
-
-void tracing_bus_waited(int64_t wait_us)
-{
-    (void)wait_us;
-}
-
-void tracing_show(void (*write)(void *ctx, const char *text), void *ctx)
-{
-    write(ctx, "ok trace=off\n");
-}
-
-#endif

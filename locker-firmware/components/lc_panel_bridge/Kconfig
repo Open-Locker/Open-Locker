@@ -2,7 +2,6 @@ menu "Locker panel simulator bridge"
 
     config LC_PANEL_BRIDGE
         bool "Connect the RS485 UART to a panel simulator over native USB (bench only)"
-        depends on SOC_USB_SERIAL_JTAG_SUPPORTED && SOC_UART_HP_NUM > 2
         depends on ESP_CONSOLE_SECONDARY_NONE
         default n
         help

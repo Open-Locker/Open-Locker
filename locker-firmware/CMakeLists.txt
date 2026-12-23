@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.16)
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
-# One lock file per chip: the component manager records the target in it.
-idf_build_set_property(DEPENDENCIES_LOCK "${CMAKE_CURRENT_LIST_DIR}/dependencies.lock.${IDF_TARGET}")
+if(NOT IDF_TARGET STREQUAL "esp32s3")
+  message(FATAL_ERROR "The firmware runs only on the ESP32-S3 (ADR-0091), not on ${IDF_TARGET}. "
+                      "If an old sdkconfig selects it, delete that file and the build folder.")
+endif()
 project(locker-firmware)

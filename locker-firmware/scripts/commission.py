@@ -65,9 +65,9 @@ PROFILE = pathlib.Path.home() / ".openlocker.json"
 # USB: the device refuses longer lines (LC_CONSOLE_LINE_MAX).
 LINE_MAX = 1536
 CONFIGURE_REPLY_TIMEOUT_S = 20
-# The USB-serial chips of the bench boards. The ESP32-S3 board also shows the chip's
+# The USB-serial chip of the board. The board also shows the chip's
 # native USB port (303A:1001); the console is not there, so it is not in this list.
-BOARD_CHIPS = {(0x1A86, 0x55D4): "CH9102", (0x1A86, 0x55D3): "CH343"}
+BOARD_CHIPS = {(0x1A86, 0x55D3): "CH343"}
 
 # Setup network.
 OL_CONFIG_VERSION = 1
@@ -644,7 +644,7 @@ def main(argv):
     parser.add_argument("--baud", type=int, default=115200, help="USB only")
     parser.add_argument("--esp-prov", default=str(DEFAULT_ESP_PROV), help="setup network only: path to the network_provisioning component's tool/esp_prov (default: the firmware build tree's)")
     parser.add_argument("--address", default=DEFAULT_ADDRESS, help="setup network only: the unit's address on its setup network")
-    parser.add_argument("--traces", action="store_true", help="also ask for the OpenTelemetry collector that gets the unit's traces and logs (ESP32-S3 only)")
+    parser.add_argument("--traces", action="store_true", help="also ask for the OpenTelemetry collector that gets the unit's traces and logs")
     args = parser.parse_args(argv)
 
     if not sys.stdin.isatty():

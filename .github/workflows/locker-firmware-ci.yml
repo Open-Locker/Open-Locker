@@ -59,20 +59,11 @@ jobs:
         uses: espressif/esp-idf-ci-action@v1
         with:
           esp_idf_version: v6.1
-          target: esp32
-          path: locker-firmware
-
-      # Its own build folder and sdkconfig: the values of the other chip must not leak in (ADR-0091).
-      - name: Build the firmware for the ESP32-S3
-        uses: espressif/esp-idf-ci-action@v1
-        with:
-          esp_idf_version: v6.1
           target: esp32s3
           path: locker-firmware
-          command: idf.py -B build/esp32s3 -D SDKCONFIG=build/esp32s3/sdkconfig build
 
       # The bench build, which also has the development settings: it must not stop compiling.
-      - name: Build the bench firmware for the ESP32-S3
+      - name: Build the bench firmware
         uses: espressif/esp-idf-ci-action@v1
         with:
           esp_idf_version: v6.1
@@ -94,7 +85,5 @@ jobs:
       # and core dumps, which can hold passwords (ADR-0094), must stay out.
       - name: Check bench settings are off in the default build
         run: |
-          for config in sdkconfig build/esp32s3/sdkconfig; do
-            test -f "$config"
-            if grep -E '^CONFIG_(LC_ALLOW_PLAINTEXT_MQTT|LC_PANEL_BRIDGE|ESP_COREDUMP_ENABLE)=y' "$config"; then exit 1; fi
-          done
+          test -f sdkconfig
+          if grep -E '^CONFIG_(LC_ALLOW_PLAINTEXT_MQTT|LC_PANEL_BRIDGE|ESP_COREDUMP_ENABLE)=y' sdkconfig; then exit 1; fi

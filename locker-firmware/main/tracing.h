@@ -13,7 +13,7 @@
 /*
  * Traces and logs of this device (ADR-0092). Everything here is a no-op, and
  * the port functions return the port they were given, while tracing is off: on
- * a board without PSRAM, and on a configured unit without a trace endpoint. On
+ * a board without a working PSRAM, and on a configured unit without a trace endpoint. On
  * the bench it records, so `trace` can show the spans, and sends nothing.
  */
 

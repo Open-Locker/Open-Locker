@@ -17,32 +17,19 @@
  * again on the following samples for about 2 s, then reported.
  */
 
-#if CONFIG_IDF_TARGET_ESP32S3
-#define PIN_RESERVED LC_PIN_RESERVED_ESP32S3
-#define BUTTON_PIN_REJECTED(...) LC_BUTTON_PIN_REJECTED(ESP32S3, __VA_ARGS__)
-#define DEFAULT_CONSOLE_TX 43
-#define DEFAULT_CONSOLE_RX 44
-#elif CONFIG_IDF_TARGET_ESP32
-#define PIN_RESERVED LC_PIN_RESERVED_ESP32
-#define BUTTON_PIN_REJECTED(...) LC_BUTTON_PIN_REJECTED(ESP32, __VA_ARGS__)
-#define DEFAULT_CONSOLE_TX 1
-#define DEFAULT_CONSOLE_RX 3
-#else
-#error "add the reserved pins of this chip to lc_button/pin.h (ADR-0091)"
-#endif
-
 #ifndef CONFIG_ESP_CONSOLE_UART_TX_GPIO
-#define CONFIG_ESP_CONSOLE_UART_TX_GPIO DEFAULT_CONSOLE_TX
+#define CONFIG_ESP_CONSOLE_UART_TX_GPIO 43
 #endif
 #ifndef CONFIG_ESP_CONSOLE_UART_RX_GPIO
-#define CONFIG_ESP_CONSOLE_UART_RX_GPIO DEFAULT_CONSOLE_RX
+#define CONFIG_ESP_CONSOLE_UART_RX_GPIO 44
 #endif
 
-_Static_assert(!BUTTON_PIN_REJECTED(CONFIG_LC_RESET_BUTTON_GPIO, CONFIG_LC_RS485_TX_PIN,
-                                    CONFIG_LC_RS485_RX_PIN, CONFIG_ESP_CONSOLE_UART_TX_GPIO,
-                                    CONFIG_ESP_CONSOLE_UART_RX_GPIO),
+_Static_assert(!LC_BUTTON_PIN_REJECTED(CONFIG_LC_RESET_BUTTON_GPIO, CONFIG_LC_RS485_TX_PIN,
+                                       CONFIG_LC_RS485_RX_PIN, CONFIG_ESP_CONSOLE_UART_TX_GPIO,
+                                       CONFIG_ESP_CONSOLE_UART_RX_GPIO),
                "CONFIG_LC_RESET_BUTTON_GPIO is a pin the chip, the console or the RS485 line uses");
-_Static_assert(!PIN_RESERVED(CONFIG_LC_RS485_TX_PIN) && !PIN_RESERVED(CONFIG_LC_RS485_RX_PIN) &&
+_Static_assert(!LC_PIN_RESERVED(CONFIG_LC_RS485_TX_PIN) &&
+                   !LC_PIN_RESERVED(CONFIG_LC_RS485_RX_PIN) &&
                    CONFIG_LC_RS485_TX_PIN != CONFIG_LC_RS485_RX_PIN,
                "the RS485 pins must differ, and the chip must not use them itself");
 

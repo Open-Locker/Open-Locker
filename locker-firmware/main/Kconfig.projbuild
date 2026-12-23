@@ -2,8 +2,7 @@ menu "Locker reset button"
 
     config LC_RESET_BUTTON_GPIO
         int "Reset button GPIO"
-        range 0 48 if IDF_TARGET_ESP32S3
-        range 0 39
+        range 0 48
         default 4
         help
             A button from this pin to GND, with the internal pull-up. Held for
@@ -15,18 +14,12 @@ endmenu
 
 menu "Locker tracing"
 
-    config LC_TRACING
-        bool "Record traces and logs for an OpenTelemetry collector"
-        depends on SPIRAM
-        default y
-        help
-            Records what happens to each command, and the log, in PSRAM and
-            sends both to the collector that was entered at commissioning
-            (ADR-0092). Without a collector nothing is recorded or sent.
+    # The firmware records what happens to each command, and the log, in PSRAM and
+    # sends both to the collector that was entered at commissioning (ADR-0092).
+    # Without a collector nothing is recorded or sent.
 
     config LC_TRACING_SPANS
         int "Spans kept while the collector cannot be reached"
-        depends on LC_TRACING
         range 64 4096
         default 4096
         help
@@ -34,7 +27,6 @@ menu "Locker tracing"
 
     config LC_TRACING_LOGS
         int "Log lines kept while the collector cannot be reached"
-        depends on LC_TRACING
         range 64 4096
         default 4096
         help
