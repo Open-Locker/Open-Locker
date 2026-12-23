@@ -1,72 +1,156 @@
 # PR examples
 
-Two finished bodies, shortened. Match their density, not their length.
+Three finished bodies, shortened. Match their plain words and their density.
 
-## One-way door: a data migration
+## Behavior change: who sees what
 
-Title: `fix(backend): default locker banks to rs485_lock_board`
+Title: `feat(api): show organization admins all their compartments`
 
 ````markdown
-Closes #398. Completes ADR-0089 rollout step 5 for the backend.
+Closes #494
 
-## Summary
+## Problem
 
-The locker client (#312) and the ESP32 firmware accept only `rs485_lock_board`.
-The backend now uses only that adapter type.
+Two organizations can share one Open-Locker installation, for example a library
+and a sports club. The sports club admin opens the app and sees only the lockers
+that someone granted to them. The other lockers of their own club are missing.
 
-`adapter_type` is a plain column that the admin form writes. It has no domain
-event or aggregate path, so the migration updates the rows directly.
+## What changes
 
-## Evidence
+| Person | Before | After |
+|---|---|---|
+| Sports club admin, club lockers | Granted lockers | **All lockers** |
+| Same person, as a library member | Granted lockers | Granted lockers |
+| Normal member | Granted lockers | Granted lockers |
 
-- **Before:** a new locker bank gets `waveshare_modbus`, and a client built
-  after #312 rejects its `apply_config`.
-- **After:**
-  ```text
-  test_new_locker_banks_default_to_the_rs485_lock_board              PASS
-  test_migration_moves_legacy_waveshare_banks_to_the_rs485_lock_board PASS
-  ```
-  Full backend suite OK. Pint and PHPStan level 8 pass.
+The admin can also open these lockers from the app.
 
-## Decision record
+## How we know it works
 
-- [x] None: follows ADR-0089, which already decided the change.
+- **Before:** 2 of the 5 tests in `OrganizationAdminAppAccessTest` fail. The
+  admin of the sports club gets an empty list.
+- **After:** all 5 pass, and so does the full backend suite (1195 tests).
 
-## Merge danger
+**Not tested:** the app on a phone. We only read its code, which needs no change.
 
-**Door:** one-way. The migration rewrites stored rows, and `down()` does
-nothing, because the new code cannot read `waveshare_modbus`.
+## Risk
 
-**Blast radius:** deployed banks and the admin panel. Each migrated bank gets a
-new `config_hash`, so operators must send the configuration again.
+**Easy to undo.** No stored data changes. A mistake could show a person lockers
+of another organization. Tests check this.
+
+## Before you merge
+
+Merge #511 first. It sends live updates to organization admins. Without it, the
+admin sees a door change on these other lockers only after the app loads the list
+again.
+
+<details>
+<summary>Details for the code reviewer</summary>
+
+**Decision record:** None. This change implements ADR-0067 decision 14.
+
+**Evidence:** Pint and PHPStan pass.
+`.github/scripts/check-openapi-mobile-drift.sh` reports that the generated client
+is in sync. One test proves that more banks and compartments cause no more queries.
+
+**AI assistance:** Claude Code wrote the code, the tests and this description.
+
+</details>
 ````
 
-## Two-way door: tooling only
+## Hard to undo, with many changes
 
-Title: `docs(agents): add REVIEW.md for pull request reviews`
+Title: `feat(firmware)!: run only on the ESP32-S3, with tracing`
 
 ````markdown
-Refs #89
+Refs #455
 
-## Summary
+## Problem
 
-Adds a root `REVIEW.md` with review-only rules: what counts as Important in
-Open-Locker, a cap of five nits, what CI already enforces, and what every PR
-must have.
+The firmware is the program on the small controller that opens the locks. When a
+door opens slowly or fails, we can follow the command only as far as the message
+server. The trace does not show what the controller did.
 
-## Evidence
+## What changes
 
-- **Before:** reviews apply the project rules with default severities.
-- **After:** the `reviewing-prs` skill and CodeRabbit read `REVIEW.md`. Each
-  rule was checked against the CI workflows and the ADRs it names.
+| Topic | Before | After |
+|---|---|---|
+| Controller chip | Classic ESP32 | **Only ESP32-S3** |
+| Trace of an open command | Ends at the message server | Continues in the controller |
+| Defective extra memory | Restarts without end | Starts and opens doors |
+| Remembered commands | 288 | 512 |
 
-## Decision record
+## How we know it works
 
-- [x] None: review guidance only, no architecture change.
+- **Before:** with a forced PSRAM failure, the board restarts 23 times in 12 s.
+- **After:** with the same failure, the board starts once and runs. On an
+  ESP32-S3 board with a simulated lock panel, 11 of 11 checks pass.
 
-## Merge danger
+**Not tested:** a real lock panel, and Wi-Fi, MQTT and TLS on the ESP32-S3.
 
-**Door:** two-way. Edit or delete the file to change review behavior.
+## Risk
 
-**Blast radius:** review comments only. Code, CI and builds stay the same.
+**Hard to undo** after a controller has this firmware: older firmware cannot read
+the larger list of commands. No controller is deployed today.
+
+## Before you merge
+
+Merge #507 first. It holds the decisions for this change.
+
+<details>
+<summary>Details for the code reviewer</summary>
+
+**Decision record:** Full ADR: #507 (ADR-0091 to ADR-0094).
+
+**Evidence:**
+
+- `verify.py --skip-target`: 30 of 30 host suites and 83 tool tests pass.
+- ESP-IDF host tests: 29 of 29 pass.
+- Journal index: with 288 commands, one claim took 1.08 s instead of 1 ms. In a
+  simulation of 5000 commands, no claim waits for a compaction now.
+
+**AI assistance:** Claude Code wrote the code, the tests and the docs, with
+decisions from the author.
+
+</details>
+````
+
+## Small change
+
+Title: `fix(mobile-app): accept openapi 3.1.2 in the client codegen`
+
+````markdown
+Refs #467
+
+## Problem
+
+A tool writes part of the mobile app code from the description of our API. A
+dependency update (#467) writes that description in a newer format, and the tool
+stops.
+
+## What changes
+
+The tool can read the new format. The app itself does not change.
+
+## How we know it works
+
+- **Before:** the check `Scramble OpenAPI vs generatedApi.ts` fails on #467 with
+  `Unsupported OpenAPI version: 3.1.2`.
+- **After:** the same check passes, and `generatedApi.ts` does not change.
+
+## Risk
+
+**Easy to undo.** It affects only the tool. The app does not ship it.
+
+<details>
+<summary>Details for the code reviewer</summary>
+
+**Decision record:** None. A dependency fix in the existing override list: a pnpm
+override selects `@apidevtools/swagger-parser` 13.1.0.
+
+**Evidence:** typecheck, lint, format and `pnpm run test:ci` pass.
+
+**AI assistance:** Claude Code wrote the change, the test and this description.
+
+</details>
 ````
