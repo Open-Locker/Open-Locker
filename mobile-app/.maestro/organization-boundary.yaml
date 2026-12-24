@@ -1,7 +1,9 @@
 # A member of organization B sees the locker bank of B. The member also has a
 # grant on a compartment of organization A, but the app must not show it.
 # Before the first run: `php artisan db:seed --class=E2eOrganizationSeeder` in
-# locker-backend. The flow changes no data, so it can run again.
+# locker-backend. The seeder creates a second organization, so the backend needs
+# `MULTI_ORGANIZATION=true`; without it, the backend does not start.
+# The flow changes no data, so it can run again.
 appId: com.openlocker.mobileapp.dev
 name: Organization boundary
 env:

@@ -78,9 +78,14 @@ jobs:
           context: ./locker-backend
           file: ./locker-backend/docker/8.4/Dockerfile
           push: false
+          load: true
+          tags: locker-backend:test
           platforms: linux/amd64
           cache-from: type=gha,scope=locker-backend
           cache-to: type=gha,mode=max,scope=locker-backend
+
+      - name: Start the image on an empty database
+        run: locker-backend/docker/tests/first-admin-start.sh locker-backend:test
 
   release-build:
     name: 'Backend: verify tagged image'
