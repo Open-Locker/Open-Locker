@@ -18,16 +18,17 @@ that someone granted to them. The other lockers of their own club are missing.
 ## What changes
 
 The sports club admin sees all lockers of the club in the app and can open them.
-If the same person is also a normal library member, they still see only the
-library lockers that someone granted to them. Nothing changes for normal members.
+The same person can also be a normal library member. In the library, they still
+see only the lockers that someone granted to them. Nothing changes for normal
+members.
 
 ## How it works
 
-When the app opens, it asks the server for the list of lockers. The server used
-to look only for grants: lockers that someone gave to this person or to one of
-their groups. Now it first checks which organizations the person manages, and adds
-all lockers of these organizations to the list. The server already let the admin
-open these lockers, so only the list changes.
+When the app opens, it asks the server for the list of lockers. Before, the server
+looked only for grants: lockers that someone gave to this person or their groups.
+Now it first checks which organizations the person is admin of. It adds all lockers
+of these organizations to the list. The server already let the admin open these
+lockers, so only the list changes.
 
 ## How we know it works
 
@@ -79,17 +80,19 @@ server. The trace does not show what the controller did.
 
 The trace of an open command now continues in the controller, so we can see where
 the time goes. The firmware runs only on the newer ESP32-S3 chip, not on the
-classic ESP32. A controller with defective extra memory still starts and opens
-doors; before, it restarted without end.
+classic ESP32. A controller with defective extra memory now starts and opens
+doors, but sends no traces. Before, it restarted without end.
 
 ## How it works
 
 The server sends an open command with a trace number. The controller reads the
-number, opens the lock, and notes how long each step took. A background task then
-sends these notes to the trace server, where they join the notes of our server
-under the same number. Opening a door never waits for this. The controller also
-remembers the last commands, so that it never opens a door twice for one command.
-That list grows from 288 to 512 commands.
+number, opens the lock, and notes how long each step took. A background task sends
+these notes to the trace server, if the installer entered one. There they join the
+notes of our server under the same number. Opening a door never waits for this.
+
+The controller also remembers the last commands, so that it never opens a door
+twice for one command. This list now has room for 512 commands instead of 288, so
+an open does not wait while the controller cleans the list.
 
 ## How we know it works
 

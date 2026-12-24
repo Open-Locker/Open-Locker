@@ -115,8 +115,8 @@ to add it.
 
 - Use everyday words above the fold: "the sports club admin", "the server
   stops". Use a code name only when the reader must type it or see it. Two
-  sections differ: "How it works" names each part after its job, and "How we
-  know it works" is for a technical reader.
+  sections differ: "How it works" gives the name of each part after its job, and
+  "How we know it works" is for a technical reader.
 - In multi-organization PRs, use the same two organizations each time: a
   library and a sports club.
 - Say what an issue or ADR decided, then link it. The number alone tells a
