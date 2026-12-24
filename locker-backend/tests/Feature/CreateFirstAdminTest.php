@@ -88,9 +88,9 @@ class CreateFirstAdminTest extends TestCase
     }
 
     /**
-     * The upgrade did not run yet, or the previous version changed the role
-     * during a rollback. The installation has an admin, so a container start
-     * must not give the role to somebody new.
+     * The previous version changed the role during a rollback, or the upgrade
+     * is not done yet. The installation has an admin, so the command must not
+     * give the role to somebody new.
      */
     public function test_it_creates_nothing_while_an_admin_of_the_previous_version_waits_for_the_upgrade(): void
     {

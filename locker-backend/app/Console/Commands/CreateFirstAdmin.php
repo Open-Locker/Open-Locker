@@ -46,8 +46,9 @@ class CreateFirstAdmin extends Command
             return self::FAILURE;
         }
 
-        // An admin of the previous version waits for the upgrade: the migrations
-        // did not run yet, or that version changed the role during a rollback.
+        // An admin of the previous version waits for the upgrade: that version
+        // changed the role during a rollback, or an operator runs this command
+        // before the migrations are done.
         // A container start must not give the top role to somebody new. This check
         // comes first: an upgrade that finishes now shows in the next check.
         if ($organizationRoles->deprecatedAdminIds() !== []) {

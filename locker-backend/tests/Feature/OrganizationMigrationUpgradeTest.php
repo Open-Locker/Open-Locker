@@ -250,8 +250,8 @@ class OrganizationMigrationUpgradeTest extends TestCase
         $roles($manager)->grantRole($manager, 'manager', $admin, now())->persist();
         DB::table('users')->where('id', $deletedAdmin)->delete();
 
-        // A container can run first-admin:create before the migrations. The
-        // installation has an admin, so nobody new gets the role.
+        // An operator can run first-admin:create before the migrations are
+        // done. The installation has an admin, so nobody new gets the role.
         $this->assertFirstAdminCommandChangesNothing();
 
         $this->assertSame(0, Artisan::call('migrate', ['--force' => true]));
