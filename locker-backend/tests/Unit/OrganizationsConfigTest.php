@@ -74,6 +74,7 @@ class OrganizationsConfigTest extends TestCase
             '1' => ['1', true],
             'on' => ['on', true],
             'yes' => ['yes', true],
+            'an unknown word' => ['enabled', false],
         ];
     }
 }
