@@ -1,7 +1,7 @@
 <!-- Title: type(scope): what changes, at most 64 characters, no issue number.
      The squash merge uses it as the commit subject and appends (#PR).
      Write for a reader who knows nothing about this work.
-     Above the fold, only "How we know it works" is technical.
+     Above the fold, only "How we know it works" is for a technical reader.
      Small change: one or two sentences for each section. -->
 
 Closes #
@@ -12,13 +12,15 @@ Closes #
 
 ## What changes
 
-<!-- What people see after the merge. Add a picture: a before/after table, a Mermaid
-     diagram for a flow, or screenshots for a screen. Delete the table when a
-     small change needs no picture. -->
+<!-- What people see after the merge, in normal text. Add screenshots for a screen, or a
+     Mermaid diagram for a flow. Use a table only to compare three or more cases. -->
 
-| | Before | After |
-|---|---|---|
-| | | |
+## How it works
+
+<!-- The mechanism in three to six sentences, in time order. Say what starts it, what
+     each part does, and what this PR changes there. Introduce each script, command or
+     service by its job, with its name in brackets. Small change: delete this section
+     when "What changes" already explains the mechanism. -->
 
 ## How we know it works
 

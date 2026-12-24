@@ -17,13 +17,18 @@ that someone granted to them. The other lockers of their own club are missing.
 
 ## What changes
 
-| Person | Before | After |
-|---|---|---|
-| Sports club admin, club lockers | Granted lockers | **All lockers** |
-| Same person, as a library member | Granted lockers | Granted lockers |
-| Normal member | Granted lockers | Granted lockers |
+The sports club admin sees all lockers of the club in the app and can open them.
+The same person can also be a normal library member. In the library, they still
+see only the lockers that someone granted to them. Nothing changes for normal
+members.
 
-The admin can also open these lockers from the app.
+## How it works
+
+When the app opens, it asks the server for the list of lockers. Before, the server
+looked only for grants: lockers that someone gave to this person or their groups.
+Now it first checks which organizations the person is admin of. It adds all lockers
+of these organizations to the list. The server already let the admin open these
+lockers, so only the list changes.
 
 ## How we know it works
 
@@ -73,12 +78,21 @@ server. The trace does not show what the controller did.
 
 ## What changes
 
-| Topic | Before | After |
-|---|---|---|
-| Controller chip | Classic ESP32 | **Only ESP32-S3** |
-| Trace of an open command | Ends at the message server | Continues in the controller |
-| Defective extra memory | Restarts without end | Starts and opens doors |
-| Remembered commands | 288 | 512 |
+The trace of an open command now continues in the controller, so we can see where
+the time goes. The firmware runs only on the newer ESP32-S3 chip, not on the
+classic ESP32. A controller with defective extra memory now starts and opens
+doors, but sends no traces. Before, it restarted without end.
+
+## How it works
+
+The server sends an open command with a trace number. The controller reads the
+number, opens the lock, and notes how long each step took. A background task sends
+these notes to the trace server, if the installer entered one. There they join the
+notes of our server under the same number. Opening a door never waits for this.
+
+The controller also remembers the last commands, so that it never opens a door
+twice for one command. This list now has room for 512 commands instead of 288, so
+an open does not wait while the controller cleans the list.
 
 ## How we know it works
 
