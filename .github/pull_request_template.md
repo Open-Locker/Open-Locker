@@ -12,13 +12,14 @@ Closes #
 
 ## What changes
 
-<!-- What people see after the merge. Add a picture: a before/after table, a Mermaid
-     diagram for a flow, or screenshots for a screen. Delete the table when a
-     small change needs no picture. -->
+<!-- What people see after the merge, in normal text. Add screenshots for a screen, or a
+     Mermaid diagram for a flow. Use a table only to compare three or more cases. -->
 
-| | Before | After |
-|---|---|---|
-| | | |
+## How it works
+
+<!-- The mechanism in three to six sentences, in time order: what starts it, which parts
+     act, what each part does, and what this PR changes there. Name a script or a
+     command after its job. Delete this section when "What changes" already says it. -->
 
 ## How we know it works
 
