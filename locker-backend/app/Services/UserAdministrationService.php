@@ -10,10 +10,12 @@ use App\Enums\Permission;
 use App\Enums\Role;
 use App\Exceptions\LastAdminException;
 use App\Exceptions\MissingOrganizationContextException;
+use App\Exceptions\OrganizationMismatchException;
 use App\Models\Organization;
 use App\Models\User;
 use App\Notifications\Organizations\AddedToOrganizationNotification;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -24,6 +26,8 @@ class UserAdministrationService
         private readonly OrganizationContext $organizationContext,
         private readonly OrganizationMembershipService $memberships,
         private readonly OrganizationRoles $organizationRoles,
+        private readonly CompartmentAccessService $compartmentAccess,
+        private readonly GroupAccessService $groupAccess,
     ) {}
 
     /**
@@ -98,6 +102,17 @@ class UserAdministrationService
 
         return $organizationIds !== []
             && array_diff($organizationIds, $actor->administeredOrganizationIds()) === [];
+    }
+
+    /**
+     * Whether the actor may delete the account itself. It reaches every
+     * organization, so only an installation role holds this right. For an
+     * organization admin, removeMembers() takes the place of a deletion
+     * (ADR-0067 decision 20).
+     */
+    public function canDeleteAccount(User $actor, User $target): bool
+    {
+        return $actor->hasPermission(Permission::UsersManage) && $this->canManageAccount($actor, $target);
     }
 
     /**
@@ -179,13 +194,16 @@ class UserAdministrationService
 
     /**
      * The names of the organizations that lose their last admin when these
-     * users are deleted (ADR-0067 decision 13). The deletion stays allowed;
-     * the panel shows the names as a warning.
+     * users are deleted, or when they leave the given organization or lose
+     * its admin role (ADR-0067 decision 13). The change stays allowed; the
+     * panel shows the names as a warning.
      *
      * @param  iterable<int, User>  $users
+     * @param  Organization|null  $only  The organization that changes; null for
+     *                                   a deletion, which reaches all of them.
      * @return list<string>
      */
-    public function organizationsLeftWithoutAdmin(iterable $users): array
+    public function organizationsLeftWithoutAdmin(iterable $users, ?Organization $only = null): array
     {
         $userIds = collect($users)->map(fn (User $user): int => $user->id)->all();
 
@@ -194,11 +212,118 @@ class UserAdministrationService
         }
 
         return array_values(Organization::query()
+            ->when($only !== null, fn (Builder $query): Builder => $query->whereKey($only?->id))
             ->whereIn('id', $this->organizationRoles->organizationIdsAdministeredOnlyBy($userIds))
             ->orderBy('name')
             ->get(['name'])
             ->map(fn (Organization $organization): string => $organization->name)
             ->all());
+    }
+
+    /**
+     * Whether the actor may give and take the organization admin role. The
+     * only place of this rule: only a platform admin holds roles.manage
+     * (ADR-0067 decision 9).
+     */
+    public function canManageOrganizationRoles(User $actor, Organization $organization): bool
+    {
+        return $actor->can(Permission::RolesManage->value, $organization);
+    }
+
+    /**
+     * Give or take the admin role of one organization.
+     *
+     * @throws AuthorizationException
+     * @throws OrganizationMismatchException when the target is not a member
+     */
+    public function changeOrganizationRole(User $actor, User $target, Organization $organization, OrganizationRole $role): void
+    {
+        throw_unless(
+            $this->canManageOrganizationRoles($actor, $organization),
+            AuthorizationException::class,
+            'You are not allowed to change the organization role.'
+        );
+
+        DB::transaction(function () use ($actor, $target, $organization, $role): void {
+            $this->lockUsers($actor, $target);
+            throw_unless($target->isMemberOfOrganization($organization->id), OrganizationMismatchException::userNotMemberOfOrganization());
+
+            $this->memberships->changeRole($organization, $target, $role, $actor->id);
+        });
+    }
+
+    /**
+     * Whether the actor may remove the target from the organization (ADR-0067
+     * decision 20). An organization admin does not remove another admin of
+     * the same organization or themselves, because the removal also takes the
+     * admin role. An installation manager removes nobody.
+     */
+    public function canRemoveMember(User $actor, User $target, Organization $organization): bool
+    {
+        if ($this->canManageOrganizationRoles($actor, $organization)) {
+            return true;
+        }
+
+        return $actor->isAdminOfOrganization($organization->id)
+            && ! $target->isAdminOfOrganization($organization->id)
+            && $actor->mayActOnAdminAccountOf($target, reducesAccess: true);
+    }
+
+    /**
+     * Remove members from one organization, all of them or none. The accounts
+     * and the other organizations stay. The removal revokes the direct grants
+     * and the group memberships of this organization first (ADR-0067
+     * decision 4). It ignores a user who is not a member.
+     *
+     * @param  iterable<int, User>  $targets
+     *
+     * @throws AuthorizationException
+     */
+    public function removeMembers(User $actor, Organization $organization, iterable $targets): void
+    {
+        $targets = collect($targets);
+
+        DB::transaction(function () use ($actor, $organization, $targets): void {
+            $this->lockUsers($actor, ...$targets);
+
+            foreach ($targets as $target) {
+                // Check inside the lock: a role may be new.
+                foreach ([$actor, $target] as $user) {
+                    $user->flushPermissionCache();
+                    $user->unsetRelation('organizations');
+                }
+
+                throw_unless(
+                    $this->canRemoveMember($actor, $target, $organization),
+                    AuthorizationException::class,
+                    'You are not allowed to remove this user from the organization.'
+                );
+
+                if (! $target->isMemberOfOrganization($organization->id)) {
+                    continue;
+                }
+
+                $this->compartmentAccess->revokeAllIn($organization, $target, $actor);
+                $this->groupAccess->removeFromAllIn($organization, $target, $actor);
+                $this->memberships->removeMember($organization, $target, $actor->id);
+            }
+        });
+    }
+
+    /**
+     * Hold these user rows until the end of the transaction. A grant holds the
+     * same row (OrganizationMembershipService::holdMembership()). The actor is
+     * included, and the rows are in the order of their ids, so two people who
+     * remove each other do not wait for each other for ever. "No key" lets
+     * other transactions still refer to these users.
+     */
+    private function lockUsers(User ...$users): void
+    {
+        User::query()
+            ->whereKey(array_map(static fn (User $user): int => $user->id, $users))
+            ->orderBy('id')
+            ->lock('for no key update')
+            ->get(['id']);
     }
 
     /**
@@ -226,7 +351,11 @@ class UserAdministrationService
         $targets = collect($targets);
 
         foreach ($targets as $target) {
-            $this->ensureCanManageAccount($actor, $target);
+            throw_unless(
+                $this->canDeleteAccount($actor, $target),
+                AuthorizationException::class,
+                'You are not allowed to delete this account.'
+            );
         }
 
         return $this->lastAdminGuard->attempt(function () use ($targets): void {

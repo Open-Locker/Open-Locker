@@ -46,6 +46,33 @@ class OrganizationMembershipService
     }
 
     /**
+     * Record the removal of a member. Idempotent. It does not revoke the
+     * access of the user and checks no rights:
+     * UserAdministrationService::removeMembers() does both.
+     */
+    public function removeMember(Organization $organization, User $user, ?int $actorUserId = null): void
+    {
+        OrganizationMembershipAggregate::retrieve(OrganizationMembershipAggregate::aggregateUuidFor($organization->id, $user->id))
+            ->removeMember($organization->id, $user->id, $actorUserId, now())
+            ->persist();
+
+        $this->forgetMemberships($user);
+    }
+
+    /**
+     * Whether the user is a member, held until the end of the transaction. A
+     * grant uses it: a removal at the same time then waits for the grant and
+     * revokes it, or the grant waits and finds no member. Without the lock,
+     * the grant could stay active and come back when the user joins again.
+     */
+    public function holdMembership(User $user, int $organizationId): bool
+    {
+        User::query()->whereKey($user->id)->sharedLock()->first(['id']);
+
+        return $user->isMemberOfOrganization($organizationId);
+    }
+
+    /**
      * The user memoizes the memberships (User::organizationRoles()).
      */
     private function forgetMemberships(User $user): void

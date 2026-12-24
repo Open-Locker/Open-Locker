@@ -272,15 +272,14 @@ class OrganizationPanelScopingTest extends TestCase
     public function test_an_organization_admin_manages_the_account_of_a_user_of_the_own_organization_only(): void
     {
         $userOfB = $this->memberOf($this->organizationB);
-        // The last-admin guard needs an installation admin to remain.
-        User::factory()->create()->makeAdmin();
         $this->actingInTenantB();
 
         $this->assertTrue(UserResource::canEdit($userOfB));
-        $this->assertTrue(UserResource::canDelete($userOfB));
+        // Only an installation role deletes an account (ADR-0067 decision 20).
+        $this->assertFalse(UserResource::canDelete($userOfB));
 
-        $this->assertTrue(app(UserAdministrationService::class)->deleteUser($this->adminB, $userOfB));
-        $this->assertNull(User::query()->find($userOfB->id));
+        $this->expectException(AuthorizationException::class);
+        app(UserAdministrationService::class)->deleteUser($this->adminB, $userOfB);
     }
 
     /**
@@ -309,8 +308,7 @@ class OrganizationPanelScopingTest extends TestCase
 
         Livewire::test(ListUsers::class)
             ->set('selectedTableRecords', [(string) $userOfBoth->id])
-            ->callAction(TestAction::make('delete')->table()->bulk());
-        $this->assertNotNull(User::query()->find($userOfBoth->id));
+            ->assertActionHidden(TestAction::make('delete')->table()->bulk());
 
         $this->expectException(AuthorizationException::class);
         app(UserAdministrationService::class)->deleteUser($this->adminB, $userOfBoth);
@@ -671,81 +669,6 @@ class OrganizationPanelScopingTest extends TestCase
             ->callAction(TestAction::make('revokeAccess')->table($grant));
 
         $this->assertFalse(app(CompartmentAccessService::class)->hasActiveDirectAccess($managerOfB, $compartmentOfB));
-    }
-
-    /**
-     * ADR-0067 decision 13: an installation admin may delete the last admin of
-     * an organization, but the confirmation names the organization.
-     */
-    public function test_deleting_the_last_org_admin_warns_with_the_organization_name(): void
-    {
-        $this->actingAsInstallationAdminInTenantB();
-        $warning = trans_choice('{1} :organizations will have no organization admin after this.|[2,*] :organizations will have no organization admin after this.', 1, ['organizations' => 'Stadtwerke']);
-
-        Livewire::test(EditUser::class, ['record' => $this->adminB->getKey()])
-            ->mountAction('delete')
-            ->assertMountedActionModalSee($warning);
-
-        Livewire::test(ListUsers::class)
-            ->selectTableRecords([$this->adminB->getKey()])
-            ->mountAction(TestAction::make('delete')->table()->bulk())
-            ->assertMountedActionModalSee($warning);
-
-        // The plural form names each organization.
-        // The only admin of A, a plain member of B, so the table of B lists it.
-        $adminOfA = User::factory()->withoutOrganization()->create();
-        app(OrganizationMembershipService::class)->addMember($this->organizationA, $adminOfA, null, OrganizationRole::Admin);
-        app(OrganizationMembershipService::class)->addMember($this->organizationB, $adminOfA);
-        $names = collect([$this->organizationA->name, $this->organizationB->name])->sort()->implode(', ');
-
-        Livewire::test(ListUsers::class)
-            ->selectTableRecords([$adminOfA->getKey(), $this->adminB->getKey()])
-            ->mountAction(TestAction::make('delete')->table()->bulk())
-            ->assertMountedActionModalSee(trans_choice('{1} :organizations will have no organization admin after this.|[2,*] :organizations will have no organization admin after this.', 2, ['organizations' => $names]));
-    }
-
-    public function test_deleting_an_org_admin_does_not_warn_when_another_admin_stays(): void
-    {
-        $otherAdminOfB = User::factory()->withoutOrganization()->create();
-        app(OrganizationMembershipService::class)->addMember($this->organizationB, $otherAdminOfB, null, OrganizationRole::Admin);
-        $this->actingAsInstallationAdminInTenantB();
-        $warning = trans_choice('{1} :organizations will have no organization admin after this.|[2,*] :organizations will have no organization admin after this.', 1, ['organizations' => 'Stadtwerke']);
-
-        Livewire::test(EditUser::class, ['record' => $this->adminB->getKey()])
-            ->mountAction('delete')
-            ->assertMountedActionModalSee(__('filament-actions::modal.confirmation'))
-            ->assertMountedActionModalDontSee($warning);
-
-        Livewire::test(ListUsers::class)
-            ->selectTableRecords([$this->adminB->getKey()])
-            ->mountAction(TestAction::make('delete')->table()->bulk())
-            ->assertMountedActionModalSee(__('filament-actions::modal.confirmation'))
-            ->assertMountedActionModalDontSee($warning);
-
-        // Both admins in one selection leave B without an admin.
-        Livewire::test(ListUsers::class)
-            ->selectTableRecords([$this->adminB->getKey(), $otherAdminOfB->getKey()])
-            ->mountAction(TestAction::make('delete')->table()->bulk())
-            ->assertMountedActionModalSee($warning);
-    }
-
-    /**
-     * ADR-0067 decision 17: the warning must not show an organization that
-     * the actor may not see. The service refuses the deletion anyway.
-     */
-    public function test_the_delete_warning_hides_organizations_from_an_org_admin(): void
-    {
-        $secret = Organization::query()->create(['name' => 'SecretOrgXYZ', 'slug' => 'secret-org']);
-        $adminOfSecret = User::factory()->withoutOrganization()->create();
-        app(OrganizationMembershipService::class)->addMember($secret, $adminOfSecret, null, OrganizationRole::Admin);
-        app(OrganizationMembershipService::class)->addMember($this->organizationB, $adminOfSecret);
-        $this->actingInTenantB();
-
-        Livewire::test(ListUsers::class)
-            ->selectTableRecords([$adminOfSecret->getKey()])
-            ->mountAction(TestAction::make('delete')->table()->bulk())
-            ->assertMountedActionModalSee(__('filament-actions::modal.confirmation'))
-            ->assertMountedActionModalDontSee('SecretOrgXYZ');
     }
 
     /**

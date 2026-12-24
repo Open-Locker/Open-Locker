@@ -7,13 +7,16 @@ namespace App\Filament\Resources;
 use App\Enums\Permission;
 use App\Enums\Role;
 use App\Filament\Resources\UserResource\Pages;
+use App\Filament\Resources\UserResource\Pages\ListUsers;
 use App\Filament\Resources\UserResource\RelationManagers\CompartmentAccessesRelationManager;
 use App\Filament\Resources\UserResource\RelationManagers\GroupMembershipsRelationManager;
 use App\Filament\Support\TenantScope;
 use App\Models\Organization;
 use App\Models\TermsDocument;
 use App\Models\User;
+use App\Services\OrganizationContext;
 use App\Services\UserAdministrationService;
+use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -23,12 +26,16 @@ use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Width;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -82,12 +89,15 @@ class UserResource extends Resource
 
     public static function canDelete(Model $record): bool
     {
-        return $record instanceof User && self::canManageAccount($record);
+        return $record instanceof User && self::canDeleteAccount($record);
     }
 
+    /**
+     * Only an installation role deletes accounts (canDeleteAccount()).
+     */
     public static function canDeleteAny(): bool
     {
-        return self::actor()?->can(Permission::UsersManage->value) ?? false;
+        return self::actor()?->hasPermission(Permission::UsersManage) ?? false;
     }
 
     /**
@@ -96,12 +106,34 @@ class UserResource extends Resource
      * of several organizations; the relation managers show only the data of
      * the tenant.
      *
+     * A platform admin also finds the accounts without any organization, in
+     * each tenant. Nobody else could find and delete them (decision 20).
+     *
      * @return Builder<User>
      */
     public static function getEloquentQuery(): Builder
     {
-        return User::query()
-            ->whereHas('organizations', fn (Builder $organizations): Builder => $organizations->whereKey(TenantScope::organizationId()));
+        return User::query()->where(function (Builder $query): void {
+            self::onlyMembers($query);
+
+            if (self::seesAccountsWithoutOrganization()) {
+                $query->orWhereDoesntHave('organizations');
+            }
+        });
+    }
+
+    /**
+     * @param  Builder<User>  $query
+     * @return Builder<User>
+     */
+    public static function onlyMembers(Builder $query): Builder
+    {
+        return $query->whereHas('organizations', fn (Builder $organizations): Builder => $organizations->whereKey(TenantScope::organizationId()));
+    }
+
+    public static function seesAccountsWithoutOrganization(): bool
+    {
+        return self::actor()?->can(Permission::RolesManage->value) ?? false;
     }
 
     public static function form(Schema $form): Schema
@@ -172,6 +204,9 @@ class UserResource extends Resource
         $currentTermsVersion = TermsDocument::currentActiveVersionNumber();
 
         return $table
+            ->description(fn (ListUsers $livewire): ?string => $livewire->activeTab === ListUsers::WITHOUT_ORGANIZATION
+                ? (string) __('These accounts belong to no organization and have no access. To add a person again, create a user with the same email.')
+                : null)
             // The row actions check the roles and the organizations of each user.
             ->modifyQueryUsing(fn ($query) => $query->with(['userRoles', 'organizations', 'latestTermsAcceptance.acceptedVersion']))
             ->columns([
@@ -230,14 +265,21 @@ class UserResource extends Resource
             ])->actionsAlignment('left')
             ->bulkActions([
                 BulkActionGroup::make([
+                    self::removeMembersAction(),
                     DeleteBulkAction::make()
                         // Both guards below need the actual records. Without this
                         // the "select all" path hands Filament a bare query and
                         // deletes through it, skipping model events entirely.
                         ->fetchSelectedRecords()
-                        ->modalDescription(fn (Collection $records): string => self::deleteConfirmation($records))
+                        ->visible(fn (): bool => self::canDeleteAny())
+                        ->modalDescription(fn (Collection $records): Htmlable => self::confirmation(
+                            config('organizations.multi_organization')
+                                ? __('This deletes the selected accounts in all organizations. This cannot be undone.')
+                                : __('filament-actions::modal.confirmation'),
+                            $records,
+                        ))
                         ->before(function (DeleteBulkAction $action, Collection $records) {
-                            if ($records->contains(fn (Model $record): bool => $record instanceof User && ! self::canManageAccount($record))) {
+                            if ($records->contains(fn (Model $record): bool => $record instanceof User && ! self::canDeleteAccount($record))) {
                                 Notification::make()
                                     ->title(__('Cannot delete user'))
                                     ->body(__('This user cannot be deleted.'))
@@ -285,8 +327,46 @@ class UserResource extends Resource
                                 ->danger()
                                 ->send();
                         }),
-                ]),
+                ])->dropdownWidth(Width::ExtraSmall),
             ]);
+    }
+
+    /**
+     * Removes the selected members, all of them or none.
+     */
+    private static function removeMembersAction(): BulkAction
+    {
+        return BulkAction::make('removeFromOrganization')
+            ->label(__('Remove from organization'))
+            ->icon('heroicon-m-user-minus')
+            ->color('danger')
+            ->visible(fn (ListUsers $livewire): bool => self::removesMembers() && $livewire->activeTab !== ListUsers::WITHOUT_ORGANIZATION)
+            ->requiresConfirmation()
+            ->modalDescription(fn (Collection $records): Htmlable => self::confirmation(trans_choice(
+                '{1} :count person loses all compartment access and group memberships in :organization. The account and other organizations stay the same.|[2,*] :count people lose all compartment access and group memberships in :organization. The accounts and other organizations stay the same.',
+                $records->count(),
+                ['organization' => self::tenant()->name],
+            ), $records, self::tenant()))
+            ->action(function (Collection $records): void {
+                $actor = self::actor();
+                abort_unless($actor instanceof User, 403);
+                $members = $records->filter(fn (Model $record): bool => $record instanceof User);
+
+                try {
+                    app(UserAdministrationService::class)->removeMembers($actor, self::tenant(), $members);
+                } catch (AuthorizationException) {
+                    Notification::make()
+                        ->title(__('Cannot remove from organization'))
+                        ->body(__('You may not remove at least one of the selected people. Nobody was removed.'))
+                        ->danger()
+                        ->send();
+
+                    return;
+                }
+
+                Notification::make()->title(__('Removed from organization'))->success()->send();
+            })
+            ->deselectRecordsAfterCompletion();
     }
 
     public static function getRelations(): array
@@ -300,7 +380,7 @@ class UserResource extends Resource
     public static function getPages(): array
     {
         return [
-            'index' => Pages\ListUsers::route('/'),
+            'index' => ListUsers::route('/'),
             'create' => Pages\CreateUser::route('/create'),
             'edit' => Pages\EditUser::route('/{record}/edit'),
         ];
@@ -319,7 +399,7 @@ class UserResource extends Resource
 
     /**
      * Whether the signed-in user may change the account itself: the profile,
-     * the password, the verification and the deletion.
+     * the password and the verification.
      */
     public static function canManageAccount(User $record): bool
     {
@@ -329,29 +409,84 @@ class UserResource extends Resource
             && app(UserAdministrationService::class)->canManageAccount($actor, $record);
     }
 
+    public static function canDeleteAccount(User $record): bool
+    {
+        $actor = self::actor();
+
+        return $actor instanceof User
+            && app(UserAdministrationService::class)->canDeleteAccount($actor, $record);
+    }
+
     /**
-     * The confirmation text of a user deletion. It names each organization
-     * that loses its last admin (ADR-0067 decision 13). It names them only
-     * when the actor may delete every selected user, so the text never shows
-     * an organization outside the rights of the actor (decision 17).
+     * Whether the panel offers to give and take the admin role of the tenant.
+     * With one organization, the platform role decides it.
+     */
+    public static function canManageOrganizationRoles(): bool
+    {
+        $actor = self::actor();
+
+        return $actor instanceof User
+            && config('organizations.multi_organization')
+            && app(UserAdministrationService::class)->canManageOrganizationRoles($actor, self::tenant());
+    }
+
+    public static function canRemoveMember(User $record): bool
+    {
+        $actor = self::actor();
+
+        return $actor instanceof User
+            && config('organizations.multi_organization')
+            && in_array(self::tenant()->id, $record->organizationIds(), true)
+            && app(UserAdministrationService::class)->canRemoveMember($actor, $record, self::tenant());
+    }
+
+    /**
+     * Whether the actor removes members at all: a platform admin or an admin
+     * of the tenant. An installation manager does not.
+     */
+    private static function removesMembers(): bool
+    {
+        $actor = self::actor();
+
+        return $actor instanceof User
+            && config('organizations.multi_organization')
+            && ($actor->isAdminOfOrganization(self::tenant()->id) || self::canManageOrganizationRoles());
+    }
+
+    public static function tenant(): Organization
+    {
+        return app(OrganizationContext::class)->require();
+    }
+
+    /**
+     * The confirmation text of a deletion, a removal or the loss of the
+     * organization admin role. When an organization loses its last admin, a
+     * warning names it and says what stops (ADR-0067 decisions 12 and 13).
      *
      * @param  iterable<int, Model>  $records
+     * @param  Organization|null  $only  The organization that changes; null for
+     *                                   a deletion, which reaches all of them.
      */
-    public static function deleteConfirmation(iterable $records): string
+    public static function confirmation(string $text, iterable $records, ?Organization $only = null): Htmlable
     {
         $users = collect($records)->filter(fn (Model $record): bool => $record instanceof User);
-        $mayDeleteAll = $users->every(fn (User $user): bool => self::canManageAccount($user));
-        $organizations = $mayDeleteAll ? app(UserAdministrationService::class)->organizationsLeftWithoutAdmin($users) : [];
+        // A deletion can name other organizations. Name them only when the
+        // actor may delete every user, so the text never shows an organization
+        // outside the rights of the actor (decision 17).
+        $mayName = $only !== null || $users->every(fn (User $user): bool => self::canDeleteAccount($user));
+        $organizations = $mayName ? app(UserAdministrationService::class)->organizationsLeftWithoutAdmin($users, $only) : [];
 
         if ($organizations === []) {
-            return __('filament-actions::modal.confirmation');
+            return new HtmlString(e($text));
         }
 
-        return trans_choice(
-            '{1} :organizations will have no organization admin after this.|[2,*] :organizations will have no organization admin after this.',
+        $warning = trans_choice(
+            '{1} :organizations will have no organization admin after this. Help requests and locker alerts then go only to platform administrators and managers who are members of this organization. Without such a member, nobody gets them.|[2,*] :organizations will have no organization admin after this. Help requests and locker alerts then go only to platform administrators and managers who are members of these organizations. Without such a member, nobody gets them.',
             count($organizations),
             ['organizations' => implode(', ', $organizations)],
         );
+
+        return new HtmlString(e($text).'<br><br><strong>'.e($warning).'</strong>');
     }
 
     private static function actor(): ?User

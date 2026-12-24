@@ -158,9 +158,10 @@ class GroupGrantOrganizationPickersTest extends TestCase
         $this->actingAs($this->admin);
         Filament::setTenant($this->organizationB);
         $isRefused = fn (mixed ...$arguments): bool => collect($arguments)->contains(fn (mixed $argument): bool => $argument instanceof Model && $argument->is($refused));
-        $this->partialMock($service, function (MockInterface $mock) use ($method, $isRefused): void {
+        $realService = app($service);
+        $this->partialMock($service, function (MockInterface $mock) use ($method, $isRefused, $realService): void {
             $mock->shouldReceive($method)->withArgs($isRefused)->andThrow(OrganizationMismatchException::userNotMemberOfGroupOrganization());
-            $mock->shouldReceive($method)->withArgs(fn (mixed ...$arguments): bool => ! $isRefused(...$arguments))->passthru();
+            $mock->shouldReceive($method)->withArgs(fn (mixed ...$arguments): bool => ! $isRefused(...$arguments))->andReturnUsing($realService->$method(...));
         });
 
         Livewire::actingAs($this->admin)

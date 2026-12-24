@@ -12,8 +12,10 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Mqtt\Publishers\OpenCompartmentCommandPublisher;
 use App\Services\CompartmentAccessService;
+use App\Services\CompartmentStatusBroadcastService;
 use App\Services\GroupAccessService;
 use App\Services\OrganizationMembershipService;
+use App\Services\UserAdministrationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PhpMqtt\Client\Facades\MQTT;
@@ -118,6 +120,50 @@ class OrganizationAdminAppAccessTest extends TestCase
         $this->postJson(route('compartments.help-requests.store', $compartmentOfA->id), ['message' => 'Die Tür klemmt.'])->assertForbidden();
     }
 
+    /**
+     * The rights come from the database in each request, so the next request
+     * after the change already has the new rights.
+     */
+    public function test_the_list_and_the_open_right_end_at_once_with_the_admin_role(): void
+    {
+        MQTT::shouldReceive('connection')->andReturn(new FakeMqttClient);
+        $user = $this->userIn($this->organizationB, OrganizationRole::Admin);
+        [$granted, $other] = $this->compartmentsOfB;
+        $this->grantDirectly($user, $granted);
+        $this->assertSame($this->ids($this->compartmentsOfB), $this->listedCompartmentIds($user));
+        $this->assertSame(202, $this->openStatus($user, $other));
+
+        app(UserAdministrationService::class)->changeOrganizationRole($this->installationAdmin, $user, $this->organizationB, OrganizationRole::Member);
+
+        $this->assertSame($this->ids([$granted]), $this->listedCompartmentIds($user));
+        $this->assertSame(202, $this->openStatus($user, $granted));
+        $this->assertSame(403, $this->openStatus($user, $other));
+    }
+
+    public function test_the_list_and_the_open_right_end_at_once_with_the_membership(): void
+    {
+        MQTT::shouldReceive('connection')->andReturn(new FakeMqttClient);
+        $admin = $this->userIn($this->organizationB, OrganizationRole::Admin);
+        $member = $this->userIn($this->organizationB, OrganizationRole::Member);
+        app(OrganizationMembershipService::class)->addMember($this->organizationA, $member);
+        $this->grantDirectly($member, $this->compartmentsOfA[0]);
+        $this->grantDirectly($member, $this->compartmentsOfB[0]);
+        $this->grantThroughGroup($member, $this->organizationB, $this->compartmentsOfB[1]);
+        $this->assertSame($this->ids([$this->compartmentsOfA[0], $this->compartmentsOfB[0], $this->compartmentsOfB[1]]), $this->listedCompartmentIds($member));
+
+        app(UserAdministrationService::class)->removeMembers($this->installationAdmin, $this->organizationB, [$admin, $member]);
+
+        $this->assertSame([], $this->listedCompartmentIds($admin));
+        $this->assertSame($this->ids([$this->compartmentsOfA[0]]), $this->listedCompartmentIds($member));
+        $this->assertSame(403, $this->openStatus($admin, $this->compartmentsOfB[0]));
+        $this->assertSame(403, $this->openStatus($member, $this->compartmentsOfB[0]));
+        $this->assertSame(403, $this->openStatus($member, $this->compartmentsOfB[1]));
+        $this->assertSame(202, $this->openStatus($member, $this->compartmentsOfA[0]));
+        $receivers = app(CompartmentStatusBroadcastService::class)->recipientUserIdsForCompartment($this->compartmentsOfB[0]);
+        $this->assertNotContains($admin->id, $receivers);
+        $this->assertNotContains($member->id, $receivers);
+    }
+
     public function test_the_list_needs_no_extra_query_for_more_banks_or_compartments(): void
     {
         $adminB = $this->userIn($this->organizationB, OrganizationRole::Admin);
@@ -177,6 +223,13 @@ class OrganizationAdminAppAccessTest extends TestCase
             ->json('locker_banks.*.compartments.*.id');
 
         return $ids;
+    }
+
+    private function openStatus(User $user, Compartment $compartment): int
+    {
+        return $this->actingAs(User::query()->findOrFail($user->id))
+            ->postJson(route('compartments.open', $compartment->id))
+            ->status();
     }
 
     private function listQueryCount(User $user): int
