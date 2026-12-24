@@ -21,7 +21,7 @@ class AuthorizationEnumTest extends TestCase
     {
         $this->assertSame(
             Permission::cases(),
-            Role::Admin->permissions(),
+            Role::PlatformAdmin->permissions(),
             'admin should resolve to every permission in the enum catalog.'
         );
     }
@@ -49,7 +49,7 @@ class AuthorizationEnumTest extends TestCase
     {
         $roles = Role::valuesWithPermission(Permission::CompartmentOpen);
 
-        $this->assertContains(Role::Admin->value, $roles);
+        $this->assertContains(Role::PlatformAdmin->value, $roles);
         $this->assertContains(Role::Manager->value, $roles);
         $this->assertNotContains(Role::User->value, $roles);
     }

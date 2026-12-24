@@ -34,7 +34,6 @@ class CompartmentDoorStateBroadcastTest extends TestCase
     private function createRegularUser(): User
     {
         $user = User::factory()->create();
-        $user->removeAdmin();
 
         return $user;
     }

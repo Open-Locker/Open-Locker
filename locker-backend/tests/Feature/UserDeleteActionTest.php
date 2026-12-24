@@ -12,6 +12,7 @@ use Closure;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Tests\Support\RevokesPlatformAdmin;
 use Tests\TestCase;
 
 /**
@@ -22,6 +23,7 @@ use Tests\TestCase;
 class UserDeleteActionTest extends TestCase
 {
     use RefreshDatabase;
+    use RevokesPlatformAdmin;
 
     public function test_delete_action_removes_a_user_through_the_service(): void
     {
@@ -43,7 +45,7 @@ class UserDeleteActionTest extends TestCase
 
         // Both admins exist when the action's own pre-check runs, so the request
         // gets as far as the guard before the competing demotion lands.
-        $this->whenLockAcquired(fn () => $admin->removeAdmin());
+        $this->whenLockAcquired(fn () => $this->revokePlatformAdmin($admin));
 
         Livewire::actingAs($admin)
             ->test(EditUser::class, ['record' => $target->getRouteKey()])
@@ -94,7 +96,7 @@ class UserDeleteActionTest extends TestCase
         $target = $this->admin();
         $bystander = User::factory()->create();
 
-        $this->whenLockAcquired(fn () => $admin->removeAdmin());
+        $this->whenLockAcquired(fn () => $this->revokePlatformAdmin($admin));
 
         Livewire::actingAs($admin)
             ->test(ListUsers::class)

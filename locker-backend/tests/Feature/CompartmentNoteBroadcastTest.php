@@ -23,7 +23,6 @@ class CompartmentNoteBroadcastTest extends TestCase
         User::factory()->create(); // first user may become admin automatically
 
         $user = User::factory()->create();
-        $user->removeAdmin();
 
         return $user;
     }

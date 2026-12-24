@@ -55,7 +55,6 @@ class ManagerAuthorizationTest extends TestCase
     private function makeRegularUser(): User
     {
         $user = User::factory()->create();
-        $user->removeAdmin();
 
         return $user;
     }
@@ -194,7 +193,7 @@ class ManagerAuthorizationTest extends TestCase
         $this->assertFalse($manager->can(Permission::LockerBankConfigure->value));
         $this->assertFalse($manager->can(Permission::RolesManage->value));
         $this->assertTrue($manager->can(Permission::SystemConfigure->value));
-        $this->assertFalse($manager->isAdmin());
+        $this->assertFalse($manager->isPlatformAdmin());
     }
 
     public function test_regular_user_cannot_access_panel(): void
@@ -398,7 +397,7 @@ class ManagerAuthorizationTest extends TestCase
 
         $this->expectException(AuthorizationException::class);
 
-        app(UserAdministrationService::class)->changeRole($manager, $target, Role::Admin);
+        app(UserAdministrationService::class)->changeRole($manager, $target, Role::PlatformAdmin);
     }
 
     public function test_manager_cannot_trigger_sensitive_actions_for_admin_users(): void

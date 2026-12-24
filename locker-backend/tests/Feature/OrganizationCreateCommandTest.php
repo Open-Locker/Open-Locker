@@ -54,7 +54,7 @@ class OrganizationCreateCommandTest extends TestCase
             'role' => OrganizationRole::Admin->value,
         ]);
         $this->assertTrue($user->isAdminOfOrganization($organization->id));
-        $this->assertFalse($user->isAdmin(), 'An organization admin does not become an installation admin.');
+        $this->assertFalse($user->isPlatformAdmin(), 'An organization admin does not become an installation admin.');
     }
 
     public function test_it_fails_for_an_unknown_admin_email_and_creates_nothing(): void

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Aggregates\UserRoleAggregate;
+use App\Enums\OrganizationRole;
 use App\Enums\Permission;
 use App\Enums\Role;
 use App\Exceptions\LastAdminException;
@@ -100,26 +101,13 @@ class UserAdministrationService
     }
 
     /**
-     * Grant the admin role without the last-admin guard or an authorization
+     * Grant the platform admin role without the last-admin guard or an authorization
      * check; used for bootstrapping (first admin, seeding).
      */
     public function grantAdmin(User $target, ?int $actorUserId = null): void
     {
         UserRoleAggregate::retrieve(UserRoleAggregate::aggregateUuidFor($target->id))
-            ->grantRole($target->id, Role::Admin->value, $actorUserId, now())
-            ->persist();
-
-        $target->flushPermissionCache();
-    }
-
-    /**
-     * Revoke the admin role without the last-admin guard or an authorization
-     * check. Use changeRole() for anything a person triggers.
-     */
-    public function revokeAdmin(User $target, ?int $actorUserId = null): void
-    {
-        UserRoleAggregate::retrieve(UserRoleAggregate::aggregateUuidFor($target->id))
-            ->revokeRole($target->id, Role::Admin->value, $actorUserId, now())
+            ->grantRole($target->id, Role::PlatformAdmin->value, $actorUserId, now())
             ->persist();
 
         $target->flushPermissionCache();
@@ -130,7 +118,12 @@ class UserAdministrationService
      * and clears all bindings. Extra roles a user may still hold from the old
      * multi-role UI are revoked, normalizing the user to one role.
      *
-     * Returns false when the change would demote the last admin.
+     * With multi-organization mode off, the role in the default organization
+     * follows: a platform admin is its admin, everyone else a member. So a
+     * demotion takes all admin rights, as before organizations. With the mode
+     * on, the organization roles stay (ADR-0067 decision 13).
+     *
+     * Returns false when the change would demote the last platform admin.
      *
      * @throws AuthorizationException
      */
@@ -140,7 +133,11 @@ class UserAdministrationService
 
         $selected = $role === Role::User ? [] : [$role->value];
 
-        $changed = $this->lastAdminGuard->attempt(function () use ($actor, $target, $selected): void {
+        $changed = $this->lastAdminGuard->attempt(function () use ($actor, $target, $role, $selected): void {
+            // A deleted user has no roles to change. The projector skips such a
+            // user, so without this check the change would look successful.
+            User::query()->whereKey($target->id)->lockForUpdate()->firstOrFail();
+
             // Read the current roles inside the guarded transaction: a concurrent
             // request may have changed them since the form was rendered.
             $target->flushPermissionCache();
@@ -153,10 +150,22 @@ class UserAdministrationService
                     ->persist();
             }
 
-            foreach (array_diff($current, $selected) as $roleName) {
+            // The deprecated row goes away together with the platform admin role.
+            $kept = $role === Role::PlatformAdmin ? [...$selected, Role::LEGACY_ADMIN] : $selected;
+
+            foreach (array_diff($current, $kept) as $roleName) {
                 UserRoleAggregate::retrieve(UserRoleAggregate::aggregateUuidFor($target->id))
                     ->revokeRole($target->id, $roleName, $actor->id, now())
                     ->persist();
+            }
+
+            if (! config('organizations.multi_organization')) {
+                $this->memberships->changeRole(
+                    organization: Organization::query()->where('slug', Organization::DEFAULT_SLUG)->firstOrFail(),
+                    user: $target,
+                    role: $role === Role::PlatformAdmin ? OrganizationRole::Admin : OrganizationRole::Member,
+                    actorUserId: $actor->id,
+                );
             }
         });
 

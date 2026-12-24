@@ -157,7 +157,10 @@ class UserResource extends Resource
 
         $tenant = Filament::getTenant();
 
-        if ($tenant instanceof Organization && $user->isAdminOfOrganization((int) $tenant->getKey())) {
+        // With one organization, the platform admin badge already says it.
+        $isImplied = $user->isPlatformAdmin() && ! config('organizations.multi_organization');
+
+        if (! $isImplied && $tenant instanceof Organization && $user->isAdminOfOrganization((int) $tenant->getKey())) {
             $labels[] = __('Organization admin');
         }
 
@@ -246,12 +249,12 @@ class UserResource extends Resource
                             }
 
                             $adminCount = User::adminRoleCount();
-                            $deletedAdmins = $records->filter(fn (Model $record): bool => $record instanceof User && $record->isAdmin())->count();
+                            $deletedAdmins = $records->filter(fn (Model $record): bool => $record instanceof User && $record->isPlatformAdmin())->count();
 
                             if ($adminCount - $deletedAdmins < 1) {
                                 Notification::make()
                                     ->title(__('Cannot delete user'))
-                                    ->body(__('The last admin cannot be deleted.'))
+                                    ->body(__('The last platform administrator cannot be deleted.'))
                                     ->danger()
                                     ->send();
                                 $action->cancel();
@@ -278,7 +281,7 @@ class UserResource extends Resource
 
                             Notification::make()
                                 ->title(__('Cannot delete user'))
-                                ->body(__('The last admin cannot be deleted.'))
+                                ->body(__('The last platform administrator cannot be deleted.'))
                                 ->danger()
                                 ->send();
                         }),

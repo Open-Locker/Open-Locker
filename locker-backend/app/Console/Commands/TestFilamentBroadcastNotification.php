@@ -26,7 +26,7 @@ class TestFilamentBroadcastNotification extends Command
         $user = $userId
             ? User::query()->find((int) $userId)
             : User::query()
-                ->whereIn('id', $roles->installationRoleHolders(Role::Admin))
+                ->whereIn('id', $roles->installationRoleHolders(Role::PlatformAdmin))
                 ->orderBy('id')
                 ->first();
 

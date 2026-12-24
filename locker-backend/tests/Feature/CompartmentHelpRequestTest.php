@@ -276,7 +276,6 @@ class CompartmentHelpRequestTest extends TestCase
         User::factory()->create(); // the first user may become admin automatically
 
         $user = User::factory()->create();
-        $user->removeAdmin();
 
         return $user;
     }

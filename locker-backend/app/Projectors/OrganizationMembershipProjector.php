@@ -6,6 +6,7 @@ namespace App\Projectors;
 
 use App\Enums\OrganizationRole;
 use App\StorableEvents\UserAddedToOrganization;
+use App\StorableEvents\UserOrganizationRoleChanged;
 use App\StorableEvents\UserRemovedFromOrganization;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -42,6 +43,14 @@ class OrganizationMembershipProjector extends Projector
                 'role' => $event->role ?? OrganizationRole::Member->value,
             ]
         );
+    }
+
+    public function onUserOrganizationRoleChanged(UserOrganizationRoleChanged $event): void
+    {
+        DB::table('organization_user')
+            ->where('organization_id', $event->organizationId)
+            ->where('user_id', $event->userId)
+            ->update(['role' => $event->role]);
     }
 
     public function onUserRemovedFromOrganization(UserRemovedFromOrganization $event): void

@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Enums\OrganizationRole;
 use App\Models\User;
+use App\Services\OrganizationContext;
+use App\Services\OrganizationMembershipService;
+use App\Services\OrganizationRoles;
 use App\Services\UserAdministrationService;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
@@ -18,8 +23,12 @@ class CreateFirstAdmin extends Command
     /** @var string */
     protected $description = 'Create the first administrator on a fresh instance, if there is not one already.';
 
-    public function handle(UserAdministrationService $userAdministration): int
-    {
+    public function handle(
+        UserAdministrationService $userAdministration,
+        OrganizationMembershipService $memberships,
+        OrganizationContext $organizationContext,
+        OrganizationRoles $organizationRoles,
+    ): int {
         $email = $this->argument('email') ?? config('admin.first_admin_email');
 
         // Runs unattended on every deploy, so "nothing to do" is a success. Failing
@@ -36,6 +45,18 @@ class CreateFirstAdmin extends Command
             $this->error(sprintf('"%s" is not a valid email address.', $email));
 
             return self::FAILURE;
+        }
+
+        // An admin of the previous version waits for the upgrade: that version
+        // changed the role during a rollback, or an operator runs this command
+        // before the migrations are done.
+        // A container start must not give the top role to somebody new. This check
+        // comes first: an upgrade that finishes now shows in the next check.
+        if ($organizationRoles->deprecatedAdminIds() !== []) {
+            $this->warn('This installation has an administrator of an older version, so no administrator was created.');
+            $this->warn('When the database migrations are done, run "php artisan platform-admins:upgrade" to give this person the platform administrator role.');
+
+            return self::SUCCESS;
         }
 
         // Bootstrap only. Granting admin to an existing user belongs in the panel,
@@ -65,7 +86,13 @@ class CreateFirstAdmin extends Command
             $user->forceFill(['email_verified_at' => now()])->save();
         }
 
-        $user->makeAdmin();
+        // The same two roles that the upgrade gives an admin (ADR-0067). Both or
+        // none: the next deploy can have a different address, and then an
+        // organization admin role would stay with this account.
+        DB::transaction(function () use ($memberships, $organizationContext, $user): void {
+            $memberships->changeRole($organizationContext->require(), $user, OrganizationRole::Admin);
+            $user->makeAdmin();
+        });
 
         $this->info(sprintf('Administrator created for %s.', $email));
         $this->line('Use "forgot password" on the login page to set a password.');

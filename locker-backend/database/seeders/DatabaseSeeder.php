@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use App\Enums\OrganizationRole;
 use App\Enums\Role;
 use App\Models\Compartment;
 use App\Models\CompartmentAccess;
@@ -30,7 +31,9 @@ class DatabaseSeeder extends Seeder
             'password' => bcrypt('string'),
         ]);
 
+        // The same two roles that first-admin:create gives.
         $admin->makeAdmin();
+        app(OrganizationMembershipService::class)->changeRole(app(OrganizationContext::class)->require(), $admin, OrganizationRole::Admin);
 
         $manager = User::factory()->create([
             'first_name' => 'Manager',

@@ -62,7 +62,6 @@ class GroupAdminUiTest extends TestCase
     {
         User::factory()->create();
         $user = User::factory()->create();
-        $user->removeAdmin();
 
         $this->actingAs($user)->get(GroupResource::getUrl('index'))->assertForbidden();
     }

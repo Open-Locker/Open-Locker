@@ -43,7 +43,7 @@ use Throwable;
 /**
  * The executable specification of who may do what to which user account
  * (ADR-0067 decisions 10, 13, 17 and 20 as amended in #490, and ADR-0022 for
- * installation admin accounts).
+ * platform admin accounts).
  *
  * Each table row is a target user, each column an action. Each cell runs
  * twice: against the services, which hold the real authorization, and
@@ -60,9 +60,9 @@ use Throwable;
  * - -: not applicable, for example a revoke when the user can hold no grant.
  *
  * The world of every case: organization A (the default) and B. All actors
- * and targets exist in every case. The other installation admins and
+ * and targets exist in every case. The other platform admins and
  * organization admins keep every last-admin rule satisfied, except for the
- * one organization admin of A (decision 13).
+ * organization admins (decision 13).
  */
 class OrganizationAuthorizationMatrixTest extends TestCase
 {
@@ -78,12 +78,12 @@ class OrganizationAuthorizationMatrixTest extends TestCase
      */
     private const TENANT_B = [
         //                                            view edit mail del  reset verif grant revok add  rem  role
-        'installation admin' => [
+        'platform admin' => [
             'user only in A' => '                      N    S    S    S    S     S     M     -     M    -    S',
             'user only in B' => '                      Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    Y',
             'user in A and B' => '                     Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    Y',
             'installation manager in B' => '           Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    Y',
-            'installation admin' => '                  Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    Y',
+            'platform admin' => '                      Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    Y',
             'the actor' => '                           N    S    S    S    S     -     M     -     M    -    S',
         ],
         'installation manager' => [
@@ -91,7 +91,7 @@ class OrganizationAuthorizationMatrixTest extends TestCase
             'user only in B' => '                      N    S    S    S    S     S     S     S     S    S    N',
             'user in A and B' => '                     N    S    S    S    S     S     S     S     S    S    N',
             'installation manager in B' => '           N    S    S    S    S     S     S     S     S    S    N',
-            'installation admin' => '                  N    N    N    N    N     N     N     N     N    N    N',
+            'platform admin' => '                      N    N    N    N    N     N     N     N     N    N    N',
             'the actor' => '                           N    S    S    S    S     -     M     -     M    -    N',
         ],
         'organization admin of B' => [
@@ -99,7 +99,7 @@ class OrganizationAuthorizationMatrixTest extends TestCase
             'user only in B' => '                      Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    N',
             'user in A and B' => '                     Y    N    N    N    N     N     Y     Y     Y    Y    N',
             'installation manager in B' => '           Y    N    N    N    N     N     N     Y     N    Y    N',
-            'installation admin' => '                  Y    N    N    N    N     N     N     Y     N    Y    N',
+            'platform admin' => '                      Y    N    N    N    N     N     N     Y     N    Y    N',
             // Decision 20: no panel action on the own account; the self-service profile covers it.
             'the actor' => '                           Y    N    N    N    N     -     N     N     N    N    N',
         ],
@@ -108,16 +108,25 @@ class OrganizationAuthorizationMatrixTest extends TestCase
             'user only in B' => '                      Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    N',
             'user in A and B' => '                     Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    N',
             'installation manager in B' => '           Y    N    N    N    N     N     N     Y     N    Y    N',
-            'installation admin' => '                  Y    N    N    N    N     N     N     Y     N    Y    N',
+            'platform admin' => '                      Y    N    N    N    N     N     N     Y     N    Y    N',
             // Decision 20: no panel action on the own account; the self-service profile covers it.
             'the actor' => '                           Y    N    N    N    N     -     N     N     N    N    N',
+        ],
+        // The default organization has no special right in another one.
+        'organization admin of A' => [
+            'user only in A' => '                      N    N    N    N    N     N     N     -     N    -    N',
+            'user only in B' => '                      N    N    N    N    N     N     N     N     N    N    N',
+            'user in A and B' => '                     N    N    N    N    N     N     N     N     N    N    N',
+            'installation manager in B' => '           N    N    N    N    N     N     N     N     N    N    N',
+            'platform admin' => '                      N    N    N    N    N     N     N     N     N    N    N',
+            'the actor' => '                           N    N    N    N    N     -     N     -     N    -    N',
         ],
         'member of B' => [
             'user only in A' => '                      N    N    N    N    N     N     N     -     N    -    N',
             'user only in B' => '                      N    N    N    N    N     N     N     N     N    N    N',
             'user in A and B' => '                     N    N    N    N    N     N     N     N     N    N    N',
             'installation manager in B' => '           N    N    N    N    N     N     N     N     N    N    N',
-            'installation admin' => '                  N    N    N    N    N     N     N     N     N    N    N',
+            'platform admin' => '                      N    N    N    N    N     N     N     N     N    N    N',
             'the actor' => '                           N    N    N    N    N     -     N     N     N    N    N',
         ],
     ];
@@ -133,7 +142,7 @@ class OrganizationAuthorizationMatrixTest extends TestCase
             'user only in B' => '                      N    S    S    S    S     S     N',
             'user in A and B' => '                     Y    Y    Y    Y    Y     Y     N',
             'installation manager in B' => '           N    S    S    S    S     S     N',
-            'installation admin' => '                  Y    N    N    N    N     N     N',
+            'platform admin' => '                      Y    N    N    N    N     N     N',
             'the actor' => '                           Y    Y    Y    Y    Y     -     N',
         ],
         'organization admin of B' => [
@@ -141,15 +150,23 @@ class OrganizationAuthorizationMatrixTest extends TestCase
             'user only in B' => '                      N    N    N    N    N     N     N',
             'user in A and B' => '                     N    N    N    N    N     N     N',
             'installation manager in B' => '           N    N    N    N    N     N     N',
-            'installation admin' => '                  N    N    N    N    N     N     N',
+            'platform admin' => '                      N    N    N    N    N     N     N',
             'the actor' => '                           N    N    N    N    N     -     N',
+        ],
+        'organization admin of A' => [
+            'user only in A' => '                      Y    Y    Y    Y    Y     Y     N',
+            'user only in B' => '                      N    N    N    N    N     N     N',
+            'user in A and B' => '                     Y    N    N    N    N     N     N',
+            'installation manager in B' => '           N    N    N    N    N     N     N',
+            'platform admin' => '                      Y    N    N    N    N     N     N',
+            'the actor' => '                           Y    N    N    N    N     -     N',
         ],
         'organization admin of A and B' => [
             'user only in A' => '                      Y    Y    Y    Y    Y     Y     N',
             'user only in B' => '                      N    S    S    S    S     S     N',
             'user in A and B' => '                     Y    Y    Y    Y    Y     Y     N',
             'installation manager in B' => '           N    N    N    N    N     N     N',
-            'installation admin' => '                  Y    N    N    N    N     N     N',
+            'platform admin' => '                      Y    N    N    N    N     N     N',
             'the actor' => '                           Y    N    N    N    N     -     N',
         ],
     ];
@@ -270,11 +287,12 @@ class OrganizationAuthorizationMatrixTest extends TestCase
         $this->setupAdmin = User::factory()->create();
         $this->setupAdmin->makeAdmin();
 
-        $this->actors['installation admin'] = User::factory()->create();
-        $this->actors['installation admin']->makeAdmin();
+        $this->actors['platform admin'] = User::factory()->create();
+        $this->actors['platform admin']->makeAdmin();
         $this->actors['installation manager'] = User::factory()->create();
         app(UserAdministrationService::class)->changeRole($this->setupAdmin, $this->actors['installation manager'], Role::Manager);
         $this->actors['organization admin of B'] = $this->userIn([$this->organizationB], OrganizationRole::Admin);
+        $this->actors['organization admin of A'] = $this->userIn([$this->organizationA], OrganizationRole::Admin);
         $this->actors['organization admin of A and B'] = $this->userIn([$this->organizationA, $this->organizationB], OrganizationRole::Admin);
         $this->actors['member of B'] = $this->userIn([$this->organizationB]);
 
@@ -283,8 +301,8 @@ class OrganizationAuthorizationMatrixTest extends TestCase
         $this->targets['user in A and B'] = $this->userIn([$this->organizationA, $this->organizationB], verified: false);
         $this->targets['installation manager in B'] = $this->userIn([$this->organizationB], verified: false);
         app(UserAdministrationService::class)->changeRole($this->setupAdmin, $this->targets['installation manager in B'], Role::Manager);
-        $this->targets['installation admin'] = $this->userIn([$this->organizationA, $this->organizationB], verified: false);
-        $this->targets['installation admin']->makeAdmin();
+        $this->targets['platform admin'] = $this->userIn([$this->organizationA, $this->organizationB], verified: false);
+        $this->targets['platform admin']->makeAdmin();
 
         $this->grantCompartment = $this->compartmentInB();
         $this->revokeCompartment = $this->compartmentInB();

@@ -11,6 +11,7 @@ use App\Services\UserAdministrationService;
 use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\EventSourcing\StoredEvents\Models\EloquentStoredEvent;
+use Tests\Support\RevokesPlatformAdmin;
 use Tests\TestCase;
 
 /**
@@ -25,17 +26,18 @@ use Tests\TestCase;
 class LastAdminConcurrencyTest extends TestCase
 {
     use RefreshDatabase;
+    use RevokesPlatformAdmin;
 
     public function test_demotion_is_refused_when_the_other_admin_is_removed_concurrently(): void
     {
         [$actor, $target] = $this->twoAdmins();
 
-        $this->whenLockAcquired(fn () => $this->stripAdmin($actor));
+        $this->whenLockAcquired(fn () => $this->revokePlatformAdmin($actor));
 
         $changed = app(UserAdministrationService::class)->changeRole($actor, $target, Role::User);
 
         $this->assertFalse($changed, 'The demotion should lose the race and be refused.');
-        $this->assertTrue($target->fresh()->isAdmin());
+        $this->assertTrue($target->fresh()->isPlatformAdmin());
         $this->assertGreaterThanOrEqual(1, User::adminRoleCount());
     }
 
@@ -43,7 +45,7 @@ class LastAdminConcurrencyTest extends TestCase
     {
         [$actor, $target] = $this->twoAdmins();
 
-        $this->whenLockAcquired(fn () => $this->stripAdmin($actor));
+        $this->whenLockAcquired(fn () => $this->revokePlatformAdmin($actor));
 
         $deleted = app(UserAdministrationService::class)->deleteUser($actor, $target);
 
@@ -70,7 +72,7 @@ class LastAdminConcurrencyTest extends TestCase
 
         $before = $this->storedEventCount();
 
-        $this->whenLockAcquired(fn () => $this->stripAdmin($actor));
+        $this->whenLockAcquired(fn () => $this->revokePlatformAdmin($actor));
         app(UserAdministrationService::class)->changeRole($actor, $target, Role::User);
 
         $this->assertSame($before, $this->storedEventCount(), 'A refused change must not persist a revocation event.');
@@ -81,7 +83,7 @@ class LastAdminConcurrencyTest extends TestCase
         [$actor, $target] = $this->twoAdmins();
 
         $this->assertTrue(app(UserAdministrationService::class)->changeRole($actor, $target, Role::User));
-        $this->assertFalse($target->fresh()->isAdmin());
+        $this->assertFalse($target->fresh()->isPlatformAdmin());
         $this->assertSame(1, User::adminRoleCount());
     }
 
@@ -124,11 +126,6 @@ class LastAdminConcurrencyTest extends TestCase
                 ($competingRequest)();
             }
         });
-    }
-
-    private function stripAdmin(User $user): void
-    {
-        $user->removeAdmin();
     }
 
     private function storedEventCount(): int

@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Architecture;
 
+use App\Console\Commands\CreateFirstAdmin;
+use App\Console\Commands\UpgradePlatformAdmins;
+use App\Enums\Role;
 use App\Models\Organization;
 use App\Models\User;
 use App\Projectors\OrganizationMembershipProjector;
 use App\Projectors\UserRoleProjector;
 use App\Services\OrganizationRoles;
+use App\Services\UserAdministrationService;
 use PHPUnit\Architecture\ArchitectureAsserts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -62,6 +66,68 @@ class RoleReadBoundaryTest extends TestCase
         }
 
         $this->assertSame([], $violations, 'Read roles through '.OrganizationRoles::class.' (ADR-0067 decision 12).');
+    }
+
+    /**
+     * The global `admin` role from before #485 is deprecated. It stays stored
+     * for a rollback and gives no rights, so nobody may grant or check it.
+     * changeRole removes it, and OrganizationRoles finds the admins that still
+     * wait for the upgrade.
+     */
+    public function test_only_the_allowed_classes_name_the_deprecated_admin_role(): void
+    {
+        $users = [];
+
+        foreach ($this->layer()->leaveByNameStart('App\\') as $object) {
+            if ($object->name !== Role::class && self::namesDeprecatedAdminRole((string) file_get_contents($object->path))) {
+                $users[] = $object->name;
+            }
+        }
+
+        $this->assertEqualsCanonicalizing([OrganizationRoles::class, UserAdministrationService::class], $users, 'Use Role::PlatformAdmin. Role::LEGACY_ADMIN is deprecated (ADR-0067).');
+    }
+
+    /**
+     * Remove the command, the guard in first-admin:create and
+     * Role::LEGACY_ADMIN together.
+     */
+    public function test_only_two_commands_ask_for_the_admins_that_wait_for_the_upgrade(): void
+    {
+        $callers = [];
+
+        foreach ($this->layer()->leaveByNameStart('App\\') as $object) {
+            if (str_contains((string) file_get_contents($object->path), '->deprecatedAdminIds(')) {
+                $callers[] = $object->name;
+            }
+        }
+
+        $this->assertEqualsCanonicalizing([CreateFirstAdmin::class, UpgradePlatformAdmins::class], $callers);
+    }
+
+    public function test_the_deprecated_role_check_finds_the_constant_and_the_value(): void
+    {
+        $this->assertTrue(self::namesDeprecatedAdminRole('$user->hasRole(Role::LEGACY_ADMIN)'));
+        $this->assertTrue(self::namesDeprecatedAdminRole("\$user->hasRole('admin')"));
+        $this->assertTrue(self::namesDeprecatedAdminRole("\$aggregate->grantRole(\$user->id, 'admin', null, now())"));
+        $this->assertTrue(self::namesDeprecatedAdminRole('$user->hasRole(OrganizationRole::Admin->value)'));
+        $this->assertTrue(self::namesDeprecatedAdminRole("in_array('admin', \$user->roleNames(), true)"));
+        $this->assertTrue(self::namesDeprecatedAdminRole('in_array(OrganizationRole::Admin->value, $user->roleNames(), true)'));
+        $this->assertTrue(self::namesDeprecatedAdminRole("in_array('admin', \$roles->installationRoleNamesOf(\$user), true)"));
+        $this->assertTrue(self::namesDeprecatedAdminRole("collect(\$user->roleNames())->contains('admin')"));
+        $this->assertFalse(self::namesDeprecatedAdminRole('$memberships->changeRole($organization, $user, OrganizationRole::Admin)'));
+        $this->assertFalse(self::namesDeprecatedAdminRole("\$names = \$user->roleNames(); \$panel = Filament::getPanel('admin')"));
+        $this->assertFalse(self::namesDeprecatedAdminRole('$user->hasRole(Role::PlatformAdmin->value)'));
+        $this->assertFalse(self::namesDeprecatedAdminRole("Filament::getPanel('admin')"));
+    }
+
+    private static function namesDeprecatedAdminRole(string $source): bool
+    {
+        // OrganizationRole::Admin has the same value `admin`.
+        $value = '(?:[\'"]admin[\'"]|\bOrganizationRole::Admin\b)';
+
+        return preg_match('/\bLEGACY_ADMIN\b'
+            .'|\b(?:hasRole|grantRole|revokeRole|roleNames|installationRoleNamesOf)\([^;]*'.$value
+            .'|'.$value.'[^;]*\b(?:roleNames|installationRoleNamesOf)\(/', $source) === 1;
     }
 
     /**

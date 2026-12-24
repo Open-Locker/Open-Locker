@@ -137,14 +137,32 @@ class OrganizationRoles
 
     public function installationAdminCount(): int
     {
-        return $this->installationRoleHolders(Role::Admin)->count();
+        return $this->installationRoleHolders(Role::PlatformAdmin)->count();
     }
 
     public function hasOtherInstallationAdmin(int $excludedUserId): bool
     {
-        return $this->installationRoleHolders(Role::Admin)
+        return $this->installationRoleHolders(Role::PlatformAdmin)
             ->where('user_id', '!=', $excludedUserId)
             ->exists();
+    }
+
+    /**
+     * The holders of the deprecated global admin role who are not platform
+     * admins, so they still wait for the upgrade. The role gives no rights.
+     *
+     * @deprecated Remove it together with {@see Role::LEGACY_ADMIN}.
+     *
+     * @return list<int>
+     */
+    public function deprecatedAdminIds(): array
+    {
+        return $this->toIds(UserRole::query()
+            ->where('role', Role::LEGACY_ADMIN)
+            ->whereNotIn('user_id', $this->installationRoleHolders(Role::PlatformAdmin))
+            ->orderBy('user_id')
+            ->pluck('user_id')
+            ->all());
     }
 
     /**
@@ -152,7 +170,7 @@ class OrganizationRoles
      */
     public function lockInstallationAdmins(): void
     {
-        $this->installationRoleHolders(Role::Admin)->orderBy('id')->lockForUpdate()->get();
+        $this->installationRoleHolders(Role::PlatformAdmin)->orderBy('id')->lockForUpdate()->get();
     }
 
     /**

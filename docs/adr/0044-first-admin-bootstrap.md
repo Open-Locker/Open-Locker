@@ -4,7 +4,7 @@
 
 ## Status
 
-Implemented (2026-08-03, `8e5852ca`). Decision 1 and the `ADMIN_EMAIL` risk were corrected on 2026-10-30 to match the code: once any admin exists, `ADMIN_EMAIL` does nothing.
+Implemented (2026-08-03, `8e5852ca`). Decision 1 and the `ADMIN_EMAIL` risk were corrected on 2026-10-30 to match the code: once any admin exists, `ADMIN_EMAIL` does nothing. Since 2026-12-23, "admin" here means `platform_admin` plus `admin` of the default organization (ADR-0067, #485).
 
 ## Date
 

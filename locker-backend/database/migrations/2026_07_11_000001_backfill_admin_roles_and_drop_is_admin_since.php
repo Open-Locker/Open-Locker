@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Aggregates\UserRoleAggregate;
-use App\Enums\Role;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Carbon;
@@ -32,7 +31,7 @@ return new class extends Migration
                     UserRoleAggregate::retrieve(UserRoleAggregate::aggregateUuidFor((int) $user->id))
                         ->grantRole(
                             userId: (int) $user->id,
-                            role: Role::Admin->value,
+                            role: 'admin',
                             actorUserId: null,
                             grantedAt: Carbon::parse($user->is_admin_since),
                         )
@@ -57,7 +56,7 @@ return new class extends Migration
 
         DB::table('user_roles')
             ->select(['user_id', 'granted_at'])
-            ->where('role', Role::Admin->value)
+            ->where('role', 'admin')
             ->orderBy('user_id')
             ->chunkById(100, function ($roles): void {
                 foreach ($roles as $role) {
