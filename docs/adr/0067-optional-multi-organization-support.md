@@ -344,9 +344,18 @@ The old `admin` value is deprecated:
   before `platform_admin` is no longer supported.
 - Old `admin` events stay readable without a time limit.
 
-Before a rollback, empty `ADMIN_EMAIL`. The older version does not see
-`platform_admin`. Without an old `admin` row, for example on an installation
-that is newer than the upgrade, it gives the old role to `ADMIN_EMAIL`.
+The older version does not see `platform_admin`. Before a rollback, the
+operator checks who has an old `admin` row:
+`SELECT user_id FROM user_roles WHERE role = 'admin'`.
+
+- A trusted person has a row: empty `ADMIN_EMAIL`. This person is the admin of
+  the older version.
+- Nobody has a row, for example on an installation that is newer than the
+  upgrade: set `ADMIN_EMAIL` to a trusted address that has no account yet. The
+  older version creates its admin with this address at the start. With the
+  address of a platform admin, the start can fail, because the older version
+  cannot read `UserOrganizationRoleChanged`. With an empty `ADMIN_EMAIL`,
+  nobody can manage roles there.
 
 After such a rollback, a user who became `platform_admin` after the upgrade
 has no installation role. The older code does not know

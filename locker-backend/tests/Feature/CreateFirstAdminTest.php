@@ -8,10 +8,12 @@ use App\Aggregates\UserRoleAggregate;
 use App\Enums\Role;
 use App\Models\Organization;
 use App\Models\User;
+use App\Models\UserRole;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 use Tests\TestCase;
 
 class CreateFirstAdminTest extends TestCase
@@ -30,6 +32,26 @@ class CreateFirstAdminTest extends TestCase
         $this->assertSame(1, User::adminRoleCount());
         $this->assertSame([Organization::DEFAULT_SLUG], $admin->organizations()->pluck('slug')->all());
         $this->assertTrue($admin->isAdminOfOrganization($admin->organizationIds()[0]));
+    }
+
+    /**
+     * The next run can have a different address. Then nobody corrects an
+     * organization admin role that stayed without the platform role.
+     */
+    public function test_a_failed_platform_role_grant_leaves_no_organization_admin(): void
+    {
+        UserRole::creating(fn () => throw new RuntimeException('The run stops here.'));
+
+        try {
+            Artisan::call('first-admin:create', ['email' => 'ops@example.test']);
+            $this->fail('The command must stop at the platform role.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('The run stops here.', $exception->getMessage());
+        }
+
+        $user = User::query()->where('email', 'ops@example.test')->sole();
+        $this->assertFalse($user->isAdminOfOrganization($user->organizationIds()[0]));
+        $this->assertSame(0, User::adminRoleCount());
     }
 
     public function test_an_existing_account_keeps_its_profile_when_it_becomes_the_first_admin(): void
