@@ -11,6 +11,7 @@ use App\Exceptions\OrganizationMismatchException;
 use App\Models\Compartment;
 use App\Models\CompartmentAccess;
 use App\Models\LockerBank;
+use App\Models\Organization;
 use App\Models\User;
 use App\Models\UserGroupCompartmentAccess;
 use Carbon\CarbonInterface;
@@ -18,11 +19,15 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class CompartmentAccessService
 {
-    public function __construct(private readonly TermsService $termsService) {}
+    public function __construct(
+        private readonly TermsService $termsService,
+        private readonly OrganizationMembershipService $memberships,
+    ) {}
 
     public function grantAccess(
         User $user,
@@ -33,26 +38,28 @@ class CompartmentAccessService
     ): void {
         $actor = $this->ensureCanManageAccess($actor, $user, $compartment, isGrant: true);
 
-        if (! $user->isMemberOfOrganization($compartment->organization_id)) {
-            throw OrganizationMismatchException::userNotMemberOfCompartmentOrganization();
-        }
+        DB::transaction(function () use ($user, $compartment, $expiresAt, $notes, $actor): void {
+            if (! $this->memberships->holdMembership($user, $compartment->organization_id)) {
+                throw OrganizationMismatchException::userNotMemberOfCompartmentOrganization();
+            }
 
-        $aggregateUuid = CompartmentAccessAggregate::aggregateUuidFor(
-            userId: $user->id,
-            compartmentUuid: (string) $compartment->id
-        );
-
-        CompartmentAccessAggregate::retrieve($aggregateUuid)
-            ->grantAccess(
+            $aggregateUuid = CompartmentAccessAggregate::aggregateUuidFor(
                 userId: $user->id,
-                actorUserId: $actor->id,
-                compartmentUuid: (string) $compartment->id,
-                grantedAt: now(),
-                expiresAt: $expiresAt,
-                notes: $notes,
-                organizationId: $compartment->organization_id,
-            )
-            ->persist();
+                compartmentUuid: (string) $compartment->id
+            );
+
+            CompartmentAccessAggregate::retrieve($aggregateUuid)
+                ->grantAccess(
+                    userId: $user->id,
+                    actorUserId: $actor->id,
+                    compartmentUuid: (string) $compartment->id,
+                    grantedAt: now(),
+                    expiresAt: $expiresAt,
+                    notes: $notes,
+                    organizationId: $compartment->organization_id,
+                )
+                ->persist();
+        });
     }
 
     public function revokeAccess(User $user, Compartment $compartment, ?User $actor = null): void
@@ -73,6 +80,28 @@ class CompartmentAccessService
                 organizationId: $compartment->organization_id,
             )
             ->persist();
+    }
+
+    /**
+     * Revoke every active direct grant of the user in one organization
+     * (ADR-0067 decision 4).
+     */
+    public function revokeAllIn(Organization $organization, User $user, User $actor): void
+    {
+        $grants = CompartmentAccess::query()
+            ->where('user_id', $user->id)
+            ->where('organization_id', $organization->id)
+            ->active()
+            ->with('compartment')
+            ->orderBy('id')
+            ->get();
+
+        foreach ($grants as $grant) {
+            /** @var Compartment $compartment */
+            $compartment = $grant->compartment;
+
+            $this->revokeAccess($user, $compartment, $actor);
+        }
     }
 
     /**

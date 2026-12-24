@@ -14,13 +14,18 @@ use App\Models\Organization;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use LogicException;
 
 class GroupAccessService
 {
-    public function __construct(private readonly OrganizationContext $organizationContext) {}
+    public function __construct(
+        private readonly OrganizationContext $organizationContext,
+        private readonly OrganizationMembershipService $memberships,
+    ) {}
 
     /**
      * The group belongs to the given organization, or else to the context
@@ -66,20 +71,39 @@ class GroupAccessService
         $actor = $this->ensureCanManageAccess($actor, $group, $user);
         $this->ensureGroupIsActive($group);
 
-        if (! $user->isMemberOfOrganization($group->organization_id)) {
-            throw OrganizationMismatchException::userNotMemberOfGroupOrganization();
-        }
+        DB::transaction(function () use ($group, $user, $expiresAt, $actor): void {
+            if (! $this->memberships->holdMembership($user, $group->organization_id)) {
+                throw OrganizationMismatchException::userNotMemberOfGroupOrganization();
+            }
 
-        GroupAggregate::retrieve((string) $group->id)
-            ->addUser(
-                groupUuid: (string) $group->id,
-                userId: $user->id,
-                actorUserId: $actor->id,
-                addedAt: now(),
-                expiresAt: $expiresAt,
-                organizationId: $group->organization_id,
-            )
-            ->persist();
+            GroupAggregate::retrieve((string) $group->id)
+                ->addUser(
+                    groupUuid: (string) $group->id,
+                    userId: $user->id,
+                    actorUserId: $actor->id,
+                    addedAt: now(),
+                    expiresAt: $expiresAt,
+                    organizationId: $group->organization_id,
+                )
+                ->persist();
+        });
+    }
+
+    /**
+     * Remove the user from every group of one organization (ADR-0067
+     * decision 4).
+     */
+    public function removeFromAllIn(Organization $organization, User $user, User $actor): void
+    {
+        $groups = Group::query()
+            ->where('organization_id', $organization->id)
+            ->whereHas('activeMembers', fn (Builder $members): Builder => $members->whereKey($user->id))
+            ->orderBy('id')
+            ->get();
+
+        foreach ($groups as $group) {
+            $this->removeUser($group, $user, $actor);
+        }
     }
 
     public function removeUser(Group $group, User $user, ?User $actor = null): void

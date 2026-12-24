@@ -24,6 +24,11 @@ class OrganizationMismatchException extends RuntimeException
         return new self('The user is not a member of the organization of the compartment.');
     }
 
+    public static function userNotMemberOfOrganization(): self
+    {
+        return new self('The user is not a member of the organization.');
+    }
+
     public static function userNotMemberOfGroupOrganization(): self
     {
         return new self('The user is not a member of the organization of the group.');

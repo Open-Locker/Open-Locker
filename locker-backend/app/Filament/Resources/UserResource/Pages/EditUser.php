@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\UserResource\Pages;
 
+use App\Enums\OrganizationRole;
 use App\Enums\Permission;
 use App\Enums\Role;
 use App\Filament\Resources\UserResource;
@@ -14,6 +15,8 @@ use Filament\Actions;
 use Filament\Forms\Components\Radio;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
+use Filament\Support\Enums\Width;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Password;
@@ -60,6 +63,21 @@ class EditUser extends EditRecord
             (string) $data['last_name'],
             (string) $data['email'],
         );
+    }
+
+    /**
+     * An account without an organization can hold no grant and no group.
+     */
+    public function getRelationManagers(): array
+    {
+        $record = $this->getRecord();
+
+        return $record instanceof User && self::isMember($record) ? parent::getRelationManagers() : [];
+    }
+
+    private static function isMember(User $record): bool
+    {
+        return in_array(UserResource::tenant()->id, $record->organizationIds(), true);
     }
 
     protected function getHeaderActions(): array
@@ -158,16 +176,54 @@ class EditUser extends EditRecord
                             ->success()
                             ->send();
                     }),
+                self::organizationRoleAction('makeOrganizationAdmin', OrganizationRole::Admin)
+                    ->label(__('Make organization admin'))
+                    ->icon('heroicon-o-shield-check')
+                    ->visible(fn (User $record): bool => UserResource::canManageOrganizationRoles() && self::isMember($record) && ! $record->isAdminOfOrganization(UserResource::tenant()->id))
+                    ->modalDescription(fn (User $record): string => __(':name can then manage the users, groups and lockers of :organization.', ['name' => $record->fullName(), 'organization' => UserResource::tenant()->name])),
+                self::organizationRoleAction('removeOrganizationAdmin', OrganizationRole::Member)
+                    ->label(__('Remove organization admin role'))
+                    ->icon('heroicon-o-shield-exclamation')
+                    ->color('danger')
+                    ->visible(fn (User $record): bool => UserResource::canManageOrganizationRoles() && $record->isAdminOfOrganization(UserResource::tenant()->id))
+                    ->modalDescription(fn (User $record): Htmlable => UserResource::confirmation(
+                        __(':name stays a member of :organization.', ['name' => $record->fullName(), 'organization' => UserResource::tenant()->name]),
+                        [$record],
+                        UserResource::tenant(),
+                    )),
             ])
                 ->label(__('Actions'))
                 ->icon('heroicon-o-ellipsis-horizontal')
+                ->dropdownWidth(Width::ExtraSmall)
                 ->button(),
-            Actions\DeleteAction::make()
-                ->visible(fn (User $record): bool => UserResource::canManageAccount($record))
-                ->modalDescription(fn (User $record): string => UserResource::deleteConfirmation([$record]))
-                ->before(function (Actions\DeleteAction $action, User $record) {
-                    app(UserAdministrationService::class)->ensureCanManageAccount(self::currentUser(), $record);
+            Actions\Action::make('removeFromOrganization')
+                ->label(__('Remove from organization'))
+                ->color('danger')
+                ->outlined()
+                ->visible(fn (User $record): bool => UserResource::canRemoveMember($record))
+                ->requiresConfirmation()
+                ->modalDescription(fn (User $record): Htmlable => UserResource::confirmation(
+                    __(':name loses all compartment access and group memberships in :organization. The account and other organizations stay the same.', ['name' => $record->fullName(), 'organization' => UserResource::tenant()->name]),
+                    [$record],
+                    UserResource::tenant(),
+                ))
+                ->successNotificationTitle(__('Removed from organization'))
+                // The person is not in this organization any more, so the page is gone.
+                ->successRedirectUrl(fn (): string => UserResource::getUrl('index'))
+                ->action(function (Actions\Action $action, User $record): void {
+                    app(UserAdministrationService::class)->removeMembers(self::currentUser(), UserResource::tenant(), [$record]);
 
+                    $action->success();
+                }),
+            Actions\DeleteAction::make()
+                ->visible(fn (User $record): bool => UserResource::canDeleteAccount($record))
+                ->modalDescription(fn (User $record): Htmlable => UserResource::confirmation(
+                    config('organizations.multi_organization')
+                        ? __('This deletes the account of :name in all organizations. This cannot be undone.', ['name' => $record->fullName()])
+                        : __('filament-actions::modal.confirmation'),
+                    [$record],
+                ))
+                ->before(function (Actions\DeleteAction $action, User $record) {
                     if ($record->isPlatformAdmin() && ! User::hasOtherAdmin($record->id)) {
                         Notification::make()
                             ->title(__('Cannot delete user'))
@@ -193,6 +249,17 @@ class EditUser extends EditRecord
                     return $deleted;
                 }),
         ];
+    }
+
+    private static function organizationRoleAction(string $name, OrganizationRole $role): Actions\Action
+    {
+        return Actions\Action::make($name)
+            ->requiresConfirmation()
+            ->action(function (User $record) use ($role): void {
+                app(UserAdministrationService::class)->changeOrganizationRole(self::currentUser(), $record, UserResource::tenant(), $role);
+
+                Notification::make()->title(__('Role updated'))->success()->send();
+            });
     }
 
     /**
