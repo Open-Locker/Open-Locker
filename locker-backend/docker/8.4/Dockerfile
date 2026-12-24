@@ -62,10 +62,11 @@ RUN OTEL_SDK_DISABLED=true php artisan filament:assets
 # Clean up build dependencies
 RUN rm -rf node_modules
 
-# Bootstrap the ADMIN_EMAIL administrator on start. Lives in the base image's
-# entrypoint.d so it runs after migrations, on the one container that runs them.
+# Bootstrap the ADMIN_EMAIL administrator on start, on the one container that
+# runs the migrations. The base image runs entrypoint.d in `sort -V` order, so
+# the number must stay higher than its 50-laravel-automations.sh (migrations).
 USER root
-COPY --chmod=755 docker/entrypoint.d/50-first-admin.sh /etc/entrypoint.d/50-first-admin.sh
+COPY --chmod=755 docker/entrypoint.d/55-first-admin.sh /etc/entrypoint.d/55-first-admin.sh
 
 # Refuse to start the web server in a forbidden organization mode (ADR-0067).
 COPY --chmod=755 docker/entrypoint.d/60-organization-mode.sh /etc/entrypoint.d/60-organization-mode.sh

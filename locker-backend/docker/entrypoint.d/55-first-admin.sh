@@ -9,6 +9,10 @@
 #
 # The command is a no-op when ADMIN_EMAIL is unset or an admin already exists, so
 # this is safe on every start rather than only the first.
+#
+# The number 55 puts this script after the migrations of the base image
+# (50-laravel-automations.sh), because the command reads the database.
+# docker/tests/first-admin-start.sh checks the order with the real image.
 
 set -e
 
