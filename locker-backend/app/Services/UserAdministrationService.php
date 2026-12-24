@@ -238,14 +238,15 @@ class UserAdministrationService
      */
     public function changeOrganizationRole(User $actor, User $target, Organization $organization, OrganizationRole $role): void
     {
-        throw_unless(
-            $this->canManageOrganizationRoles($actor, $organization),
-            AuthorizationException::class,
-            'You are not allowed to change the organization role.'
-        );
-
         DB::transaction(function () use ($actor, $target, $organization, $role): void {
             $this->lockUsers($actor, $target);
+            $this->forgetRoles($actor);
+
+            throw_unless(
+                $this->canManageOrganizationRoles($actor, $organization),
+                AuthorizationException::class,
+                'You are not allowed to change the organization role.'
+            );
             throw_unless($target->isMemberOfOrganization($organization->id), OrganizationMismatchException::userNotMemberOfOrganization());
 
             $this->memberships->changeRole($organization, $target, $role, $actor->id);
@@ -287,11 +288,7 @@ class UserAdministrationService
             $this->lockUsers($actor, ...$targets);
 
             foreach ($targets as $target) {
-                // Check inside the lock: a role may be new.
-                foreach ([$actor, $target] as $user) {
-                    $user->flushPermissionCache();
-                    $user->unsetRelation('organizations');
-                }
+                $this->forgetRoles($actor, $target);
 
                 throw_unless(
                     $this->canRemoveMember($actor, $target, $organization),
@@ -324,6 +321,19 @@ class UserAdministrationService
             ->orderBy('id')
             ->lock('for no key update')
             ->get(['id']);
+    }
+
+    /**
+     * Read the roles of these users again at the next check. Use it after
+     * lockUsers(): a role may have changed before the lock.
+     */
+    private function forgetRoles(User ...$targets): void
+    {
+        foreach ($targets as $target) {
+            $target->flushPermissionCache();
+            $target->unsetRelation('userRoles');
+            $target->unsetRelation('organizations');
+        }
     }
 
     /**

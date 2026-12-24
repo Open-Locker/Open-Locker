@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Enums\OrganizationRole;
+use App\Enums\Role;
 use App\Exceptions\OrganizationMismatchException;
 use App\Models\Compartment;
 use App\Models\Group;
@@ -182,6 +183,30 @@ class OrganizationMemberRemovalTest extends TestCase
 
         $this->assertFalse($member->fresh()?->isAdminAnywhere());
         $this->assertTrue($otherAdmin->fresh()?->isAdminOfOrganization($this->club->id));
+    }
+
+    /**
+     * The user memoizes the rights. A demotion can commit after the first
+     * check, so the service reads them again when it holds the rows.
+     */
+    public function test_a_platform_admin_who_just_lost_the_role_changes_nothing(): void
+    {
+        $actor = User::factory()->withoutOrganization()->create();
+        $actor->makeAdmin();
+        $member = $this->userIn([$this->club]);
+        $actor->load(['userRoles', 'organizations']);
+        $this->assertTrue($this->administration()->canManageOrganizationRoles($actor, $this->club));
+        $this->administration()->changeRole($this->platformAdmin, User::query()->findOrFail($actor->id), Role::User);
+
+        foreach ([
+            'role change' => fn () => $this->administration()->changeOrganizationRole($actor, $member, $this->club, OrganizationRole::Admin),
+            'removal' => fn () => $this->administration()->removeMembers($actor, $this->club, [$member]),
+        ] as $change) {
+            $this->assertThrows($change, AuthorizationException::class);
+        }
+
+        $this->assertTrue($member->fresh()?->isMemberOfOrganization($this->club->id));
+        $this->assertFalse($member->fresh()?->isAdminAnywhere());
     }
 
     /**
