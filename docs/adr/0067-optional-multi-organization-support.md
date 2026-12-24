@@ -22,6 +22,11 @@ Accepted
   states what a role change does while multi-organization mode is off. The
   rollout section states how the upgrade stores the roles and deprecates the
   old `admin` value (#485).
+- 2026-12-24: Decision 13 no longer protects the last admin of an
+  organization. Decision 4 states what a removal records. Decision 9 states
+  who changes the organization role. Decision 20 states who may delete an
+  account or remove a member, and who sees an account without an organization
+  (#486, #487).
 
 ## Date
 
@@ -80,7 +85,11 @@ Constraints from the current code:
      the admin views that only list or count grants or warn about them.
 4. **Membership is required.** Users get compartments only from organizations
    they belong to. Removing a member revokes their grants and group
-   memberships in that organization through events.
+   memberships in that organization through events. The revokes and the
+   removal are one transaction. The account, the other organizations and the
+   access of other people stay the same. A user who joins again starts
+   without the old access. A grant locks the row of the user, and so does a
+   removal. Thus a grant at the moment of a removal is revoked or refused.
 5. **Locker banks are owned from provisioning.** `LockerProvisioningTokenIssued`
    carries the organization; it is fixed afterwards. Moving banks between
    organizations is out of scope, and a reset keeps the organization.
@@ -108,7 +117,8 @@ Constraints from the current code:
    installation-scoped rights. "Installation admin" in this ADR means a user
    with this role. Only a `platform_admin` grants or revokes it.
    `UserOrganizationRoleChanged` changes the role of an existing member and
-   keeps the join date.
+   keeps the join date. Only a `platform_admin` gives or takes the `admin`
+   role of an organization.
 10. **Every permission declares a scope.** Four permissions are
     installation-scoped; all other permissions are organization-scoped:
     - `system.configure`: legal and system-wide configuration.
@@ -141,9 +151,15 @@ Constraints from the current code:
     An installation admin who is not a member of the owning organization can
     still open a content note. This admin sees a changed note only after a
     reload.
-13. **Last-admin protection** keeps at least one `admin` per organization
-    (lock per organization) and at least one `platform_admin` per
+13. **Last-admin protection** keeps at least one `platform_admin` per
     installation (global lock).
+
+    An organization may have no `admin`. Platform admins and installation
+    managers can still manage it, and some customers do not want
+    organization admins. The panel warns before a role change, a removal or
+    a deletion takes the last `admin` of an organization. The warning names
+    only organizations that the actor may see. It also says who still
+    receives alerts (decision 12).
 
     While multi-organization mode is off, a change of the installation role
     also changes the role in the default organization, in one transaction. A
@@ -186,13 +202,30 @@ Constraints from the current code:
     link to set its password.
 
     An account change is a change to the profile, the email, the password
-    reset, the verification email or the deletion. An organization admin may
-    change the account of a user only when the admin administers every
-    organization of that user. A changed email loses its verification.
+    reset or the verification email. An organization admin may change the
+    account of a user only when the admin administers every organization of
+    that user. A changed email loses its verification.
+
+    "Delete" and "remove from organization" are two actions:
+    - **Delete** removes the account in all organizations. Only an
+      installation role may do it. An installation manager does not delete
+      an admin.
+    - **Remove from organization** ends one membership (decision 4) and keeps
+      the account. The panel offers it only while multi-organization mode is
+      on. A platform admin may remove every member. An organization admin may
+      remove members of the own organization, also a user with an installation
+      role. The organization admin does not remove another admin of the same
+      organization. An installation manager does not have this action. #491
+      decides about the rights of managers.
+
+    A user who loses the last membership keeps the account, without any
+    access. Only platform admins see these accounts, in a separate tab of the
+    user list. An admin adds such a user again with the same email.
 
     An organization admin does not act on the own account in the panel. This
-    includes account changes, grants, revokes and group memberships. The
-    admin changes the own profile through the self-service profile instead.
+    includes account changes, grants, revokes, group memberships and the
+    removal from the organization. The admin changes the own profile through
+    the self-service profile instead.
 
     An organization admin never changes the account of another admin. The
     same applies to a user who holds an installation role (manager or admin).
