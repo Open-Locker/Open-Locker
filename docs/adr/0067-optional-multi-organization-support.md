@@ -351,8 +351,9 @@ operator checks who has an old `admin` row:
 - A trusted person has a row: empty `ADMIN_EMAIL`. This person is the admin of
   the older version.
 - Nobody has a row, for example on an installation that is newer than the
-  upgrade: set `ADMIN_EMAIL` to a trusted address that has no account yet. The
-  older version creates its admin with this address at the start. With the
+  upgrade: set `ADMIN_EMAIL` to a trusted address that receives email and has no
+  account yet. The older version creates its admin with this address at the
+  start. The person sets a password with "forgot password". With the
   address of a platform admin, the start can fail, because the older version
   cannot read `UserOrganizationRoleChanged`. With an empty `ADMIN_EMAIL`,
   nobody can manage roles there.
