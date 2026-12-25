@@ -49,8 +49,12 @@ class UserAdministrationService
     {
         $organization = $this->organizationContext->require();
 
-        $create = function () use ($attributes, $organization, $actor): array {
-            $user = User::query()->firstOrCreate(['email' => Str::lower($attributes['email'])], $attributes);
+        $email = Str::lower($attributes['email']);
+
+        $create = function () use ($email, $attributes, $organization, $actor): array {
+            // The lock makes this wait for an email change of the account at
+            // the same moment, and then look for the address again.
+            $user = User::query()->lock('for no key update')->firstOrCreate(['email' => $email], $attributes);
             $joined = ! $user->wasRecentlyCreated && ! $user->isMemberOfOrganization($organization->id);
 
             $this->memberships->addMember($organization, $user, $actor?->id);
@@ -60,7 +64,12 @@ class UserAdministrationService
 
         [$user, $joined] = $actor === null
             ? DB::transaction($create)
-            : $this->authorizedChange->run($actor, [], fn () => $this->ensureCanCreateMember($actor, $organization), $create);
+            : $this->authorizedChange->run(
+                $actor,
+                User::query()->where('email', $email)->get(),
+                authorize: fn () => $this->ensureCanCreateMember($actor, $organization),
+                change: $create,
+            );
 
         if ($joined) {
             $user->notify(new AddedToOrganizationNotification($organization->name));

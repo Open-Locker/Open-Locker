@@ -25,6 +25,7 @@ use Illuminate\Notifications\Events\NotificationSending;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Spatie\EventSourcing\StoredEvents\Models\EloquentStoredEvent;
 use Tests\Support\CreatesOrganizationRecords;
 use Tests\Support\RevokesPlatformAdmin;
@@ -194,6 +195,33 @@ class AuthorizedChangeTest extends TestCase
 
         // The first-admin command has no actor.
         $this->assertTrue($administration->createMember($this->newAccount())->isMemberOfOrganization($this->organization->id));
+    }
+
+    /**
+     * updateProfile() reads the organizations of the account. A join locks the
+     * account by its email, so it waits for an email change at the same moment
+     * and does not join an account that no longer has the address.
+     */
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function test_a_join_locks_the_account_that_it_finds(bool $hasActor): void
+    {
+        $account = User::factory()->withoutOrganization()->create();
+        $actor = $hasActor ? $this->recordsAdmin() : null;
+        $locks = [];
+        DB::listen(function (QueryExecuted $query) use (&$locks): void {
+            if (str_ends_with($query->sql, 'for no key update')) {
+                $locks[] = $query->toRawSql();
+            }
+        });
+
+        app(UserAdministrationService::class)->createMember([...$this->newAccount(), 'email' => $account->email], $actor);
+
+        $this->assertStringContainsString("\"email\" = '{$account->email}'", implode("\n", $locks));
+        if ($actor !== null) {
+            // Both rows in one query, in the order of their ids.
+            $this->assertStringContainsString("in ({$actor->id}, {$account->id}) order by \"id\"", $locks[0]);
+        }
     }
 
     public function test_mail_leaves_after_the_commit(): void
