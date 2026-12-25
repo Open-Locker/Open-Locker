@@ -17,6 +17,6 @@ return [
     |
     */
 
-    'multi_organization' => (bool) env('MULTI_ORGANIZATION', false),
+    'multi_organization' => filter_var(env('MULTI_ORGANIZATION', false), FILTER_VALIDATE_BOOLEAN),
 
 ];

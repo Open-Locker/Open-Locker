@@ -72,11 +72,11 @@ class PlatformAdminRoleTest extends TestCase
         $this->assertTrue($this->platformAdmin()->canAccessTenant($other));
     }
 
-    public function test_the_api_field_is_admin_is_true_only_for_a_platform_admin(): void
+    public function test_the_user_api_does_not_return_is_admin(): void
     {
-        foreach ([[$this->platformAdmin(), true], [$this->userWithRoleInDefault(OrganizationRole::Admin), false], [$this->userWithDeprecatedAdminRole(), false]] as [$user, $expected]) {
+        foreach ([$this->platformAdmin(), $this->userWithRoleInDefault(OrganizationRole::Admin), $this->userWithDeprecatedAdminRole()] as $user) {
             Sanctum::actingAs($user);
-            $this->getJson('/api/user')->assertOk()->assertJsonPath('is_admin', $expected);
+            $this->getJson('/api/user')->assertOk()->assertJsonPath('id', $user->id)->assertJsonMissingPath('is_admin');
         }
     }
 

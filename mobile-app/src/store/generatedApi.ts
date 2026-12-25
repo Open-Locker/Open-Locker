@@ -464,7 +464,6 @@ export type User = {
   last_name?: string | null;
   email: string;
   email_verified_at?: string | null;
-  is_admin: boolean;
   terms_last_accepted_version?: number | null;
   terms_current_version?: number | null;
   terms_current_accepted: boolean;

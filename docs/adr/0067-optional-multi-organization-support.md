@@ -27,6 +27,9 @@ Accepted
   who changes the organization role. Decision 20 states who may delete an
   account or remove a member, and who sees an account without an organization
   (#486, #487).
+- 2026-12-24: `is_admin` is removed from the user API, as decision 15 states.
+  One difference from decision 14 stays for now: a `platform_admin` still sees
+  and opens every compartment in the app. This keeps the change small (#495).
 
 ## Date
 
