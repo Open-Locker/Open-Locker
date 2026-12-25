@@ -31,8 +31,11 @@ use App\Services\OrganizationMembershipService;
 use App\Services\UserAdministrationService;
 use App\StorableEvents\CompartmentAccessGranted;
 use App\StorableEvents\CompartmentContentNoteUpdated;
+use App\StorableEvents\CompartmentOpened;
+use App\StorableEvents\LockerWasProvisioned;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
 use PhpMqtt\Client\Facades\MQTT;
@@ -115,12 +118,29 @@ class OrganizationManagerTest extends TestCase
         $this->actingInA($this->manager);
         $member = User::factory()->create();
         app(CompartmentAccessService::class)->grantAccess($member, $this->compartmentOfA, actor: $this->manager);
+        event(new CompartmentOpened(
+            lockerBankUuid: (string) $this->compartmentOfA->locker_bank_id,
+            compartmentUuid: (string) $this->compartmentOfA->getKey(),
+            compartmentNumber: $this->compartmentOfA->number,
+            transactionId: (string) Str::uuid(),
+        ));
         $granted = AuditEvent::query()->where('event_class', CompartmentAccessGranted::class)->sole();
+        $opened = AuditEvent::query()->where('event_class', CompartmentOpened::class)->sole();
+
+        // No event outside the access category names a compartment today. A
+        // later one must stay hidden from a manager.
+        $configured = $granted->replicate()->forceFill([
+            'aggregate_uuid' => (string) Str::uuid(),
+            'event_class' => LockerWasProvisioned::class,
+            'created_at' => now(),
+        ]);
+        $configured->save();
 
         Livewire::test(ViewCompartment::class, ['record' => $this->compartmentOfA->getKey()])
             ->assertSeeLivewire(CompartmentAuditHistory::class);
         Livewire::test(CompartmentAuditHistory::class, ['record' => $this->compartmentOfA])
-            ->assertCanSeeTableRecords([$granted]);
+            ->assertCanSeeTableRecords([$granted, $opened])
+            ->assertCanNotSeeTableRecords([$configured]);
     }
 
     /**
@@ -133,6 +153,22 @@ class OrganizationManagerTest extends TestCase
         $this->actingInA($admin);
 
         Livewire::test(CompartmentAuditHistory::class, ['record' => $this->compartmentOfA])->assertOk();
+    }
+
+    /**
+     * ADR-0067, note of 2026-12-25: an admin deletes no account in either mode.
+     */
+    public function test_with_one_organization_a_manager_deletes_accounts_and_an_organization_admin_does_not(): void
+    {
+        config()->set('organizations.multi_organization', false);
+        $admin = User::factory()->create();
+        app(OrganizationMembershipService::class)->changeRole($this->organizationA, $admin, OrganizationRole::Admin);
+        $member = User::factory()->create();
+        $administration = app(UserAdministrationService::class);
+
+        $this->actingInA($this->manager);
+        $this->assertTrue($administration->canDeleteAccount($this->manager, $member));
+        $this->assertFalse($administration->canDeleteAccount($admin, $member));
     }
 
     public function test_the_history_of_a_compartment_needs_a_role_in_its_organization(): void

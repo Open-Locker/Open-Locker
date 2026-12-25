@@ -47,7 +47,14 @@ Accepted
   - While the mode is on, a manager deletes no account. A manager may remove
     members of the own organization, but no admin, no other manager and not
     themselves. While the mode is off, a manager still deletes accounts,
-    because the panel then offers no removal.
+    because the panel then offers no removal. An organization admin deletes
+    no account in either mode.
+  - Help requests, deviation alerts and content-note broadcasts go to the
+    admins and the managers of the owning organization, and to each
+    `platform_admin` who is a member of it (decision 12).
+  - While the mode is off, "Change role" also offers the manager role. It
+    stores `manager` instead of `member` in the default organization
+    (decision 13).
   - `platform_admin` is the only installation role. An organization admin
     treats a manager of the own organization like any other member.
 

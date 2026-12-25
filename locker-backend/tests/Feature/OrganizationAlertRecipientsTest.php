@@ -56,7 +56,7 @@ class OrganizationAlertRecipientsTest extends TestCase
     /** Installation admin, member of A only. */
     private User $installationAdminOfA;
 
-    /** Installation manager, member of A only. */
+    /** Manager of A, plain member of B. */
     private User $managerOfA;
 
     /** Manager of A and of B. */

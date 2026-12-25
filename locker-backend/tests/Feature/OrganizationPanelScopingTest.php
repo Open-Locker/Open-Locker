@@ -557,7 +557,7 @@ class OrganizationPanelScopingTest extends TestCase
         );
     }
 
-    public function test_an_installation_admin_still_grants_access_to_an_installation_manager(): void
+    public function test_an_installation_admin_still_grants_access_to_another_installation_admin(): void
     {
         $installationAdminOfB = $this->memberOf($this->organizationB);
         $installationAdminOfB->makeAdmin();
