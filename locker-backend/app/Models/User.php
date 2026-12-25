@@ -40,12 +40,6 @@ use Laravel\Sanctum\HasApiTokens;
  */
 class User extends Authenticatable implements FilamentUser, HasDefaultTenant, HasName, HasTenants, MustVerifyEmail
 {
-    /**
-     * The installation roles that hold rights. An old stored `user` row
-     * holds none, so it does not count.
-     */
-    private const INSTALLATION_ROLES = [Role::Manager, Role::PlatformAdmin];
-
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, HasPermissions, Notifiable;
 
@@ -125,10 +119,6 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
     }
 
     /**
-     * Whether this user holds the admin role of that organization
-     * (ADR-0067 decision 9). Platform admins are not included.
-     */
-    /**
      * A platform admin or the admin of any organization. A manager must
      * not act on such an account: it holds rights the manager does not have
      * (ADR-0022, ADR-0067).
@@ -143,9 +133,43 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
         return $this->organizations()->whereKey($organizationId)->exists();
     }
 
+    /**
+     * Whether this user holds the admin role of that organization
+     * (ADR-0067 decision 9). Platform admins are not included.
+     */
     public function isAdminOfOrganization(int $organizationId): bool
     {
         return in_array($organizationId, $this->administeredOrganizationIds(), true);
+    }
+
+    /**
+     * Whether this user holds the manager role of that organization (#491).
+     */
+    public function isManagerOfOrganization(int $organizationId): bool
+    {
+        return ($this->organizationRoles()[$organizationId] ?? null) === OrganizationRole::Manager->value;
+    }
+
+    /**
+     * Whether the role of this user in that organization holds the permission.
+     * Platform admins are not included.
+     */
+    public function hasPermissionIn(int $organizationId, Permission $permission): bool
+    {
+        return in_array($organizationId, $this->organizationIdsWithPermission($permission), true);
+    }
+
+    /**
+     * The organizations where the role of this user holds the permission.
+     *
+     * @return list<int>
+     */
+    public function organizationIdsWithPermission(Permission $permission): array
+    {
+        return array_keys(array_filter(
+            $this->organizationRoles(),
+            static fn (string $role): bool => in_array($permission, OrganizationRole::tryFrom($role)?->permissions() ?? [], true),
+        ));
     }
 
     /**
@@ -332,38 +356,7 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
             ->whereNotIn('id', $roles->installationRoleHolders(Role::PlatformAdmin))
             ->whereNotIn('id', $roles->organizationAdmins());
 
-        // The query form of mayActOnInstallationRolesOf().
-        if ($actor === null || ! $actor->hasInstallationRole()) {
-            $query->whereNotIn('id', $roles->installationRoleHolders(...self::INSTALLATION_ROLES));
-        }
-
         return $query;
-    }
-
-    /**
-     * Whether the user holds an installation role (manager or admin). Such a
-     * role is valid in every organization, so a user whose rights come only
-     * from an organization role must not act on this account.
-     */
-    public function hasInstallationRole(): bool
-    {
-        foreach ($this->roleNames() as $roleName) {
-            if (in_array(Role::tryFrom($roleName), self::INSTALLATION_ROLES, true)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * ADR-0067 decision 20: a user without an installation role does not act
-     * on the account, grants or groups of a user who has one. The query form
-     * of this rule is in scopeManageableBy().
-     */
-    public function mayActOnInstallationRolesOf(self $target): bool
-    {
-        return $this->hasInstallationRole() || ! $target->hasInstallationRole();
     }
 
     /**
@@ -375,19 +368,18 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
      * self-service profile covers it (ADR-0067 decision 20). A manager does
      * not act on an admin account at all (ADR-0022).
      *
-     * @param  bool  $reducesAccess  The action is a revoke or a group removal.
+     * @param  int|null  $reducesAccessIn  The organization where the action is a
+     *                                     revoke, a group removal or a removal.
      */
-    public function mayActOnAdminAccountOf(self $target, bool $reducesAccess = false): bool
+    public function mayActOnAdminAccountOf(self $target, ?int $reducesAccessIn = null): bool
     {
         if (! $target->isAdminAnywhere() || $this->can(Permission::RolesManage->value)) {
             return true;
         }
 
-        if ($this->hasInstallationRole()) {
-            return false;
-        }
-
-        return $reducesAccess && ! $this->is($target);
+        return $reducesAccessIn !== null
+            && $this->isAdminOfOrganization($reducesAccessIn)
+            && ! $this->is($target);
     }
 
     public static function adminRoleCount(): int
@@ -435,9 +427,9 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
 
     public function canAccessPanel(Panel $panel): bool
     {
-        // An organization admin needs no installation role (ADR-0067 decision 9).
-        return $this->can(Permission::PanelAccess->value)
-            || $this->administeredOrganizationIds() !== [];
+        // An organization admin or manager needs no installation role (ADR-0067 decision 9).
+        return $this->hasPermission(Permission::PanelAccess)
+            || $this->organizationIdsWithPermission(Permission::PanelAccess) !== [];
     }
 
     /**
@@ -465,10 +457,9 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
 
     /**
      * Organizations where the user may work in the admin panel. Installation
-     * admins reach every organization. Other installation roles keep the
-     * default organization, as before tenancy. An organization admin reaches
-     * the administered organizations. A plain membership gives no panel
-     * rights, so it does not count.
+     * admins reach every organization. An organization admin or manager
+     * reaches the organizations of that role. A plain membership gives no
+     * panel rights, so it does not count.
      *
      * @return Collection<int, Organization>
      */
@@ -479,13 +470,7 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
         }
 
         return Organization::query()
-            ->where(function (Builder $query): void {
-                $query->whereIn('id', $this->administeredOrganizationIds());
-
-                if ($this->hasPermission(Permission::PanelAccess)) {
-                    $query->orWhere('slug', Organization::DEFAULT_SLUG);
-                }
-            })
+            ->whereIn('id', $this->organizationIdsWithPermission(Permission::PanelAccess))
             ->orderBy('id')
             ->get();
     }

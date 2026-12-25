@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\Verified;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
@@ -65,7 +66,8 @@ class AuthService
         $user->save();
 
         if ($emailChanged) {
-            $user->sendEmailVerificationNotification();
+            // Sent after the commit, so a caller holds no row lock during the send.
+            DB::afterCommit(fn () => $user->sendEmailVerificationNotification());
         }
 
         return $user->fresh() ?? $user;

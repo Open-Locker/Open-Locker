@@ -30,6 +30,45 @@ Accepted
 - 2026-12-24: `is_admin` is removed from the user API, as decision 15 states.
   One difference from decision 14 stays for now: a `platform_admin` still sees
   and opens every compartment in the app. This keeps the change small (#495).
+- 2026-12-25: The manager role belongs to one organization (#491). Where the
+  decisions below name an "installation manager", this note applies:
+  - A manager has rights only in the organizations where they hold the role:
+    users, groups, access and the right to open compartments. The app list
+    still shows a manager only the compartments with their own access.
+  - A manager does not hold `system.configure` or `audit.access.view`. Only
+    platform admins edit the terms and the privacy policy and see the audit
+    log. These limits also apply while multi-organization mode is off.
+  - A manager or admin of the organization sees the history of each of its
+    compartments: openings and access changes.
+  - Only a `platform_admin` gives or takes the manager role (decision 9).
+  - A manager changes an account only with a manager or admin role in every
+    organization of that user, and never the account of an admin
+    (decision 20).
+  - The name and the email of a manager have one more rule, because the email
+    gives access to the account. In each organization where the person is a
+    manager, the actor must be an admin. A manager still changes the own name
+    and email, and a `platform_admin` changes all of them. The password reset
+    and the verification email follow only the rule above.
+  - While the mode is on, only a `platform_admin` deletes accounts. A manager
+    may remove members of the own organization, but no admin, no other
+    manager and not themselves.
+  - While the mode is off, the panel offers no removal. A manager and an
+    organization admin then delete accounts, but never the account of an
+    admin (decision 20).
+  - An organization admin may do everything that a manager may do to other
+    people, groups and compartments (ADR-0022). Only the own account differs:
+    an organization admin does not act on it in the panel (decision 20).
+  - Help requests, deviation alerts and content-note broadcasts go to the
+    admins and the managers of the owning organization, and to each
+    `platform_admin` who is a member of it (decision 12). "Remove
+    manager role", "Remove from organization", "Delete" and "Change role"
+    warn when nobody is left who gets the alerts. The change stays allowed.
+  - While the mode is off, "Change role" also offers the manager role. It
+    stores `manager` instead of `member` in the default organization
+    (decision 13).
+  - `platform_admin` is the only installation role. An organization admin
+    treats a manager of the own organization like any other member. A manager
+    does not: see the rules for the name, the email and the removal above.
 
 ## Date
 
@@ -210,16 +249,16 @@ Constraints from the current code:
     that user. A changed email loses its verification.
 
     "Delete" and "remove from organization" are two actions:
-    - **Delete** removes the account in all organizations. Only an
-      installation role may do it. An installation manager does not delete
-      an admin.
+    - **Delete** removes the account in all organizations. Only a
+      `platform_admin` may do it. While multi-organization mode is off, the
+      admins and managers of the only organization may also do it, but they
+      do not delete an admin.
     - **Remove from organization** ends one membership (decision 4) and keeps
       the account. The panel offers it only while multi-organization mode is
       on. A platform admin may remove every member. An organization admin may
       remove members of the own organization, also a user with an installation
       role. The organization admin does not remove another admin of the same
-      organization. An installation manager does not have this action. #491
-      decides about the rights of managers.
+      organization. The note of 2026-12-25 states what a manager may remove.
 
     A user who loses the last membership keeps the account, without any
     access. Only platform admins see these accounts, in a separate tab of the
@@ -410,8 +449,26 @@ nothing else. A second run changes nothing. The command is deprecated together
 with the old value.
 
 A user whom the older version demoted stays `admin` of the default
-organization. While multi-organization mode is off, saving the role of this
-user again in the panel removes that role too.
+organization. While multi-organization mode is off, "Change role" selects no
+role for this user. The choice of "User" or "Manager" there removes the admin
+role.
+
+The #491 migration makes each holder of the global `manager` role a manager of
+the default organization, without an actor. An admin of the default
+organization stays an admin. The old `manager` value follows the rules of the
+old `admin` value:
+
+- It gives no rights. The stored row stays only for a rollback, and the older
+  version finds its managers in it. There, they have rights in every
+  organization again.
+- A user who loses the manager role of the default organization also loses the
+  row.
+- A manager from after the upgrade has no row. After a rollback, a platform
+  admin gives the role again.
+- `platform-admins:upgrade` also repairs the managers that the older version
+  made. With the mode on, a manager whom the older version demoted stays
+  manager of the default organization. A platform admin removes that role.
+- A later release removes the value together with the old `admin` value.
 
 `organizations:create` stays a command-line command. The panel has no screen
 for it.

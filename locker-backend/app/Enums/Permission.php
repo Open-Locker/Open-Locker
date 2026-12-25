@@ -24,7 +24,7 @@ enum Permission: string
             self::UsersManage => 'Allows viewing and managing user records; manager mutations are scoped to non-admin users.',
             self::GroupsManage => 'Allows managing groups, memberships, and group compartment access.',
             self::CompartmentAccessManage => 'Allows granting and revoking direct compartment access for users.',
-            self::CompartmentOpen => 'Allows operationally opening any compartment and receiving operational status updates.',
+            self::CompartmentOpen => 'Allows operationally opening every compartment of the organization and receiving operational status updates.',
             self::RolesManage => 'Allows granting and revoking user roles.',
             self::LockerBankConfigure => 'Allows changing technical locker-bank configuration like Modbus, provisioning, and heartbeat settings.',
             self::SystemConfigure => 'Allows changing legal and system-wide configuration resources.',

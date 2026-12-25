@@ -53,6 +53,12 @@ compartments and coordinates asynchronous compartment opening.
   `user_group_compartment_accesses`, `group_user`), their models or their
   relations. `GrantReadBoundaryTest` enforces this and lists the allowed
   classes.
+- Save each change that needs a right through `AuthorizedChange::run()`. Give
+  it the actor, the users whose roles the rule reads, the rule and the change.
+  It locks these users, reads their roles again and checks the rule before the
+  change. A check in the page or the controller alone can use an old role. Send
+  mail and call other systems only after it returns.
+  `AuthorizedChangeBoundaryTest` checks the four services that use it.
 - Cover access grants, expiry/revocation, opening authorization, asynchronous
   command outcomes, and projector/reactor effects with feature tests.
 - Mock MQTT-facing boundaries; backend tests must not require hardware.

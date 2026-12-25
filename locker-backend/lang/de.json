@@ -95,6 +95,8 @@
     "Admin since": "Administrator seit",
     "Administration": "Verwaltung",
     "Platform administrator": "Plattform-Administrator",
+    "After this, nobody gets the help requests and locker alerts of :organization.": "Danach erhält niemand mehr die Hilfeanfragen und Warnungen zu Schließfächern von :organization.",
+    "This person is an organization admin. The roles User and Manager take that role away.": "Diese Person ist Organisations-Admin. Die Rollen Benutzer und Manager nehmen diese Rolle weg.",
     "The roles in the organizations stay the same.": "Die Rollen in den Organisationen bleiben gleich.",
     "Administrator rights have been successfully removed.": "Administratorrechte wurden erfolgreich entfernt.",
     "Aggregate": "Aggregat",
@@ -328,6 +330,9 @@
     "Manage groups, memberships and group compartment accesses.": "Gruppen, Mitgliedschaften und Gruppenfachzugänge verwalten.",
     "Manage permissions": "Berechtigungen verwalten",
     "Manager": "Manager",
+    "Make manager": "Zum Manager machen",
+    "Remove manager role": "Manager-Rolle entfernen",
+    ":name can then manage the users and groups of :organization and open its compartments.": ":name kann dann die Benutzer und Gruppen von :organization verwalten und die Schließfächer öffnen.",
     "May log in to the admin panel.": "Darf sich im Admin-Panel anmelden.",
     "Members": "Mitglieder",
     "Method Not Allowed": "Methode nicht erlaubt",
@@ -677,7 +682,7 @@
     "You may not remove at least one of the selected people. Nobody was removed.": "Mindestens eine der ausgewählten Personen dürfen Sie nicht entfernen. Niemand wurde entfernt.",
     "This deletes the account of :name in all organizations. This cannot be undone.": "Das Konto von :name wird in allen Organisationen gelöscht. Das kann nicht rückgängig gemacht werden.",
     "This deletes the selected accounts in all organizations. This cannot be undone.": "Die ausgewählten Konten werden in allen Organisationen gelöscht. Das kann nicht rückgängig gemacht werden.",
-    "{1} :organizations will have no organization admin after this. Help requests and locker alerts then go only to platform administrators and managers who are members of this organization. Without such a member, nobody gets them.|[2,*] :organizations will have no organization admin after this. Help requests and locker alerts then go only to platform administrators and managers who are members of these organizations. Without such a member, nobody gets them.": "{1} :organizations hat danach keinen Organisations-Admin mehr. Hilfeanfragen und Warnungen zu Schließfächern gehen dann nur noch an Plattform-Administratoren und Manager, die Mitglied dieser Organisation sind. Ohne ein solches Mitglied erhält sie niemand.|[2,*] :organizations haben danach keinen Organisations-Admin mehr. Hilfeanfragen und Warnungen zu Schließfächern gehen dann nur noch an Plattform-Administratoren und Manager, die Mitglied dieser Organisationen sind. Ohne ein solches Mitglied erhält sie niemand.",
+    "{1} :organizations will have no organization admin after this. Help requests and locker alerts then go only to the managers of this organization and to platform administrators who are members of it. Without such a person, nobody gets them.|[2,*] :organizations will have no organization admin after this. Help requests and locker alerts then go only to the managers of these organizations and to platform administrators who are members of them. Without such a person, nobody gets them.": "{1} :organizations hat danach keinen Organisations-Admin mehr. Hilfeanfragen und Warnungen zu Schließfächern gehen dann nur noch an die Manager dieser Organisation und an Plattform-Administratoren, die Mitglied in ihr sind. Ohne eine solche Person erhält sie niemand.|[2,*] :organizations haben danach keinen Organisations-Admin mehr. Hilfeanfragen und Warnungen zu Schließfächern gehen dann nur noch an die Manager dieser Organisationen und an Plattform-Administratoren, die Mitglied in ihnen sind. Ohne eine solche Person erhält sie niemand.",
     "Without organization": "Ohne Organisation",
     "These accounts belong to no organization and have no access. To add a person again, create a user with the same email.": "Diese Konten gehören zu keiner Organisation und haben keine Zugänge. Um eine Person wieder aufzunehmen, legen Sie einen Benutzer mit derselben E-Mail-Adresse an."
 }

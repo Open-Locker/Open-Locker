@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Aggregates\UserRoleAggregate;
-use App\Enums\Role;
 use App\Models\Compartment;
 use App\Models\User;
 use App\Services\CompartmentAccessService;
@@ -15,10 +13,12 @@ use App\Services\LockerService;
 use App\StorableEvents\CompartmentOpenAuthorized;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\EventSourcing\StoredEvents\Models\EloquentStoredEvent;
+use Tests\Support\MakesManagers;
 use Tests\TestCase;
 
 class GroupEffectiveAccessTest extends TestCase
 {
+    use MakesManagers;
     use RefreshDatabase;
 
     private function createRegularUser(): User
@@ -130,12 +130,8 @@ class GroupEffectiveAccessTest extends TestCase
 
     public function test_broadcast_recipients_include_operational_managers(): void
     {
-        $manager = User::factory()->create();
+        $manager = $this->makeManager();
         $compartment = Compartment::factory()->create();
-
-        UserRoleAggregate::retrieve(UserRoleAggregate::aggregateUuidFor($manager->id))
-            ->grantRole($manager->id, Role::Manager->value, null, now())
-            ->persist();
 
         $recipients = app(CompartmentStatusBroadcastService::class)
             ->recipientUserIdsForCompartment($compartment);

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Aggregates\UserRoleAggregate;
 use App\Enums\OrganizationRole;
 use App\Enums\Permission;
 use App\Enums\Role;
@@ -34,23 +33,13 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Spatie\EventSourcing\StoredEvents\Models\EloquentStoredEvent;
+use Tests\Support\MakesManagers;
 use Tests\TestCase;
 
 class ManagerAuthorizationTest extends TestCase
 {
+    use MakesManagers;
     use RefreshDatabase;
-
-    private function makeManager(): User
-    {
-
-        $manager = User::factory()->create();
-        UserRoleAggregate::retrieve(UserRoleAggregate::aggregateUuidFor($manager->id))
-            ->grantRole($manager->id, Role::Manager->value, null, now())
-            ->persist();
-        $manager->flushPermissionCache();
-
-        return $manager;
-    }
 
     private function makeRegularUser(): User
     {
@@ -142,7 +131,7 @@ class ManagerAuthorizationTest extends TestCase
         ]);
     }
 
-    public function test_manager_can_open_any_compartment_via_manager_override(): void
+    public function test_manager_can_open_every_compartment_of_the_organization_via_manager_override(): void
     {
         $manager = $this->makeManager();
         $compartment = Compartment::factory()->create(); // manager has NO explicit access
@@ -192,7 +181,8 @@ class ManagerAuthorizationTest extends TestCase
 
         $this->assertFalse($manager->can(Permission::LockerBankConfigure->value));
         $this->assertFalse($manager->can(Permission::RolesManage->value));
-        $this->assertTrue($manager->can(Permission::SystemConfigure->value));
+        $this->assertFalse($manager->can(Permission::SystemConfigure->value));
+        $this->assertFalse($manager->can(Permission::AuditLogViewAccess->value));
         $this->assertFalse($manager->isPlatformAdmin());
     }
 
@@ -213,7 +203,7 @@ class ManagerAuthorizationTest extends TestCase
         $this->assertTrue(UserResource::canAccess());
         $this->assertFalse(LockerBankResource::canAccess());
         $this->assertTrue(GroupResource::canAccess());
-        $this->assertTrue(TermsDocumentVersionResource::canAccess());
+        $this->assertFalse(TermsDocumentVersionResource::canAccess());
         $this->assertTrue(CompartmentOpenRequestResource::canAccess());
     }
 
@@ -244,11 +234,12 @@ class ManagerAuthorizationTest extends TestCase
 
         Livewire::actingAs($admin)
             ->test(EditUser::class, ['record' => $target->getRouteKey()])
-            ->callAction('changeRole', data: ['role' => Role::Manager->value])
+            ->callAction('changeRole', data: ['role' => OrganizationRole::Manager->value])
             ->assertHasNoActionErrors();
 
-        $this->assertTrue($target->fresh()->hasRole(Role::Manager->value));
-        $this->assertTrue($target->fresh()->can(Permission::CompartmentOpen->value));
+        $this->assertTrue($target->fresh()->isManagerOfOrganization($this->defaultOrganization()->id));
+        $this->assertSame([], $target->fresh()->roleNames());
+        $this->assertTrue($target->fresh()->can(Permission::CompartmentOpen->value, $this->defaultOrganization()));
     }
 
     public function test_manager_can_manage_regular_user_records(): void
@@ -380,10 +371,7 @@ class ManagerAuthorizationTest extends TestCase
 
     public function test_manager_cannot_see_role_management_action(): void
     {
-        $manager = User::factory()->create();
-        UserRoleAggregate::retrieve(UserRoleAggregate::aggregateUuidFor($manager->id))
-            ->grantRole($manager->id, Role::Manager->value, null, now())
-            ->persist();
+        $manager = $this->makeManager();
 
         Livewire::actingAs($manager)
             ->test(EditUser::class, ['record' => $manager->getRouteKey()])
@@ -489,6 +477,11 @@ class ManagerAuthorizationTest extends TestCase
         $this->expectException(AuthorizationException::class);
 
         $groups->removeUser($group, $admin, actor: $manager);
+    }
+
+    private function defaultOrganization(): Organization
+    {
+        return Organization::query()->where('slug', Organization::DEFAULT_SLUG)->firstOrFail();
     }
 
     private function makeOrganizationAdmin(): User

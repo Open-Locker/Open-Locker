@@ -19,7 +19,6 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class CompartmentAccessService
@@ -27,6 +26,7 @@ class CompartmentAccessService
     public function __construct(
         private readonly TermsService $termsService,
         private readonly OrganizationMembershipService $memberships,
+        private readonly AuthorizedChange $authorizedChange,
     ) {}
 
     public function grantAccess(
@@ -36,50 +36,62 @@ class CompartmentAccessService
         ?string $notes = null,
         ?User $actor = null,
     ): void {
-        $actor = $this->ensureCanManageAccess($actor, $user, $compartment, isGrant: true);
+        $actor = $this->requireActor($actor);
 
-        DB::transaction(function () use ($user, $compartment, $expiresAt, $notes, $actor): void {
-            if (! $this->memberships->holdMembership($user, $compartment->organization_id)) {
-                throw OrganizationMismatchException::userNotMemberOfCompartmentOrganization();
-            }
+        $this->authorizedChange->run(
+            $actor,
+            [$user],
+            authorize: fn () => $this->ensureCanManageAccess($actor, $user, $compartment, isGrant: true),
+            change: function () use ($user, $compartment, $expiresAt, $notes, $actor): void {
+                if (! $this->memberships->holdMembership($user, $compartment->organization_id)) {
+                    throw OrganizationMismatchException::userNotMemberOfCompartmentOrganization();
+                }
 
-            $aggregateUuid = CompartmentAccessAggregate::aggregateUuidFor(
-                userId: $user->id,
-                compartmentUuid: (string) $compartment->id
-            );
-
-            CompartmentAccessAggregate::retrieve($aggregateUuid)
-                ->grantAccess(
+                $aggregateUuid = CompartmentAccessAggregate::aggregateUuidFor(
                     userId: $user->id,
-                    actorUserId: $actor->id,
-                    compartmentUuid: (string) $compartment->id,
-                    grantedAt: now(),
-                    expiresAt: $expiresAt,
-                    notes: $notes,
-                    organizationId: $compartment->organization_id,
-                )
-                ->persist();
-        });
+                    compartmentUuid: (string) $compartment->id
+                );
+
+                CompartmentAccessAggregate::retrieve($aggregateUuid)
+                    ->grantAccess(
+                        userId: $user->id,
+                        actorUserId: $actor->id,
+                        compartmentUuid: (string) $compartment->id,
+                        grantedAt: now(),
+                        expiresAt: $expiresAt,
+                        notes: $notes,
+                        organizationId: $compartment->organization_id,
+                    )
+                    ->persist();
+            },
+        );
     }
 
     public function revokeAccess(User $user, Compartment $compartment, ?User $actor = null): void
     {
-        $actor = $this->ensureCanManageAccess($actor, $user, $compartment);
+        $actor = $this->requireActor($actor);
 
-        $aggregateUuid = CompartmentAccessAggregate::aggregateUuidFor(
-            userId: $user->id,
-            compartmentUuid: (string) $compartment->id
+        $this->authorizedChange->run(
+            $actor,
+            [$user],
+            authorize: fn () => $this->ensureCanManageAccess($actor, $user, $compartment),
+            change: function () use ($user, $compartment, $actor): void {
+                $aggregateUuid = CompartmentAccessAggregate::aggregateUuidFor(
+                    userId: $user->id,
+                    compartmentUuid: (string) $compartment->id
+                );
+
+                CompartmentAccessAggregate::retrieve($aggregateUuid)
+                    ->revokeAccess(
+                        userId: $user->id,
+                        actorUserId: $actor->id,
+                        compartmentUuid: (string) $compartment->id,
+                        revokedAt: now(),
+                        organizationId: $compartment->organization_id,
+                    )
+                    ->persist();
+            },
         );
-
-        CompartmentAccessAggregate::retrieve($aggregateUuid)
-            ->revokeAccess(
-                userId: $user->id,
-                actorUserId: $actor->id,
-                compartmentUuid: (string) $compartment->id,
-                revokedAt: now(),
-                organizationId: $compartment->organization_id,
-            )
-            ->persist();
     }
 
     /**
@@ -234,7 +246,8 @@ class CompartmentAccessService
 
     /**
      * Record an open request and authorization decision via event sourcing.
-     * Admins and managers are always authorized.
+     * Platform admins are always authorized; organization admins and managers
+     * in their organizations.
      *
      * `$requireAcceptedTerms` has no default: every caller has to say which
      * rule it wants, so a new one cannot skip the gate by saying nothing. Only
@@ -309,7 +322,7 @@ class CompartmentAccessService
             ];
         }
 
-        // Managers may open any compartment operationally (#95),
+        // Managers may open every compartment of their organizations (#95, #491),
         // recorded as a distinct authorization type for audit clarity.
         if ($user->can(Permission::CompartmentOpen->value, $compartment)) {
             $aggregate->authorize(
@@ -372,53 +385,40 @@ class CompartmentAccessService
     }
 
     /**
-     * @param  bool  $isGrant  A grant adds access. A revoke reduces it, so the
-     *                         installation-role rule applies to a grant only.
+     * @param  bool  $isGrant  A grant adds access. A revoke reduces it, so an
+     *                         organization admin may revoke that of an admin.
      *
      * @throws AuthorizationException
      */
-    private function ensureCanManageAccess(?User $actor, User $target, Compartment $compartment, bool $isGrant = false): User
+    private function ensureCanManageAccess(User $actor, User $target, Compartment $compartment, bool $isGrant = false): void
     {
-        $resolvedActor = $this->resolveActor($actor);
-
-        throw_unless(
-            $resolvedActor instanceof User,
-            AuthorizationException::class,
-            'You are not allowed to grant or revoke compartment access.'
-        );
-
         throw_unless(
             // ADR-0067 decision 11: the permission of the organization of the compartment.
-            $resolvedActor->can(Permission::CompartmentAccessManage->value, $compartment),
+            $actor->can(Permission::CompartmentAccessManage->value, $compartment),
             AuthorizationException::class,
             'You are not allowed to grant or revoke compartment access.'
         );
 
         throw_unless(
-            $resolvedActor->mayActOnAdminAccountOf($target, reducesAccess: ! $isGrant),
+            $actor->mayActOnAdminAccountOf($target, reducesAccessIn: $isGrant ? null : $compartment->organization_id),
             AuthorizationException::class,
             'You are not allowed to grant or revoke compartment access for admin users.'
         );
-
-        // ADR-0067 decision 20: an actor without an installation role does not
-        // grant access to a user who has one.
-        throw_unless(
-            ! $isGrant || $resolvedActor->mayActOnInstallationRolesOf($target),
-            AuthorizationException::class,
-            'You are not allowed to grant compartment access to this user.'
-        );
-
-        return $resolvedActor;
     }
 
-    private function resolveActor(?User $actor): ?User
+    /**
+     * @throws AuthorizationException
+     */
+    private function requireActor(?User $actor): User
     {
-        if ($actor instanceof User) {
-            return $actor;
-        }
+        $actor ??= Auth::user();
 
-        $authUser = Auth::user();
+        throw_unless(
+            $actor instanceof User,
+            AuthorizationException::class,
+            'You are not allowed to grant or revoke compartment access.'
+        );
 
-        return $authUser instanceof User ? $authUser : null;
+        return $actor;
     }
 }

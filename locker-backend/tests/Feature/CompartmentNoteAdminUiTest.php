@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Aggregates\UserRoleAggregate;
-use App\Enums\Role;
 use App\Filament\Resources\CompartmentResource\Pages\ListCompartments;
 use App\Filament\Resources\CompartmentResource\Pages\ViewCompartment;
 use App\Filament\Resources\LockerBankResource\Pages\EditLockerBank;
@@ -17,10 +15,12 @@ use App\Services\CompartmentService;
 use App\StorableEvents\CompartmentContentNoteUpdated;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Tests\Support\MakesManagers;
 use Tests\TestCase;
 
 class CompartmentNoteAdminUiTest extends TestCase
 {
+    use MakesManagers;
     use RefreshDatabase;
 
     private function admin(): User
@@ -29,17 +29,6 @@ class CompartmentNoteAdminUiTest extends TestCase
         $admin->makeAdmin();
 
         return $admin;
-    }
-
-    private function manager(): User
-    {
-        $manager = User::factory()->create();
-        UserRoleAggregate::retrieve(UserRoleAggregate::aggregateUuidFor($manager->id))
-            ->grantRole($manager->id, Role::Manager->value, null, now())
-            ->persist();
-        $manager->flushPermissionCache();
-
-        return $manager;
     }
 
     public function test_compartments_relation_manager_shows_content_note_column(): void
@@ -153,7 +142,7 @@ class CompartmentNoteAdminUiTest extends TestCase
 
     public function test_a_manager_may_edit_notes_because_the_service_allows_it(): void
     {
-        $manager = $this->manager();
+        $manager = $this->makeManager();
 
         $lockerBank = LockerBank::factory()->create();
         $compartment = Compartment::factory()->for($lockerBank)->create();
@@ -177,7 +166,7 @@ class CompartmentNoteAdminUiTest extends TestCase
      */
     public function test_a_manager_can_edit_a_note_from_the_compartment_list(): void
     {
-        $manager = $this->manager();
+        $manager = $this->makeManager();
         $compartment = Compartment::factory()->create(['content_note' => null]);
 
         Livewire::actingAs($manager)
@@ -197,7 +186,7 @@ class CompartmentNoteAdminUiTest extends TestCase
 
     public function test_a_manager_can_edit_a_note_from_the_compartment_view_page(): void
     {
-        $manager = $this->manager();
+        $manager = $this->makeManager();
         $compartment = Compartment::factory()->create(['content_note' => null]);
 
         Livewire::actingAs($manager)
@@ -212,7 +201,7 @@ class CompartmentNoteAdminUiTest extends TestCase
     {
         $compartment = Compartment::factory()->create(['content_note' => 'Existing note']);
 
-        Livewire::actingAs($this->manager())
+        Livewire::actingAs($this->makeManager())
             ->test(ListCompartments::class)
             ->mountTableAction('editContentNote', $compartment->getKey())
             ->assertTableActionDataSet(['note' => 'Existing note']);

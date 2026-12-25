@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Enums\OrganizationRole;
 use App\Enums\Permission;
 use App\Enums\Role;
 use Tests\TestCase;
@@ -12,7 +13,8 @@ class AuthorizationEnumTest extends TestCase
 {
     public function test_permission_and_role_values_are_available(): void
     {
-        $this->assertContains('manager', Role::values());
+        $this->assertContains('platform_admin', Role::values());
+        $this->assertNotContains('manager', Role::values(), 'The manager role belongs to one organization (#491).');
         $this->assertContains('compartment.open', Permission::values());
         $this->assertNotContains('does.not.exist', Permission::values());
     }
@@ -28,7 +30,7 @@ class AuthorizationEnumTest extends TestCase
 
     public function test_manager_role_binding_matches_issue_95_capabilities(): void
     {
-        $managerPermissions = Role::Manager->permissions();
+        $managerPermissions = OrganizationRole::Manager->permissions();
 
         // #95: manager may do these...
         $this->assertContains(Permission::PanelAccess, $managerPermissions);
@@ -36,22 +38,25 @@ class AuthorizationEnumTest extends TestCase
         $this->assertContains(Permission::GroupsManage, $managerPermissions);
         $this->assertContains(Permission::CompartmentAccessManage, $managerPermissions);
         $this->assertContains(Permission::CompartmentOpen, $managerPermissions);
-        $this->assertContains(Permission::SystemConfigure, $managerPermissions);
-        $this->assertContains(Permission::AuditLogViewAccess, $managerPermissions);
 
         // ...but NOT these.
         $this->assertNotContains(Permission::RolesManage, $managerPermissions);
         $this->assertNotContains(Permission::LockerBankConfigure, $managerPermissions);
         $this->assertNotContains(Permission::AuditLogView, $managerPermissions);
+        $this->assertNotContains(Permission::SystemConfigure, $managerPermissions);
+        $this->assertNotContains(Permission::AuditLogViewAccess, $managerPermissions);
+
+        // An organization admin holds everything a manager holds.
+        foreach ($managerPermissions as $permission) {
+            $this->assertContains($permission, OrganizationRole::Admin->permissions());
+        }
     }
 
     public function test_roles_can_be_resolved_by_permission(): void
     {
         $roles = Role::valuesWithPermission(Permission::CompartmentOpen);
 
-        $this->assertContains(Role::PlatformAdmin->value, $roles);
-        $this->assertContains(Role::Manager->value, $roles);
-        $this->assertNotContains(Role::User->value, $roles);
+        $this->assertSame([Role::PlatformAdmin->value], $roles);
     }
 
     public function test_permissions_have_descriptions(): void

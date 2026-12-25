@@ -4,15 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Aggregates\UserRoleAggregate;
-use App\Enums\Role;
 use App\Filament\Resources\AuditLogResource;
 use App\Filament\Resources\AuditLogResource\Pages\ListAuditLog;
 use App\Models\AuditEvent;
 use App\Models\Group;
 use App\Models\LockerBank;
 use App\Models\User;
-use App\StorableEvents\CompartmentAccessGranted;
 use App\StorableEvents\LockerProvisioningReplyFailed;
 use App\Support\Audit\AuditCategory;
 use App\Support\Audit\AuditEventPresenter;
@@ -21,10 +18,12 @@ use Filament\Tables\Table;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
+use Tests\Support\MakesManagers;
 use Tests\TestCase;
 
 class AuditLogResourceTest extends TestCase
 {
+    use MakesManagers;
     use RefreshDatabase;
 
     public function test_table_configuration_builds(): void
@@ -157,34 +156,17 @@ class AuditLogResourceTest extends TestCase
         ]);
     }
 
-    public function test_manager_sees_only_access_entries(): void
+    /**
+     * #491: the central log is not split by organization, so a manager does
+     * not see it, also with one organization.
+     */
+    public function test_a_manager_cannot_open_the_audit_log(): void
     {
-        $manager = User::factory()->create();
-        UserRoleAggregate::retrieve(UserRoleAggregate::aggregateUuidFor($manager->id))
-            ->grantRole($manager->id, Role::Manager->value, null, now())
-            ->persist();
-        $manager->flushPermissionCache();
+        $this->actingAs($this->makeManager());
 
-        $accessEvent = $this->recordEvent(CompartmentAccessGranted::class, [
-            'userId' => $manager->id,
-            'actorUserId' => $manager->id,
-            'compartmentUuid' => (string) Str::uuid(),
-            'grantedAt' => now()->toIso8601String(),
-        ]);
-        $groupEvent = $this->recordAuditEvent($manager->id);
-        $deviceEvent = $this->recordDeviceEvent();
-
-        $this->actingAs($manager);
-
-        $this->assertTrue(AuditLogResource::canAccess());
-        $this->assertSame([AuditCategory::Access], AuditLogResource::visibleCategories());
-
-        $this->get(route('filament.admin.resources.audit-logs.index'))
-            ->assertOk();
-
-        Livewire::test(ListAuditLog::class)
-            ->assertCanSeeTableRecords([$accessEvent])
-            ->assertCanNotSeeTableRecords([$groupEvent, $deviceEvent]);
+        $this->assertFalse(AuditLogResource::canAccess());
+        $this->get(route('filament.admin.resources.audit-logs.index'))->assertForbidden();
+        Livewire::test(ListAuditLog::class)->assertForbidden();
     }
 
     public function test_admin_sees_device_events(): void

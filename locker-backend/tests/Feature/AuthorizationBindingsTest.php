@@ -5,19 +5,24 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Aggregates\UserRoleAggregate;
+use App\Enums\OrganizationRole;
 use App\Enums\Permission;
 use App\Enums\Role;
+use App\Models\Organization;
 use App\Models\User;
+use App\Services\OrganizationMembershipService;
 use App\StorableEvents\UserRoleGranted;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Spatie\EventSourcing\StoredEvents\Models\EloquentStoredEvent;
+use Tests\Support\MakesManagers;
 use Tests\TestCase;
 
 class AuthorizationBindingsTest extends TestCase
 {
+    use MakesManagers;
     use RefreshDatabase;
 
     public function test_creating_a_user_no_longer_grants_admin(): void
@@ -60,12 +65,7 @@ class AuthorizationBindingsTest extends TestCase
 
     public function test_manager_gets_only_static_catalog_permissions(): void
     {
-        $manager = User::factory()->create();
-
-        UserRoleAggregate::retrieve(UserRoleAggregate::aggregateUuidFor($manager->id))
-            ->grantRole($manager->id, Role::Manager->value, null, now())
-            ->persist();
-        $manager->flushPermissionCache();
+        $manager = $this->makeManager();
 
         $this->assertTrue($manager->can(Permission::CompartmentOpen->value));
         $this->assertTrue($manager->can(Permission::CompartmentAccessManage->value));
@@ -74,18 +74,14 @@ class AuthorizationBindingsTest extends TestCase
         $this->assertFalse($manager->isPlatformAdmin());
     }
 
-    public function test_revoking_a_role_removes_its_permissions(): void
+    public function test_losing_the_manager_role_removes_its_permissions(): void
     {
-        $user = User::factory()->create();
-        $uuid = UserRoleAggregate::aggregateUuidFor($user->id);
+        $manager = $this->makeManager();
+        $default = Organization::query()->where('slug', Organization::DEFAULT_SLUG)->firstOrFail();
+        $this->assertTrue($manager->can(Permission::CompartmentOpen->value));
 
-        UserRoleAggregate::retrieve($uuid)->grantRole($user->id, Role::Manager->value, null, now())->persist();
-        $user->flushPermissionCache();
-        $this->assertTrue($user->can(Permission::CompartmentOpen->value));
-
-        UserRoleAggregate::retrieve($uuid)->revokeRole($user->id, Role::Manager->value, null, now())->persist();
-        $user->flushPermissionCache();
-        $this->assertFalse($user->can(Permission::CompartmentOpen->value));
+        app(OrganizationMembershipService::class)->changeRole($default, $manager, OrganizationRole::Member);
+        $this->assertFalse($manager->can(Permission::CompartmentOpen->value));
     }
 
     public function test_make_admin_records_admin_role_without_legacy_column(): void

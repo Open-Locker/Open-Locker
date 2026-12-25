@@ -24,13 +24,14 @@ class CreateUser extends CreateRecord
     {
         $tempPassword = Str::random(32);
         $actor = Auth::user();
+        abort_unless($actor instanceof User, 403);
 
         $user = app(UserAdministrationService::class)->createMember([
             'email' => (string) $data['email'],
             'first_name' => (string) $data['first_name'],
             'last_name' => (string) $data['last_name'],
             'password' => Hash::make($tempPassword),
-        ], $actor instanceof User ? $actor->id : null);
+        ], $actor);
 
         // A new account sets its password through the reset link. An existing
         // account keeps its password and gets a notice instead (#490). The

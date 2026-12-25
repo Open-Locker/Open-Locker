@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Aggregates\UserRoleAggregate;
-use App\Enums\Role;
 use App\Models\Compartment;
 use App\Models\User;
 use App\Services\CompartmentAccessService;
 use App\Services\CompartmentService;
 use App\StorableEvents\CompartmentContentNoteUpdated;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\MakesManagers;
 use Tests\TestCase;
 
 class CompartmentContentNoteTest extends TestCase
 {
+    use MakesManagers;
     use RefreshDatabase;
 
     private function createRegularUser(): User
@@ -82,12 +82,8 @@ class CompartmentContentNoteTest extends TestCase
 
     public function test_manager_can_update_note_without_explicit_access(): void
     {
-        $manager = User::factory()->create();
+        $manager = $this->makeManager();
         $compartment = Compartment::factory()->create();
-
-        UserRoleAggregate::retrieve(UserRoleAggregate::aggregateUuidFor($manager->id))
-            ->grantRole($manager->id, Role::Manager->value, null, now())
-            ->persist();
 
         $response = $this->actingAs($manager)->putJson(
             route('compartments.content-note.update', $compartment->id),
