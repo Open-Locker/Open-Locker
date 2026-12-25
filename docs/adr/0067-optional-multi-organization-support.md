@@ -441,8 +441,9 @@ nothing else. A second run changes nothing. The command is deprecated together
 with the old value.
 
 A user whom the older version demoted stays `admin` of the default
-organization. While multi-organization mode is off, saving the role of this
-user again in the panel removes that role too.
+organization. While multi-organization mode is off, "Change role" selects no
+role for this user. The choice of "User" or "Manager" there removes the admin
+role.
 
 The #491 migration makes each holder of the global `manager` role a manager of
 the default organization, without an actor. An admin of the default

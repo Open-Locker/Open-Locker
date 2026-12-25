@@ -11,6 +11,7 @@ use App\Enums\Role;
 use App\Exceptions\OrganizationMismatchException;
 use App\Filament\Resources\UserResource\Pages\EditUser;
 use App\Models\User;
+use App\Services\OrganizationMembershipService;
 use App\Services\UserAdministrationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -120,5 +121,31 @@ class UserRoleManagementActionTest extends TestCase
             OrganizationMismatchException::class,
         );
         $this->assertTrue($target->fresh()->isPlatformAdmin());
+    }
+
+    /**
+     * The picker has no option for an organization admin. It must not show
+     * such a person as a user, because an unchanged save would then take the
+     * role away.
+     */
+    public function test_an_unchanged_save_keeps_the_organization_admin_role(): void
+    {
+        $admin = $this->admin();
+        $target = User::factory()->create();
+        $organization = $target->organizations()->sole();
+        app(OrganizationMembershipService::class)->changeRole($organization, $target, OrganizationRole::Admin);
+
+        $component = Livewire::actingAs($admin)
+            ->test(EditUser::class, ['record' => $target->getRouteKey()]);
+
+        $component->mountAction('changeRole')
+            ->assertActionDataSet(['role' => null])
+            ->assertMountedActionModalSee(__('This person is an organization admin. The roles User and Manager take that role away.'))
+            ->callMountedAction()
+            ->assertHasActionErrors(['role' => 'required']);
+        $this->assertTrue($target->fresh()->isAdminOfOrganization($organization->id));
+
+        $component->setActionData(['role' => Role::User->value])->callMountedAction()->assertHasNoActionErrors();
+        $this->assertFalse($target->fresh()->isAdminOfOrganization($organization->id));
     }
 }

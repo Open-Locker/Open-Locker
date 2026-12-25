@@ -151,7 +151,10 @@ class EditUser extends EditRecord
                         Radio::make('role')
                             ->label(__('Role'))
                             ->required()
-                            ->options(fn (User $record): array => self::roleOptions($record)),
+                            ->options(fn (User $record): array => self::roleOptions($record))
+                            ->helperText(fn (User $record): ?string => self::currentRole($record) === null
+                                ? (string) __('This person is an organization admin. The roles User and Manager take that role away.')
+                                : null),
                     ])
                     ->action(function (User $record, array $data): void {
                         $isManager = $data['role'] === OrganizationRole::Manager->value;
@@ -280,13 +283,18 @@ class EditUser extends EditRecord
 
     /**
      * The user's effective single role for the picker. With one organization,
-     * the picker also offers the manager role of that organization.
+     * the picker also offers the manager role of that organization. It has no
+     * option for an organization admin. For such a user, no role is selected,
+     * so an unchanged save does not take the admin role away.
      */
-    private static function currentRole(User $record): string
+    private static function currentRole(User $record): ?string
     {
+        $isSingleOrganization = ! config('organizations.multi_organization');
+
         return match (true) {
             $record->isPlatformAdmin() => Role::PlatformAdmin->value,
-            ! config('organizations.multi_organization') && $record->isManagerOfOrganization(UserResource::tenant()->id) => OrganizationRole::Manager->value,
+            $isSingleOrganization && $record->isManagerOfOrganization(UserResource::tenant()->id) => OrganizationRole::Manager->value,
+            $isSingleOrganization && $record->isAdminOfOrganization(UserResource::tenant()->id) => null,
             default => Role::User->value,
         };
     }

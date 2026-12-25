@@ -409,15 +409,18 @@ class UserAdministrationService
     {
         $targets = collect($targets);
 
-        foreach ($targets as $target) {
-            throw_unless(
-                $this->canDeleteAccount($actor, $target),
-                AuthorizationException::class,
-                'You are not allowed to delete this account.'
-            );
-        }
+        return $this->lastAdminGuard->attempt(function () use ($actor, $targets): void {
+            $this->lockUsers($actor, ...$targets);
+            $this->forgetRoles($actor, ...$targets);
 
-        return $this->lastAdminGuard->attempt(function () use ($targets): void {
+            foreach ($targets as $target) {
+                throw_unless(
+                    $this->canDeleteAccount($actor, $target),
+                    AuthorizationException::class,
+                    'You are not allowed to delete this account.'
+                );
+            }
+
             foreach ($targets as $target) {
                 // The model's deleting hook vetoes by returning false rather
                 // than throwing, which would otherwise commit as a silent no-op.
