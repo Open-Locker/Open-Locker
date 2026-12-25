@@ -48,6 +48,8 @@ class RoleReadBoundaryTest extends TestCase
         'App\\Filament\\Resources\\GroupResource\\RelationManagers\\MembersRelationManager' => ["\$query->with(['userRoles', "],
         // Drops the loaded relation after a role change.
         'App\\Services\\UserAdministrationService' => ["\$target->unsetRelation('userRoles')"],
+        // Drops the loaded relation, so the rule reads the roles again.
+        'App\\Services\\AuthorizedChange' => ["\$user->unsetRelation('userRoles')"],
     ];
 
     public function test_only_the_role_service_reads_roles(): void

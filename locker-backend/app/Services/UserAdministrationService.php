@@ -29,6 +29,7 @@ class UserAdministrationService
         private readonly CompartmentAccessService $compartmentAccess,
         private readonly GroupAccessService $groupAccess,
         private readonly AuthService $authService,
+        private readonly AuthorizedChange $authorizedChange,
     ) {}
 
     /**
@@ -106,13 +107,12 @@ class UserAdministrationService
      */
     public function updateProfile(User $actor, User $target, string $firstName, string $lastName, string $email): User
     {
-        return DB::transaction(function () use ($actor, $target, $firstName, $lastName, $email): User {
-            $this->lockUsers($actor, $target);
-            $this->forgetRoles($actor, $target);
-            $this->ensureCanManageAccount($actor, $target);
-
-            return $this->authService->updateProfile($target, $firstName, $lastName, $email);
-        });
+        return $this->authorizedChange->run(
+            $actor,
+            [$target],
+            authorize: fn () => $this->ensureCanManageAccount($actor, $target),
+            change: fn (): User => $this->authService->updateProfile($target, $firstName, $lastName, $email),
+        );
     }
 
     /**
@@ -291,23 +291,26 @@ class UserAdministrationService
      */
     public function changeOrganizationRole(User $actor, User $target, Organization $organization, OrganizationRole $role): void
     {
-        DB::transaction(function () use ($actor, $target, $organization, $role): void {
-            $this->lockUsers($actor, $target);
-            $this->forgetRoles($actor);
+        $this->authorizedChange->run(
+            $actor,
+            [$target],
+            authorize: function () use ($actor, $organization): void {
+                throw_unless(
+                    $this->canManageOrganizationRoles($actor, $organization),
+                    AuthorizationException::class,
+                    'You are not allowed to change the organization role.'
+                );
+            },
+            change: function () use ($actor, $target, $organization, $role): void {
+                throw_unless($target->isMemberOfOrganization($organization->id), OrganizationMismatchException::userNotMemberOfOrganization());
 
-            throw_unless(
-                $this->canManageOrganizationRoles($actor, $organization),
-                AuthorizationException::class,
-                'You are not allowed to change the organization role.'
-            );
-            throw_unless($target->isMemberOfOrganization($organization->id), OrganizationMismatchException::userNotMemberOfOrganization());
+                $this->memberships->changeRole($organization, $target, $role, $actor->id);
 
-            $this->memberships->changeRole($organization, $target, $role, $actor->id);
-
-            if ($role !== OrganizationRole::Manager) {
-                $this->revokeDeprecatedManagerRole($organization, $target, $actor);
-            }
-        });
+                if ($role !== OrganizationRole::Manager) {
+                    $this->revokeDeprecatedManagerRole($organization, $target, $actor);
+                }
+            },
+        );
     }
 
     /**
@@ -343,28 +346,31 @@ class UserAdministrationService
     {
         $targets = collect($targets);
 
-        DB::transaction(function () use ($actor, $organization, $targets): void {
-            $this->lockUsers($actor, ...$targets);
-
-            foreach ($targets as $target) {
-                $this->forgetRoles($actor, $target);
-
-                throw_unless(
-                    $this->canRemoveMember($actor, $target, $organization),
-                    AuthorizationException::class,
-                    'You are not allowed to remove this user from the organization.'
-                );
-
-                if (! $target->isMemberOfOrganization($organization->id)) {
-                    continue;
+        $this->authorizedChange->run(
+            $actor,
+            $targets,
+            authorize: function () use ($actor, $organization, $targets): void {
+                foreach ($targets as $target) {
+                    throw_unless(
+                        $this->canRemoveMember($actor, $target, $organization),
+                        AuthorizationException::class,
+                        'You are not allowed to remove this user from the organization.'
+                    );
                 }
+            },
+            change: function () use ($actor, $organization, $targets): void {
+                foreach ($targets as $target) {
+                    if (! $target->isMemberOfOrganization($organization->id)) {
+                        continue;
+                    }
 
-                $this->compartmentAccess->revokeAllIn($organization, $target, $actor);
-                $this->groupAccess->removeFromAllIn($organization, $target, $actor);
-                $this->memberships->removeMember($organization, $target, $actor->id);
-                $this->revokeDeprecatedManagerRole($organization, $target, $actor);
-            }
-        });
+                    $this->compartmentAccess->revokeAllIn($organization, $target, $actor);
+                    $this->groupAccess->removeFromAllIn($organization, $target, $actor);
+                    $this->memberships->removeMember($organization, $target, $actor->id);
+                    $this->revokeDeprecatedManagerRole($organization, $target, $actor);
+                }
+            },
+        );
     }
 
     /**
@@ -384,35 +390,6 @@ class UserAdministrationService
             ->persist();
         $target->flushPermissionCache();
         $target->unsetRelation('userRoles');
-    }
-
-    /**
-     * Hold these user rows until the end of the transaction. A grant holds the
-     * same row (OrganizationMembershipService::holdMembership()). The actor is
-     * included, and the rows are in the order of their ids, so two people who
-     * remove each other do not wait for each other for ever. "No key" lets
-     * other transactions still refer to these users.
-     */
-    private function lockUsers(User ...$users): void
-    {
-        User::query()
-            ->whereKey(array_map(static fn (User $user): int => $user->id, $users))
-            ->orderBy('id')
-            ->lock('for no key update')
-            ->get(['id']);
-    }
-
-    /**
-     * Read the roles of these users again at the next check. Use it after
-     * lockUsers(): a role may have changed before the lock.
-     */
-    private function forgetRoles(User ...$targets): void
-    {
-        foreach ($targets as $target) {
-            $target->flushPermissionCache();
-            $target->unsetRelation('userRoles');
-            $target->unsetRelation('organizations');
-        }
     }
 
     /**
@@ -439,24 +416,26 @@ class UserAdministrationService
     {
         $targets = collect($targets);
 
-        return $this->lastAdminGuard->attempt(function () use ($actor, $targets): void {
-            $this->lockUsers($actor, ...$targets);
-            $this->forgetRoles($actor, ...$targets);
-
-            foreach ($targets as $target) {
-                throw_unless(
-                    $this->canDeleteAccount($actor, $target),
-                    AuthorizationException::class,
-                    'You are not allowed to delete this account.'
-                );
-            }
-
-            foreach ($targets as $target) {
-                // The model's deleting hook vetoes by returning false rather
-                // than throwing, which would otherwise commit as a silent no-op.
-                throw_unless($target->delete(), LastAdminException::class);
-            }
-        });
+        return $this->lastAdminGuard->attempt(fn () => $this->authorizedChange->run(
+            $actor,
+            $targets,
+            authorize: function () use ($actor, $targets): void {
+                foreach ($targets as $target) {
+                    throw_unless(
+                        $this->canDeleteAccount($actor, $target),
+                        AuthorizationException::class,
+                        'You are not allowed to delete this account.'
+                    );
+                }
+            },
+            change: function () use ($targets): void {
+                foreach ($targets as $target) {
+                    // The model's deleting hook vetoes by returning false rather
+                    // than throwing, which would otherwise commit as a silent no-op.
+                    throw_unless($target->delete(), LastAdminException::class);
+                }
+            },
+        ));
     }
 
     /**
