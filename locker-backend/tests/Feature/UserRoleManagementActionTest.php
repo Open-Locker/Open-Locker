@@ -8,8 +8,10 @@ use App\Aggregates\UserRoleAggregate;
 use App\Enums\OrganizationRole;
 use App\Enums\Permission;
 use App\Enums\Role;
+use App\Exceptions\OrganizationMismatchException;
 use App\Filament\Resources\UserResource\Pages\EditUser;
 use App\Models\User;
+use App\Services\UserAdministrationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\Support\MakesManagers;
@@ -95,5 +97,28 @@ class UserRoleManagementActionTest extends TestCase
             ->assertNotified(__('Cannot change role'));
 
         $this->assertTrue($admin->fresh()->isPlatformAdmin());
+    }
+
+    /**
+     * With one organization, the manager role is a role in that organization.
+     * An account without it cannot get the role, and keeps the role it has.
+     */
+    public function test_an_account_without_an_organization_cannot_become_a_manager(): void
+    {
+        $admin = $this->admin();
+        $target = User::factory()->withoutOrganization()->create();
+        $target->makeAdmin();
+
+        Livewire::actingAs($admin)
+            ->test(EditUser::class, ['record' => $target->getRouteKey()])
+            ->callAction('changeRole', data: ['role' => OrganizationRole::Manager->value])
+            ->assertHasActionErrors(['role']);
+        $this->assertTrue($target->fresh()->isPlatformAdmin());
+
+        $this->assertThrows(
+            fn () => app(UserAdministrationService::class)->changeRole($admin, $target, Role::User, OrganizationRole::Manager),
+            OrganizationMismatchException::class,
+        );
+        $this->assertTrue($target->fresh()->isPlatformAdmin());
     }
 }

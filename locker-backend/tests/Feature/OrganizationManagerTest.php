@@ -33,6 +33,7 @@ use App\StorableEvents\CompartmentAccessGranted;
 use App\StorableEvents\CompartmentContentNoteUpdated;
 use App\StorableEvents\CompartmentOpened;
 use App\StorableEvents\LockerWasProvisioned;
+use Database\Seeders\DatabaseSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -404,5 +405,16 @@ class OrganizationManagerTest extends TestCase
     private function compartmentIn(Organization $organization): Compartment
     {
         return Compartment::factory()->for(LockerBank::factory()->create(['organization_id' => $organization->id]))->create();
+    }
+
+    #[DataProvider('modes')]
+    public function test_the_seeded_manager_has_the_role_in_both_modes(bool $multiOrganization): void
+    {
+        config()->set('organizations.multi_organization', $multiOrganization);
+
+        $this->seed(DatabaseSeeder::class);
+
+        $manager = User::query()->where('email', 'manager@example.com')->sole();
+        $this->assertTrue($manager->isManagerOfOrganization($this->organizationA->id));
     }
 }

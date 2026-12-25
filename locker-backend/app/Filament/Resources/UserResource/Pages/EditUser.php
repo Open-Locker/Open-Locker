@@ -151,7 +151,7 @@ class EditUser extends EditRecord
                         Radio::make('role')
                             ->label(__('Role'))
                             ->required()
-                            ->options(self::roleOptions()),
+                            ->options(fn (User $record): array => self::roleOptions($record)),
                     ])
                     ->action(function (User $record, array $data): void {
                         $isManager = $data['role'] === OrganizationRole::Manager->value;
@@ -292,13 +292,17 @@ class EditUser extends EditRecord
     }
 
     /**
+     * The manager role is a role in the organization, so only a member can get it.
+     *
      * @return array<string, string>
      */
-    private static function roleOptions(): array
+    private static function roleOptions(User $record): array
     {
+        $offersManager = ! config('organizations.multi_organization') && self::isMember($record);
+
         return [
             Role::User->value => Role::User->label(),
-            ...(config('organizations.multi_organization') ? [] : [OrganizationRole::Manager->value => (string) __('Manager')]),
+            ...($offersManager ? [OrganizationRole::Manager->value => (string) __('Manager')] : []),
             Role::PlatformAdmin->value => Role::PlatformAdmin->label(),
         ];
     }

@@ -144,6 +144,7 @@ class UserAdministrationService
      *                                           is not a platform admin. Only for mode off.
      *
      * @throws AuthorizationException
+     * @throws OrganizationMismatchException when the target shall become a manager but is not a member
      */
     public function changeRole(User $actor, User $target, Role $role, OrganizationRole $roleInDefault = OrganizationRole::Member): bool
     {
@@ -159,6 +160,16 @@ class UserAdministrationService
             // A deleted user has no roles to change. The projector skips such a
             // user, so without this check the change would look successful.
             User::query()->whereKey($target->id)->lockForUpdate()->firstOrFail();
+
+            // Someone who is no member gets no role there, so refuse before
+            // this change takes another role away.
+            $default = Organization::query()->where('slug', Organization::DEFAULT_SLUG)->firstOrFail();
+            throw_if(
+                ! config('organizations.multi_organization')
+                    && $roleInDefault === OrganizationRole::Manager
+                    && ! $target->isMemberOfOrganization($default->id),
+                OrganizationMismatchException::userNotMemberOfOrganization(),
+            );
 
             // Read the current roles inside the guarded transaction: a concurrent
             // request may have changed them since the form was rendered.
@@ -188,7 +199,7 @@ class UserAdministrationService
 
             if (! config('organizations.multi_organization')) {
                 $this->memberships->changeRole(
-                    organization: Organization::query()->where('slug', Organization::DEFAULT_SLUG)->firstOrFail(),
+                    organization: $default,
                     user: $target,
                     role: $roleInDefault,
                     actorUserId: $actor->id,
