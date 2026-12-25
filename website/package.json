@@ -10,14 +10,14 @@
     "astro": "astro"
   },
   "dependencies": {
-    "@astrojs/starlight": "^0.43.3",
-    "@lucide/astro": "^1.92.0",
-    "astro": "^7.5.1",
+    "@astrojs/starlight": "^0.43.4",
+    "@lucide/astro": "^1.94.0",
+    "astro": "^7.5.3",
     "astro-mermaid": "^2.2.2",
     "mermaid": "^12.4.1"
   },
   "devDependencies": {
-    "@astrojs/mdx": "^8.2.0",
+    "@astrojs/mdx": "^8.2.1",
     "@astrojs/sitemap": "^3.7.8",
     "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.5",
