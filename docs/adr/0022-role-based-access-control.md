@@ -4,7 +4,7 @@
 
 ## Status
 
-Accepted. ADR-0067 supersedes it in part: since 2026-12-23, `platform_admin` is the super-role instead of `admin` (#485).
+Accepted. ADR-0067 supersedes it in part: since 2026-12-23, `platform_admin` is the super-role instead of `admin` (#485). Since 2026-12-25, a manager has the role in one organization and no longer holds `system.configure`, so only platform admins manage the legal and terms resources (#491).
 
 ## Date
 
@@ -363,7 +363,7 @@ runtime admin action that survives deploys — previously impossible.
 
 - Supersedes: none (first authorization-model ADR; extends the binary
   `is_admin_since` flag).
-- Superseded by: ADR-0067 in part (`admin` as a global super-role in `Gate::before`)
+- Superseded by: ADR-0067 in part (`admin` as a global super-role in `Gate::before`; the global `manager` role and its `system.configure` permission)
 
 ## References
 

@@ -30,6 +30,26 @@ Accepted
 - 2026-12-24: `is_admin` is removed from the user API, as decision 15 states.
   One difference from decision 14 stays for now: a `platform_admin` still sees
   and opens every compartment in the app. This keeps the change small (#495).
+- 2026-12-25: The manager role belongs to one organization (#491). Where the
+  decisions below name an "installation manager", this note applies:
+  - A manager has rights only in the organizations where they hold the role:
+    users, groups, access and the right to open compartments. The app list
+    still shows a manager only the compartments with their own access.
+  - A manager does not hold `system.configure` or `audit.access.view`. Only
+    platform admins edit the terms and the privacy policy and see the audit
+    log. These limits also apply while multi-organization mode is off.
+  - A manager or admin of the organization sees the history of each of its
+    compartments: openings and access changes.
+  - Only a `platform_admin` gives or takes the manager role (decision 9).
+  - A manager changes an account only with a manager or admin role in every
+    organization of that user, and never the account of an admin
+    (decision 20).
+  - While the mode is on, a manager deletes no account. A manager may remove
+    members of the own organization, but no admin, no other manager and not
+    themselves. While the mode is off, a manager still deletes accounts,
+    because the panel then offers no removal.
+  - `platform_admin` is the only installation role. An organization admin
+    treats a manager of the own organization like any other member.
 
 ## Date
 
@@ -412,6 +432,23 @@ with the old value.
 A user whom the older version demoted stays `admin` of the default
 organization. While multi-organization mode is off, saving the role of this
 user again in the panel removes that role too.
+
+The #491 migration makes each holder of the global `manager` role a manager of
+the default organization, without an actor. An admin of the default
+organization stays an admin. The old `manager` value follows the rules of the
+old `admin` value:
+
+- It gives no rights. The stored row stays only for a rollback, and the older
+  version finds its managers in it. There, they have rights in every
+  organization again.
+- A user who loses the manager role of the default organization also loses the
+  row.
+- A manager from after the upgrade has no row. After a rollback, a platform
+  admin gives the role again.
+- `platform-admins:upgrade` also repairs the managers that the older version
+  made. With the mode on, a manager whom the older version demoted stays
+  manager of the default organization. A platform admin removes that role.
+- A later release removes the value together with the old `admin` value.
 
 `organizations:create` stays a command-line command. The panel has no screen
 for it.
