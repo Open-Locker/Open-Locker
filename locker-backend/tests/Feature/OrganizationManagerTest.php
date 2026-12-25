@@ -19,6 +19,7 @@ use App\Filament\Resources\PrivacyPolicyVersionResource\Pages\ListPrivacyPolicyV
 use App\Filament\Resources\TermsDocumentVersionResource;
 use App\Filament\Resources\TermsDocumentVersionResource\Pages\ListTermsDocumentVersions;
 use App\Filament\Resources\UserResource;
+use App\Filament\Resources\UserResource\Pages\EditUser;
 use App\Models\AuditEvent;
 use App\Models\Compartment;
 use App\Models\Group;
@@ -35,6 +36,7 @@ use App\StorableEvents\CompartmentOpened;
 use App\StorableEvents\LockerWasProvisioned;
 use Database\Seeders\DatabaseSeeder;
 use Filament\Facades\Filament;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
@@ -157,19 +159,34 @@ class OrganizationManagerTest extends TestCase
     }
 
     /**
-     * ADR-0067, note of 2026-12-25: an admin deletes no account in either mode.
+     * ADR-0067 decision 20. With the mode on, OrganizationAuthorizationMatrixTest
+     * shows that only a platform admin deletes accounts.
      */
-    public function test_with_one_organization_a_manager_deletes_accounts_and_an_organization_admin_does_not(): void
+    public function test_with_one_organization_a_manager_and_an_admin_delete_accounts_but_no_admin(): void
     {
         config()->set('organizations.multi_organization', false);
         $admin = User::factory()->create();
-        app(OrganizationMembershipService::class)->changeRole($this->organizationA, $admin, OrganizationRole::Admin);
-        $member = User::factory()->create();
-        $administration = app(UserAdministrationService::class);
+        $otherAdmin = User::factory()->create();
+        $platformAdmin = $this->platformAdmin();
+        foreach ([$admin, $otherAdmin] as $user) {
+            app(OrganizationMembershipService::class)->changeRole($this->organizationA, $user, OrganizationRole::Admin);
+        }
 
-        $this->actingInA($this->manager);
-        $this->assertTrue($administration->canDeleteAccount($this->manager, $member));
-        $this->assertFalse($administration->canDeleteAccount($admin, $member));
+        foreach ([$this->manager, $admin] as $actor) {
+            $this->actingInA($actor);
+            $member = User::factory()->create();
+
+            Livewire::test(EditUser::class, ['record' => $member->getKey()])->callAction('delete');
+            $this->assertModelMissing($member);
+
+            foreach ([$otherAdmin, $platformAdmin] as $protected) {
+                Livewire::test(EditUser::class, ['record' => $protected->getKey()])->assertActionHidden('delete');
+                $this->assertThrows(
+                    fn () => app(UserAdministrationService::class)->deleteUser($actor, $protected),
+                    AuthorizationException::class,
+                );
+            }
+        }
     }
 
     public function test_the_history_of_a_compartment_needs_a_role_in_its_organization(): void

@@ -272,7 +272,7 @@ class OrganizationPanelScopingTest extends TestCase
         $this->actingInTenantB();
 
         $this->assertTrue(UserResource::canEdit($userOfB));
-        // Only an installation role deletes an account (ADR-0067 decision 20).
+        // With the mode on, only a platform admin deletes an account (ADR-0067 decision 20).
         $this->assertFalse(UserResource::canDelete($userOfB));
 
         $this->expectException(AuthorizationException::class);

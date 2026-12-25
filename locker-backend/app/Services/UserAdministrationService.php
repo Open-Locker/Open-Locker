@@ -100,14 +100,14 @@ class UserAdministrationService
      * Whether the actor deletes accounts at all. A deletion reaches every
      * organization, so only a platform admin holds this right. For an
      * organization role, removeMembers() takes the place of a deletion. With
-     * one organization there is no removal, so a manager keeps the deletion
-     * (ADR-0067 decision 20).
+     * one organization there is no removal, so its managers and admins delete
+     * accounts (ADR-0067 decision 20).
      */
     public function canDeleteAccounts(User $actor): bool
     {
         return $actor->can(Permission::RolesManage->value)
             || (! config('organizations.multi_organization')
-                && $actor->isManagerOfOrganization($this->organizationContext->require()->id));
+                && $actor->hasPermissionIn($this->organizationContext->require()->id, Permission::UsersManage));
     }
 
     public function canDeleteAccount(User $actor, User $target): bool

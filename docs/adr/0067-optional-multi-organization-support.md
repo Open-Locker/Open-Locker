@@ -44,11 +44,15 @@ Accepted
   - A manager changes an account only with a manager or admin role in every
     organization of that user, and never the account of an admin
     (decision 20).
-  - While the mode is on, a manager deletes no account. A manager may remove
-    members of the own organization, but no admin, no other manager and not
-    themselves. While the mode is off, a manager still deletes accounts,
-    because the panel then offers no removal. An organization admin deletes
-    no account in either mode.
+  - While the mode is on, only a `platform_admin` deletes accounts. A manager
+    may remove members of the own organization, but no admin, no other
+    manager and not themselves.
+  - While the mode is off, the panel offers no removal. A manager and an
+    organization admin then delete accounts, but never the account of an
+    admin (decision 20).
+  - An organization admin may do everything that a manager may do to other
+    people, groups and compartments (ADR-0022). Only the own account differs:
+    an organization admin does not act on it in the panel (decision 20).
   - Help requests, deviation alerts and content-note broadcasts go to the
     admins and the managers of the owning organization, and to each
     `platform_admin` who is a member of it (decision 12).
@@ -237,16 +241,16 @@ Constraints from the current code:
     that user. A changed email loses its verification.
 
     "Delete" and "remove from organization" are two actions:
-    - **Delete** removes the account in all organizations. Only an
-      installation role may do it. An installation manager does not delete
-      an admin.
+    - **Delete** removes the account in all organizations. Only a
+      `platform_admin` may do it. While multi-organization mode is off, the
+      admins and managers of the only organization may also do it, but they
+      do not delete an admin.
     - **Remove from organization** ends one membership (decision 4) and keeps
       the account. The panel offers it only while multi-organization mode is
       on. A platform admin may remove every member. An organization admin may
       remove members of the own organization, also a user with an installation
       role. The organization admin does not remove another admin of the same
-      organization. An installation manager does not have this action. #491
-      decides about the rights of managers.
+      organization. The note of 2026-12-25 states what a manager may remove.
 
     A user who loses the last membership keeps the account, without any
     access. Only platform admins see these accounts, in a separate tab of the
