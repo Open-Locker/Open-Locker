@@ -127,6 +127,18 @@ class OrganizationAuthorizationMatrixTest extends TestCase
             // Decision 20: no panel action on the own account; the self-service profile covers it.
             'the actor' => '                        Y    N    N    N    N     -     N     N     N    N    N    N    N    N    N    N',
         ],
+        // The admin role of A gives no right in B. There, the actor has only the
+        // rights of a manager, also for a revoke or a removal. But as the actor
+        // is an admin, decision 20 covers the own account.
+        'admin of A, manager of B' => [
+            'user only in A' => '                   N    S    S    N    S     S     M     -     M    -    N    N    N    N    N    -',
+            'user only in B' => '                   Y    Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    Y',
+            'user in A and B' => '                  Y    Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    Y',
+            'manager in B' => '                     Y    Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    N',
+            'platform admin' => '                   Y    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'another admin of A and B' => '         Y    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'the actor' => '                        Y    N    N    N    N     -     N     N     N    N    N    N    N    N    N    N',
+        ],
         // The default organization has no special right in another one.
         'organization admin of A' => [
             'user only in A' => '                   N    N    N    N    N     N     N     -     N    -    N    N    N    N    N    N',
@@ -324,6 +336,8 @@ class OrganizationAuthorizationMatrixTest extends TestCase
         $this->actors['organization admin of B'] = $this->userIn([$this->organizationB], OrganizationRole::Admin);
         $this->actors['organization admin of A'] = $this->userIn([$this->organizationA], OrganizationRole::Admin);
         $this->actors['organization admin of A and B'] = $this->userIn([$this->organizationA, $this->organizationB], OrganizationRole::Admin);
+        $this->actors['admin of A, manager of B'] = $this->userIn([$this->organizationA], OrganizationRole::Admin);
+        app(OrganizationMembershipService::class)->addMember($this->organizationB, $this->actors['admin of A, manager of B'], null, OrganizationRole::Manager);
         $this->actors['member of B'] = $this->userIn([$this->organizationB]);
 
         $this->targets['user only in A'] = $this->userIn([$this->organizationA], verified: false);

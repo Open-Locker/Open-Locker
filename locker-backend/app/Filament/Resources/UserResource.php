@@ -492,6 +492,22 @@ class UserResource extends Resource
             ['organizations' => implode(', ', $organizations)],
         );
 
+        return self::textWithWarning($text, $warning);
+    }
+
+    /**
+     * The confirmation text of the loss of the manager role, with a warning
+     * when the organization then has nobody who gets its alerts.
+     */
+    public static function managerLossConfirmation(string $text, User $record): Htmlable
+    {
+        return app(UserAdministrationService::class)->isLastAlertRecipient($record, self::tenant())
+            ? self::textWithWarning($text, (string) __('After this, nobody gets the help requests and locker alerts of :organization.', ['organization' => self::tenant()->name]))
+            : new HtmlString(e($text));
+    }
+
+    private static function textWithWarning(string $text, string $warning): Htmlable
+    {
         return new HtmlString(e($text).'<br><br><strong>'.e($warning).'</strong>');
     }
 

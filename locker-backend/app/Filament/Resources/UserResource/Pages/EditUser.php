@@ -9,7 +9,6 @@ use App\Enums\Permission;
 use App\Enums\Role;
 use App\Filament\Resources\UserResource;
 use App\Models\User;
-use App\Services\AuthService;
 use App\Services\UserAdministrationService;
 use Filament\Actions;
 use Filament\Forms\Components\Radio;
@@ -57,7 +56,8 @@ class EditUser extends EditRecord
     {
         abort_unless($record instanceof User, 404);
 
-        return app(AuthService::class)->updateProfile(
+        return app(UserAdministrationService::class)->updateProfile(
+            self::currentUser(),
             $record,
             (string) $data['first_name'],
             (string) $data['last_name'],
@@ -194,7 +194,10 @@ class EditUser extends EditRecord
                     ->icon('heroicon-o-user-minus')
                     ->color('danger')
                     ->visible(fn (User $record): bool => UserResource::canManageOrganizationRoles() && $record->isManagerOfOrganization(UserResource::tenant()->id))
-                    ->modalDescription(fn (User $record): string => __(':name stays a member of :organization.', ['name' => $record->fullName(), 'organization' => UserResource::tenant()->name])),
+                    ->modalDescription(fn (User $record): Htmlable => UserResource::managerLossConfirmation(
+                        __(':name stays a member of :organization.', ['name' => $record->fullName(), 'organization' => UserResource::tenant()->name]),
+                        $record,
+                    )),
                 self::organizationRoleAction('makeOrganizationAdmin', OrganizationRole::Admin)
                     ->label(__('Make organization admin'))
                     ->icon('heroicon-o-shield-check')

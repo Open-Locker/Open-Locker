@@ -37,15 +37,19 @@ use App\StorableEvents\LockerWasProvisioned;
 use Database\Seeders\DatabaseSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PhpMqtt\Client\Facades\MQTT;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\EventSourcing\StoredEvents\Models\EloquentStoredEvent;
 use Tests\Fakes\FakeMqttClient;
 use Tests\Support\MakesManagers;
+use Tests\Support\RevokesPlatformAdmin;
 use Tests\TestCase;
 
 /**
@@ -61,6 +65,7 @@ class OrganizationManagerTest extends TestCase
 {
     use MakesManagers;
     use RefreshDatabase;
+    use RevokesPlatformAdmin;
 
     private Organization $organizationA;
 
@@ -422,6 +427,55 @@ class OrganizationManagerTest extends TestCase
     private function compartmentIn(Organization $organization): Compartment
     {
         return Compartment::factory()->for(LockerBank::factory()->create(['organization_id' => $organization->id]))->create();
+    }
+
+    /**
+     * The email of an admin is the way into the account. So the server checks
+     * the rights again under the lock: the target may have become an admin
+     * after the page checked them.
+     */
+    public function test_a_manager_cannot_change_the_email_of_a_person_who_becomes_an_admin_at_that_moment(): void
+    {
+        $member = User::factory()->create(['email' => 'before@example.com']);
+        $this->actingInA($this->manager);
+        $page = Livewire::test(EditUser::class, ['record' => $member->getKey()])->fillForm(['email' => 'after@example.com']);
+        $isPromoted = false;
+        DB::listen(function (QueryExecuted $query) use ($member, &$isPromoted): void {
+            if (! $isPromoted && str_ends_with($query->sql, 'for no key update')) {
+                $isPromoted = true;
+                app(OrganizationMembershipService::class)->changeRole($this->organizationA, User::query()->findOrFail($member->id), OrganizationRole::Admin);
+            }
+        });
+
+        $page->call('save')->assertForbidden();
+
+        $this->assertTrue($isPromoted);
+        $this->assertSame('before@example.com', $member->refresh()->email);
+    }
+
+    public function test_the_panel_warns_before_an_organization_loses_its_last_alert_recipient(): void
+    {
+        config()->set('organizations.multi_organization', true);
+        $warning = __('After this, nobody gets the help requests and locker alerts of :organization.', ['organization' => $this->organizationA->name]);
+        $platformAdmin = User::factory()->withoutOrganization()->create();
+        $platformAdmin->makeAdmin();
+        $this->actingInA($platformAdmin);
+        $mount = fn (User $user): Testable => Livewire::test(EditUser::class, ['record' => $user->getKey()])->mountAction('removeManager');
+
+        $mount($this->manager)->assertMountedActionModalSee($warning);
+
+        $otherManager = $this->makeManagerOf($this->organizationA);
+        $mount($this->manager)->assertMountedActionModalDontSee($warning);
+
+        // A platform admin who is a member still gets the alerts.
+        app(OrganizationMembershipService::class)->changeRole($this->organizationA, $otherManager, OrganizationRole::Member);
+        $this->manager->makeAdmin();
+        $mount($this->manager)->assertMountedActionModalDontSee($warning);
+
+        // The warning does not stop the change.
+        $this->revokePlatformAdmin($this->manager);
+        $mount($this->manager)->assertMountedActionModalSee($warning)->callMountedAction()->assertHasNoActionErrors();
+        $this->assertFalse($this->manager->refresh()->isManagerOfOrganization($this->organizationA->id));
     }
 
     #[DataProvider('modes')]

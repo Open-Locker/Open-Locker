@@ -204,9 +204,9 @@ class CompartmentAccessesRelationManager extends RelationManager
     }
 
     /**
-     * A revoke reduces access, so the installation-role rule of a grant does
-     * not apply, and an organization admin may revoke the grant of an admin
-     * (CompartmentAccessService::revokeAccess).
+     * A revoke only reduces access. So an organization admin may revoke the
+     * grant of another admin, but not give one. A manager may do neither
+     * (User::mayActOnAdminAccountOf()).
      */
     private function currentUserCanRevokeAccess(): bool
     {

@@ -95,6 +95,7 @@
     "Admin since": "Administrator seit",
     "Administration": "Verwaltung",
     "Platform administrator": "Plattform-Administrator",
+    "After this, nobody gets the help requests and locker alerts of :organization.": "Danach erhält niemand mehr die Hilfeanfragen und Warnungen zu Schließfächern von :organization.",
     "This person is an organization admin. The roles User and Manager take that role away.": "Diese Person ist Organisations-Admin. Die Rollen Benutzer und Manager nehmen diese Rolle weg.",
     "The roles in the organizations stay the same.": "Die Rollen in den Organisationen bleiben gleich.",
     "Administrator rights have been successfully removed.": "Administratorrechte wurden erfolgreich entfernt.",

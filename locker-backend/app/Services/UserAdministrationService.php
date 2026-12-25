@@ -28,6 +28,7 @@ class UserAdministrationService
         private readonly OrganizationRoles $organizationRoles,
         private readonly CompartmentAccessService $compartmentAccess,
         private readonly GroupAccessService $groupAccess,
+        private readonly AuthService $authService,
     ) {}
 
     /**
@@ -94,6 +95,24 @@ class UserAdministrationService
 
         return $organizationIds !== []
             && array_diff($organizationIds, $actor->organizationIdsWithPermission(Permission::UsersManage)) === [];
+    }
+
+    /**
+     * Change the name and the email of an account. The rights are checked
+     * under the lock: the target may have become an admin since the page
+     * opened, and the email is the way into the account.
+     *
+     * @throws AuthorizationException
+     */
+    public function updateProfile(User $actor, User $target, string $firstName, string $lastName, string $email): User
+    {
+        return DB::transaction(function () use ($actor, $target, $firstName, $lastName, $email): User {
+            $this->lockUsers($actor, $target);
+            $this->forgetRoles($actor, $target);
+            $this->ensureCanManageAccount($actor, $target);
+
+            return $this->authService->updateProfile($target, $firstName, $lastName, $email);
+        });
     }
 
     /**
@@ -241,6 +260,17 @@ class UserAdministrationService
             ->get(['name'])
             ->map(fn (Organization $organization): string => $organization->name)
             ->all());
+    }
+
+    /**
+     * Whether nobody gets the help requests and the locker alerts of the
+     * organization any more when this user loses the manager role there
+     * (ADR-0067 decision 12). A platform admin who is a member still gets them.
+     */
+    public function isLastAlertRecipient(User $user, Organization $organization): bool
+    {
+        return ! $user->isPlatformAdmin()
+            && $this->organizationRoles->userIdsWithPermissionIn($organization->id, Permission::CompartmentOpen) === [$user->id];
     }
 
     /**
