@@ -183,6 +183,7 @@ class OrganizationAdminCoversManagerTest extends TestCase
 
         return [
             'change account' => fn (): bool => $administration->canManageAccount($actor, $target),
+            'change profile' => fn (): User => $administration->updateProfile($actor, $target, 'New', 'Name', $target->email),
             'delete account' => fn (): bool => $administration->deleteUser($actor, $target),
             'send password reset' => fn (): string => $administration->sendPasswordResetLink($actor, $target),
             'send verification email' => fn (): bool => $administration->sendVerificationEmail($actor, $target),

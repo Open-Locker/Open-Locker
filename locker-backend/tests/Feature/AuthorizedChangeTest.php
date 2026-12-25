@@ -134,6 +134,14 @@ class AuthorizedChangeTest extends TestCase
         $this->assertRefusedAfter(fn () => $this->giveRole($this->target, OrganizationRole::Admin), $change, $actor);
     }
 
+    public function test_a_profile_change_is_refused_when_the_target_becomes_a_manager_at_that_moment(): void
+    {
+        $actor = $this->memberIn($this->organization);
+        $this->giveRole($actor, OrganizationRole::Manager);
+
+        $this->assertRefusedAfter(fn () => $this->giveRole($this->target, OrganizationRole::Manager), 'update profile', $actor);
+    }
+
     /**
      * @param  callable(): void  $roleChange
      */

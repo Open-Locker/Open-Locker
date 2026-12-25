@@ -44,6 +44,11 @@ Accepted
   - A manager changes an account only with a manager or admin role in every
     organization of that user, and never the account of an admin
     (decision 20).
+  - The name and the email of a manager have one more rule, because the email
+    gives access to the account. In each organization where the person is a
+    manager, the actor must be an admin. A manager still changes the own name
+    and email, and a `platform_admin` changes all of them. The password reset
+    and the verification email follow only the rule above.
   - While the mode is on, only a `platform_admin` deletes accounts. A manager
     may remove members of the own organization, but no admin, no other
     manager and not themselves.
@@ -62,7 +67,8 @@ Accepted
     stores `manager` instead of `member` in the default organization
     (decision 13).
   - `platform_admin` is the only installation role. An organization admin
-    treats a manager of the own organization like any other member.
+    treats a manager of the own organization like any other member. A manager
+    does not: see the rules for the name, the email and the removal above.
 
 ## Date
 

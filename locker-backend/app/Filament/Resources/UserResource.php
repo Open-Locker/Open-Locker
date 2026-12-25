@@ -84,7 +84,11 @@ class UserResource extends Resource
 
     public static function canEdit(Model $record): bool
     {
-        return $record instanceof User && self::canManageAccount($record);
+        $actor = self::actor();
+
+        return $actor instanceof User
+            && $record instanceof User
+            && app(UserAdministrationService::class)->canChangeProfile($actor, $record);
     }
 
     public static function canDelete(Model $record): bool
@@ -404,8 +408,8 @@ class UserResource extends Resource
     }
 
     /**
-     * Whether the signed-in user may change the account itself: the profile,
-     * the password and the verification.
+     * Whether the signed-in user may send the password reset and the
+     * verification email. canEdit() is the rule for the name and the email.
      */
     public static function canManageAccount(User $record): bool
     {

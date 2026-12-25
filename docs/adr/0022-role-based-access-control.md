@@ -4,7 +4,7 @@
 
 ## Status
 
-Accepted. ADR-0067 supersedes it in part: since 2026-12-23, `platform_admin` is the super-role instead of `admin` (#485). Since 2026-12-25, a manager has the role in one organization and no longer holds `system.configure`, so only platform admins manage the legal and terms resources (#491).
+Accepted. ADR-0067 supersedes it in part: since 2026-12-23, `platform_admin` is the super-role instead of `admin` (#485). Since 2026-12-25, a manager has the role in one organization and no longer holds `system.configure`, so only platform admins manage the legal and terms resources (#491). A manager also no longer changes the name or email of another manager.
 
 ## Date
 

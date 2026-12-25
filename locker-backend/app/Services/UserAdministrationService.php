@@ -106,11 +106,12 @@ class UserAdministrationService
     }
 
     /**
-     * Whether the actor may change the account itself: the profile, the
-     * password, the email verification and the deletion. These reach every
-     * organization of the user. A platform admin holds this right everywhere.
-     * An organization admin or manager holds it only with such a role in each
-     * organization of the user, and never for an admin (ADR-0067 decision 20).
+     * Whether the actor may act on the account itself: the password, the email
+     * verification and the deletion. These reach every organization of the
+     * user. A platform admin holds this right everywhere. An organization
+     * admin or manager holds it only with such a role in each organization of
+     * the user, and never for an admin (ADR-0067 decision 20).
+     * canChangeProfile() adds a rule for the name and the email.
      */
     public function canManageAccount(User $actor, User $target): bool
     {
@@ -129,9 +130,31 @@ class UserAdministrationService
     }
 
     /**
+     * Whether the actor may change the name and the email of the account. For
+     * a manager, only the manager, a platform admin, or an admin of each
+     * organization where the target is a manager may do it: the email is the
+     * way into the account, and two managers have the same rights (ADR-0067,
+     * note of 2026-12-25).
+     */
+    public function canChangeProfile(User $actor, User $target): bool
+    {
+        if (! $this->canManageAccount($actor, $target)) {
+            return false;
+        }
+
+        if ($actor->is($target) || $actor->can(Permission::RolesManage->value)) {
+            return true;
+        }
+
+        $managedIds = array_filter($target->organizationIds(), $target->isManagerOfOrganization(...));
+
+        return array_diff($managedIds, $actor->administeredOrganizationIds()) === [];
+    }
+
+    /**
      * Change the name and the email of an account. The rights are checked
-     * under the lock: the target may have become an admin since the page
-     * opened, and the email is the way into the account.
+     * under the lock: the target may have become an admin or a manager since
+     * the page opened.
      *
      * @throws AuthorizationException
      */
@@ -140,7 +163,13 @@ class UserAdministrationService
         return $this->authorizedChange->run(
             $actor,
             [$target],
-            authorize: fn () => $this->ensureCanManageAccount($actor, $target),
+            authorize: function () use ($actor, $target): void {
+                throw_unless(
+                    $this->canChangeProfile($actor, $target),
+                    AuthorizationException::class,
+                    'You are not allowed to change this account.'
+                );
+            },
             change: fn (): User => $this->authService->updateProfile($target, $firstName, $lastName, $email),
         );
     }

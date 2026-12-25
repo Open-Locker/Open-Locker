@@ -93,7 +93,7 @@ class OrganizationAuthorizationMatrixTest extends TestCase
             'user only in A' => '                   N    N    N    N    N     N     M     -     M    -    N    N    N    N    N    -',
             'user only in B' => '                   Y    Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    Y',
             'user in A and B' => '                  Y    N    N    N    N     N     Y     Y     Y    Y    N    N    N    N    N    Y',
-            'manager in B' => '                     Y    Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    N',
+            'manager in B' => '                     Y    N    N    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    N',
             'platform admin' => '                   Y    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
             'another admin of A and B' => '         Y    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
             'the actor' => '                        Y    Y    Y    N    Y     -     Y     Y     Y    Y    N    N    N    N    N    N',
@@ -134,7 +134,7 @@ class OrganizationAuthorizationMatrixTest extends TestCase
             'user only in A' => '                   N    S    S    N    S     S     M     -     M    -    N    N    N    N    N    -',
             'user only in B' => '                   Y    Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    Y',
             'user in A and B' => '                  Y    Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    Y',
-            'manager in B' => '                     Y    Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    N',
+            'manager in B' => '                     Y    N    N    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    N',
             'platform admin' => '                   Y    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
             'another admin of A and B' => '         Y    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
             'the actor' => '                        Y    N    N    N    N     -     N     N     N    N    N    N    N    N    N    N',
@@ -419,7 +419,7 @@ class OrganizationAuthorizationMatrixTest extends TestCase
 
         try {
             $allowed = match ($action) {
-                'edit profile', 'change email' => $administration->canManageAccount($actor, $target),
+                'edit profile', 'change email' => $administration->canChangeProfile($actor, $target),
                 'delete' => $administration->deleteUser($actor, $target),
                 'send password reset' => $administration->sendPasswordResetLink($actor, $target) !== '',
                 'send verification email' => $administration->sendVerificationEmail($actor, $target),
