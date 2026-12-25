@@ -24,7 +24,7 @@ use ReflectionClass;
  */
 class AuthorizedChangeBoundaryTest extends TestCase
 {
-    private const SAVES = '/->(?:persist|save|update|delete)\(|->memberships->(?:addMember|changeRole|removeMember)\(|->authService->updateProfile\(/';
+    private const SAVES = '/(?:->|::)(?:persist|persistInTransaction|save|update|delete|grantAdmin|makeAdmin)\(|->memberships->(?:addMember|changeRole|removeMember)\(|->authService->updateProfile\(/';
 
     private const ENTRY_POINT = '$this->authorizedChange->run(';
 

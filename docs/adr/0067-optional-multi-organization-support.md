@@ -61,8 +61,8 @@ Accepted
   - Help requests, deviation alerts and content-note broadcasts go to the
     admins and the managers of the owning organization, and to each
     `platform_admin` who is a member of it (decision 12). "Remove
-    manager role" warns when nobody is left who gets the alerts. The change
-    stays allowed.
+    manager role", "Remove from organization", "Delete" and "Change role"
+    warn when nobody is left who gets the alerts. The change stays allowed.
   - While the mode is off, "Change role" also offers the manager role. It
     stores `manager` instead of `member` in the default organization
     (decision 13).

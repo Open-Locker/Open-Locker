@@ -12,8 +12,10 @@ use App\Models\User;
 use App\Services\UserAdministrationService;
 use Filament\Actions;
 use Filament\Forms\Components\Radio;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Enums\Width;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
@@ -151,20 +153,21 @@ class EditUser extends EditRecord
                         Radio::make('role')
                             ->label(__('Role'))
                             ->required()
+                            ->live()
                             ->options(fn (User $record): array => self::roleOptions($record))
                             ->helperText(fn (User $record): ?string => self::currentRole($record) === null
                                 ? (string) __('This person is an organization admin. The roles User and Manager take that role away.')
                                 : null),
+                        TextEntry::make('alertWarning')
+                            ->hiddenLabel()
+                            ->color('danger')
+                            ->state(fn (User $record, Get $get): ?string => self::roleChangeWarning($record, $get('role')))
+                            ->visible(fn (User $record, Get $get): bool => self::roleChangeWarning($record, $get('role')) !== null),
                     ])
                     ->action(function (User $record, array $data): void {
-                        $isManager = $data['role'] === OrganizationRole::Manager->value;
+                        [$role, $roleInDefault] = self::rolesOf($data['role']);
 
-                        $changed = app(UserAdministrationService::class)->changeRole(
-                            actor: self::currentUser(),
-                            target: $record,
-                            role: $isManager ? Role::User : Role::from($data['role']),
-                            roleInDefault: $isManager ? OrganizationRole::Manager : OrganizationRole::Member,
-                        );
+                        $changed = app(UserAdministrationService::class)->changeRole(self::currentUser(), $record, $role, $roleInDefault);
 
                         if (! $changed) {
                             Notification::make()
@@ -212,6 +215,7 @@ class EditUser extends EditRecord
                         __(':name stays a member of :organization.', ['name' => $record->fullName(), 'organization' => UserResource::tenant()->name]),
                         [$record],
                         UserResource::tenant(),
+                        staysMember: true,
                     )),
             ])
                 ->label(__('Actions'))
@@ -300,6 +304,29 @@ class EditUser extends EditRecord
             $isSingleOrganization && $record->isAdminOfOrganization(UserResource::tenant()->id) => null,
             default => Role::User->value,
         };
+    }
+
+    /**
+     * The platform role and the role in the default organization that an
+     * option of the picker stands for.
+     *
+     * @return array{Role, OrganizationRole}
+     */
+    private static function rolesOf(string $option): array
+    {
+        return $option === OrganizationRole::Manager->value
+            ? [Role::User, OrganizationRole::Manager]
+            : [Role::from($option), OrganizationRole::Member];
+    }
+
+    /**
+     * The dialog renders this before it validates the option.
+     */
+    private static function roleChangeWarning(User $record, ?string $option): ?string
+    {
+        return $option === null || ! array_key_exists($option, self::roleOptions($record))
+            ? null
+            : UserResource::alertWarning(app(UserAdministrationService::class)->organizationsLeftWithoutAlertRecipientByRole($record, ...self::rolesOf($option)));
     }
 
     /**

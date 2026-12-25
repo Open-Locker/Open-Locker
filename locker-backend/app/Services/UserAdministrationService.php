@@ -15,7 +15,6 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Notifications\Organizations\AddedToOrganizationNotification;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -313,9 +312,78 @@ class UserAdministrationService
             return [];
         }
 
+        $organizationIds = $this->organizationRoles->organizationIdsAdministeredOnlyBy($userIds);
+
+        return $this->namesOf($only === null ? $organizationIds : array_intersect($organizationIds, [$only->id]));
+    }
+
+    /**
+     * The names of the organizations where nobody gets the help requests and
+     * the locker alerts any more when these users are deleted, or when they
+     * leave the given organization (ADR-0067 decision 12). The change stays
+     * allowed; the panel shows the names as a warning.
+     *
+     * @param  iterable<int, User>  $users
+     * @param  Organization|null  $only  The organization that changes; null for
+     *                                   a deletion, which reaches all of them.
+     * @return list<string>
+     */
+    public function organizationsLeftWithoutAlertRecipient(iterable $users, ?Organization $only = null): array
+    {
+        $users = collect($users);
+        $userIds = $users->map(fn (User $user): int => $user->id)->all();
+        $organizationIds = $only === null
+            ? $users->flatMap(fn (User $user): array => $user->organizationIds())->unique()->all()
+            : [$only->id];
+
+        return $this->namesOf(array_filter($organizationIds, fn (int $id): bool => $this->areOnlyAlertRecipients($userIds, $id)));
+    }
+
+    /**
+     * The same for a role change with changeRole(). A role in an organization
+     * stays, except the one in the default organization while
+     * multi-organization mode is off.
+     *
+     * @return list<string>
+     */
+    public function organizationsLeftWithoutAlertRecipientByRole(User $target, Role $role, OrganizationRole $roleInDefault = OrganizationRole::Member): array
+    {
+        // A platform admin gets the alerts of each organization they are a member of.
+        if ($role === Role::PlatformAdmin) {
+            return [];
+        }
+
+        $changedId = config('organizations.multi_organization')
+            ? null
+            : Organization::query()->where('slug', Organization::DEFAULT_SLUG)->firstOrFail()->id;
+
+        return $this->namesOf(array_filter($target->organizationIds(), function (int $id) use ($target, $roleInDefault, $changedId): bool {
+            $keepsAlerts = $id === $changedId
+                ? in_array(Permission::CompartmentOpen, $roleInDefault->permissions(), true)
+                : $target->hasPermissionIn($id, Permission::CompartmentOpen);
+
+            return ! $keepsAlerts && $this->areOnlyAlertRecipients([$target->id], $id);
+        }));
+    }
+
+    /**
+     * @param  array<int, int>  $userIds
+     */
+    private function areOnlyAlertRecipients(array $userIds, int $organizationId): bool
+    {
+        $recipientIds = $this->organizationRoles->userIdsWithPermissionIn($organizationId, Permission::CompartmentOpen);
+
+        return $recipientIds !== [] && array_diff($recipientIds, $userIds) === [];
+    }
+
+    /**
+     * @param  array<int, int>  $organizationIds
+     * @return list<string>
+     */
+    private function namesOf(array $organizationIds): array
+    {
         return array_values(Organization::query()
-            ->when($only !== null, fn (Builder $query): Builder => $query->whereKey($only?->id))
-            ->whereIn('id', $this->organizationRoles->organizationIdsAdministeredOnlyBy($userIds))
+            ->whereIn('id', $organizationIds)
             ->orderBy('name')
             ->get(['name'])
             ->map(fn (Organization $organization): string => $organization->name)
@@ -330,7 +398,7 @@ class UserAdministrationService
     public function isLastAlertRecipient(User $user, Organization $organization): bool
     {
         return ! $user->isPlatformAdmin()
-            && $this->organizationRoles->userIdsWithPermissionIn($organization->id, Permission::CompartmentOpen) === [$user->id];
+            && $this->areOnlyAlertRecipients([$user->id], $organization->id);
     }
 
     /**

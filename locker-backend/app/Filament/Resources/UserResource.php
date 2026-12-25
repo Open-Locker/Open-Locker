@@ -471,32 +471,32 @@ class UserResource extends Resource
     /**
      * The confirmation text of a deletion, a removal or the loss of the
      * organization admin role. When an organization loses its last admin, a
-     * warning names it and says what stops (ADR-0067 decisions 12 and 13).
+     * warning names it and says what stops (ADR-0067 decisions 12 and 13). A
+     * deletion and a removal also warn when nobody gets the alerts any more.
      *
      * @param  iterable<int, Model>  $records
      * @param  Organization|null  $only  The organization that changes; null for
      *                                   a deletion, which reaches all of them.
+     * @param  bool  $staysMember  The users lose only the organization admin role.
      */
-    public static function confirmation(string $text, iterable $records, ?Organization $only = null): Htmlable
+    public static function confirmation(string $text, iterable $records, ?Organization $only = null, bool $staysMember = false): Htmlable
     {
         $users = collect($records)->filter(fn (Model $record): bool => $record instanceof User);
         // A deletion can name other organizations. Name them only when the
         // actor may delete every user, so the text never shows an organization
         // outside the rights of the actor (decision 17).
         $mayName = $only !== null || $users->every(fn (User $user): bool => self::canDeleteAccount($user));
-        $organizations = $mayName ? app(UserAdministrationService::class)->organizationsLeftWithoutAdmin($users, $only) : [];
+        $administration = app(UserAdministrationService::class);
+        $organizations = $mayName ? $administration->organizationsLeftWithoutAdmin($users, $only) : [];
+        $withoutAlerts = $mayName && ! $staysMember ? $administration->organizationsLeftWithoutAlertRecipient($users, $only) : [];
 
-        if ($organizations === []) {
-            return new HtmlString(e($text));
-        }
-
-        $warning = trans_choice(
+        $adminWarning = $organizations === [] ? null : trans_choice(
             '{1} :organizations will have no organization admin after this. Help requests and locker alerts then go only to the managers of this organization and to platform administrators who are members of it. Without such a person, nobody gets them.|[2,*] :organizations will have no organization admin after this. Help requests and locker alerts then go only to the managers of these organizations and to platform administrators who are members of them. Without such a person, nobody gets them.',
             count($organizations),
             ['organizations' => implode(', ', $organizations)],
         );
 
-        return self::textWithWarning($text, $warning);
+        return self::textWithWarnings($text, $adminWarning, self::alertWarning($withoutAlerts));
     }
 
     /**
@@ -505,14 +505,30 @@ class UserResource extends Resource
      */
     public static function managerLossConfirmation(string $text, User $record): Htmlable
     {
-        return app(UserAdministrationService::class)->isLastAlertRecipient($record, self::tenant())
-            ? self::textWithWarning($text, (string) __('After this, nobody gets the help requests and locker alerts of :organization.', ['organization' => self::tenant()->name]))
-            : new HtmlString(e($text));
+        $isLast = app(UserAdministrationService::class)->isLastAlertRecipient($record, self::tenant());
+
+        return self::textWithWarnings($text, self::alertWarning($isLast ? [self::tenant()->name] : []));
     }
 
-    private static function textWithWarning(string $text, string $warning): Htmlable
+    /**
+     * @param  list<string>  $organizations  The names of the organizations with nobody left who gets the alerts.
+     */
+    public static function alertWarning(array $organizations): ?string
     {
-        return new HtmlString(e($text).'<br><br><strong>'.e($warning).'</strong>');
+        return $organizations === []
+            ? null
+            : (string) __('After this, nobody gets the help requests and locker alerts of :organization.', ['organization' => implode(', ', $organizations)]);
+    }
+
+    private static function textWithWarnings(string $text, ?string ...$warnings): Htmlable
+    {
+        $html = e($text);
+
+        foreach (array_filter($warnings) as $warning) {
+            $html .= '<br><br><strong>'.e($warning).'</strong>';
+        }
+
+        return new HtmlString($html);
     }
 
     private static function actor(): ?User
