@@ -218,20 +218,17 @@ class GroupAccessService
         // access equal to a direct grant, so membership is the same decision
         // and carries the same restriction.
         throw_unless(
-            $target === null || $resolvedActor->mayActOnAdminAccountOf($target, $reducesAccess),
+            $target === null || $resolvedActor->mayActOnAdminAccountOf($target, $reducesAccess ? $this->organizationIdOf($owner) : null),
             AuthorizationException::class,
             'You are not allowed to change group membership for admin users.'
         );
 
-        // ADR-0067 decision 20: an actor without an installation role does not
-        // add a user who has one. A removal reduces access, so it stays allowed.
-        throw_unless(
-            $target === null || $reducesAccess || $resolvedActor->mayActOnInstallationRolesOf($target),
-            AuthorizationException::class,
-            'You are not allowed to change group membership for this user.'
-        );
-
         return $resolvedActor;
+    }
+
+    private function organizationIdOf(Group|Organization $owner): int
+    {
+        return $owner instanceof Group ? $owner->organization_id : $owner->id;
     }
 
     private function resolveActor(?User $actor): ?User

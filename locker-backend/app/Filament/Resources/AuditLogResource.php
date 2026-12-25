@@ -34,9 +34,10 @@ class AuditLogResource extends Resource
     protected static ?int $navigationSort = 90;
 
     /**
-     * Managers hold system.configure for the terms screens, so the audit log has
-     * its own permissions: audit.view for the full trail, and audit.access.view
-     * for the Access entries only (#375).
+     * The audit log has its own permissions: audit.view for the full trail, and
+     * audit.access.view for the Access entries only (#375). It is not split by
+     * organization, so no organization role holds them (ADR-0067 decision 18).
+     * Managers see the history per compartment instead (CompartmentAuditHistory).
      */
     public static function canAccess(): bool
     {

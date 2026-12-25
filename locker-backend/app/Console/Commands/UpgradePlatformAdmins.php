@@ -11,14 +11,16 @@ use App\Services\LastAdminGuard;
 use App\Services\OrganizationMembershipService;
 use App\Services\OrganizationRoles;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
 /**
- * Repeats the upgrade of the 2026_12_23 migration for the admins that an older
- * version made or changed during a rollback (ADR-0067). The migration runs
- * only once, so it does not reach them. It keeps its own copy of the steps:
- * it must still run after this command is gone.
+ * Repeats the upgrades of the 2026_12_23 and 2026_12_25 migrations for the
+ * admins and managers that an older version made or changed during a rollback
+ * (ADR-0067). The migrations run only once, so they do not reach them. They
+ * keep their own copy of the steps: they must still run after this command is
+ * gone.
  *
- * @deprecated Remove it together with the old `admin` value in the Role enum.
+ * @deprecated Remove it together with the old `admin` and `manager` values in the Role enum.
  */
 class UpgradePlatformAdmins extends Command
 {
@@ -26,7 +28,7 @@ class UpgradePlatformAdmins extends Command
     protected $signature = 'platform-admins:upgrade';
 
     /** @var string */
-    protected $description = 'Give the platform administrator role to the administrators of an older version, after a rollback.';
+    protected $description = 'Give the administrators and managers of an older version their new roles, after a rollback.';
 
     public function handle(
         OrganizationRoles $organizationRoles,
@@ -57,6 +59,41 @@ class UpgradePlatformAdmins extends Command
             $this->line('User ids: '.implode(', ', $upgraded));
         }
 
+        // After the admins, so a user with both old roles stays an admin.
+        $managers = $this->upgradeManagers($organizationRoles, $memberships);
+
+        $this->info(sprintf('Upgraded %d manager(s) of an older version to manager of the default organization.', count($managers)));
+
+        if ($managers !== []) {
+            $this->line('User ids: '.implode(', ', $managers));
+        }
+
         return self::SUCCESS;
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function upgradeManagers(OrganizationRoles $organizationRoles, OrganizationMembershipService $memberships): array
+    {
+        return DB::transaction(function () use ($organizationRoles, $memberships): array {
+            // A role change locks the same rows. Read again under the lock, so
+            // a demotion at the same time is not undone.
+            User::query()->whereKey($organizationRoles->deprecatedManagerIds())->orderBy('id')->lockForUpdate()->get(['id']);
+            $managerIds = $organizationRoles->deprecatedManagerIds();
+
+            if ($managerIds === []) {
+                return [];
+            }
+
+            $default = Organization::query()->where('slug', Organization::DEFAULT_SLUG)->firstOrFail();
+
+            foreach (User::query()->whereKey($managerIds)->orderBy('id')->get() as $manager) {
+                $memberships->addMember($default, $manager, null, OrganizationRole::Manager);
+                $memberships->changeRole($default, $manager, OrganizationRole::Manager);
+            }
+
+            return $managerIds;
+        });
     }
 }

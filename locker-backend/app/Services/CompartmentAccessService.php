@@ -234,7 +234,8 @@ class CompartmentAccessService
 
     /**
      * Record an open request and authorization decision via event sourcing.
-     * Admins and managers are always authorized.
+     * Platform admins are always authorized; organization admins and managers
+     * in their organizations.
      *
      * `$requireAcceptedTerms` has no default: every caller has to say which
      * rule it wants, so a new one cannot skip the gate by saying nothing. Only
@@ -309,7 +310,7 @@ class CompartmentAccessService
             ];
         }
 
-        // Managers may open any compartment operationally (#95),
+        // Managers may open every compartment of their organizations (#95, #491),
         // recorded as a distinct authorization type for audit clarity.
         if ($user->can(Permission::CompartmentOpen->value, $compartment)) {
             $aggregate->authorize(
@@ -372,8 +373,8 @@ class CompartmentAccessService
     }
 
     /**
-     * @param  bool  $isGrant  A grant adds access. A revoke reduces it, so the
-     *                         installation-role rule applies to a grant only.
+     * @param  bool  $isGrant  A grant adds access. A revoke reduces it, so an
+     *                         organization admin may revoke that of an admin.
      *
      * @throws AuthorizationException
      */
@@ -395,17 +396,9 @@ class CompartmentAccessService
         );
 
         throw_unless(
-            $resolvedActor->mayActOnAdminAccountOf($target, reducesAccess: ! $isGrant),
+            $resolvedActor->mayActOnAdminAccountOf($target, reducesAccessIn: $isGrant ? null : $compartment->organization_id),
             AuthorizationException::class,
             'You are not allowed to grant or revoke compartment access for admin users.'
-        );
-
-        // ADR-0067 decision 20: an actor without an installation role does not
-        // grant access to a user who has one.
-        throw_unless(
-            ! $isGrant || $resolvedActor->mayActOnInstallationRolesOf($target),
-            AuthorizationException::class,
-            'You are not allowed to grant compartment access to this user.'
         );
 
         return $resolvedActor;

@@ -70,23 +70,15 @@ class UserAdministrationService
             return true;
         }
 
-        if (! $actor->mayActOnAdminAccountOf($target)) {
-            return false;
-        }
-
-        // An organization admin holds users.manage only through the
-        // organization role. An installation role holds rights in every
-        // organization, so such an account stays with the installation roles.
-        return $actor->mayActOnInstallationRolesOf($target);
+        return $actor->mayActOnAdminAccountOf($target);
     }
 
     /**
      * Whether the actor may change the account itself: the profile, the
      * password, the email verification and the deletion. These reach every
-     * organization of the user. An installation role holds this right
-     * everywhere. An organization admin holds it only when they administer
-     * each organization of the user, and never for a user with an
-     * installation role (ADR-0067 decision 20).
+     * organization of the user. A platform admin holds this right everywhere.
+     * An organization admin or manager holds it only with such a role in each
+     * organization of the user, and never for an admin (ADR-0067 decision 20).
      */
     public function canManageAccount(User $actor, User $target): bool
     {
@@ -94,25 +86,33 @@ class UserAdministrationService
             return false;
         }
 
-        if ($actor->hasPermission(Permission::UsersManage)) {
+        if ($actor->can(Permission::RolesManage->value)) {
             return true;
         }
 
         $organizationIds = $target->organizationIds();
 
         return $organizationIds !== []
-            && array_diff($organizationIds, $actor->administeredOrganizationIds()) === [];
+            && array_diff($organizationIds, $actor->organizationIdsWithPermission(Permission::UsersManage)) === [];
     }
 
     /**
-     * Whether the actor may delete the account itself. It reaches every
-     * organization, so only an installation role holds this right. For an
-     * organization admin, removeMembers() takes the place of a deletion
+     * Whether the actor deletes accounts at all. A deletion reaches every
+     * organization, so only a platform admin holds this right. For an
+     * organization role, removeMembers() takes the place of a deletion. With
+     * one organization there is no removal, so a manager keeps the deletion
      * (ADR-0067 decision 20).
      */
+    public function canDeleteAccounts(User $actor): bool
+    {
+        return $actor->can(Permission::RolesManage->value)
+            || (! config('organizations.multi_organization')
+                && $actor->isManagerOfOrganization($this->organizationContext->require()->id));
+    }
+
     public function canDeleteAccount(User $actor, User $target): bool
     {
-        return $actor->hasPermission(Permission::UsersManage) && $this->canManageAccount($actor, $target);
+        return $this->canDeleteAccounts($actor) && $this->canManageAccount($actor, $target);
     }
 
     /**
@@ -134,21 +134,28 @@ class UserAdministrationService
      * multi-role UI are revoked, normalizing the user to one role.
      *
      * With multi-organization mode off, the role in the default organization
-     * follows: a platform admin is its admin, everyone else a member. So a
-     * demotion takes all admin rights, as before organizations. With the mode
-     * on, the organization roles stay (ADR-0067 decision 13).
+     * follows: a platform admin is its admin, everyone else gets the given
+     * role. So a demotion takes all admin rights, as before organizations.
+     * With the mode on, the organization roles stay (ADR-0067 decision 13).
      *
      * Returns false when the change would demote the last platform admin.
      *
+     * @param  OrganizationRole  $roleInDefault  The role in the default organization of a user who
+     *                                           is not a platform admin. Only for mode off.
+     *
      * @throws AuthorizationException
      */
-    public function changeRole(User $actor, User $target, Role $role): bool
+    public function changeRole(User $actor, User $target, Role $role, OrganizationRole $roleInDefault = OrganizationRole::Member): bool
     {
         $this->ensureCanManageRoles($actor);
 
         $selected = $role === Role::User ? [] : [$role->value];
 
-        $changed = $this->lastAdminGuard->attempt(function () use ($actor, $target, $role, $selected): void {
+        if ($role === Role::PlatformAdmin) {
+            $roleInDefault = OrganizationRole::Admin;
+        }
+
+        $changed = $this->lastAdminGuard->attempt(function () use ($actor, $target, $role, $selected, $roleInDefault): void {
             // A deleted user has no roles to change. The projector skips such a
             // user, so without this check the change would look successful.
             User::query()->whereKey($target->id)->lockForUpdate()->firstOrFail();
@@ -168,6 +175,11 @@ class UserAdministrationService
             // The deprecated row goes away together with the platform admin role.
             $kept = $role === Role::PlatformAdmin ? [...$selected, Role::LEGACY_ADMIN] : $selected;
 
+            // The deprecated manager row follows the role in the default organization.
+            if (config('organizations.multi_organization') || $roleInDefault === OrganizationRole::Manager) {
+                $kept[] = Role::LEGACY_MANAGER;
+            }
+
             foreach (array_diff($current, $kept) as $roleName) {
                 UserRoleAggregate::retrieve(UserRoleAggregate::aggregateUuidFor($target->id))
                     ->revokeRole($target->id, $roleName, $actor->id, now())
@@ -178,7 +190,7 @@ class UserAdministrationService
                 $this->memberships->changeRole(
                     organization: Organization::query()->where('slug', Organization::DEFAULT_SLUG)->firstOrFail(),
                     user: $target,
-                    role: $role === Role::PlatformAdmin ? OrganizationRole::Admin : OrganizationRole::Member,
+                    role: $roleInDefault,
                     actorUserId: $actor->id,
                 );
             }
@@ -221,7 +233,7 @@ class UserAdministrationService
     }
 
     /**
-     * Whether the actor may give and take the organization admin role. The
+     * Whether the actor may give and take the organization roles. The
      * only place of this rule: only a platform admin holds roles.manage
      * (ADR-0067 decision 9).
      */
@@ -231,7 +243,7 @@ class UserAdministrationService
     }
 
     /**
-     * Give or take the admin role of one organization.
+     * Give or take the admin or manager role of one organization.
      *
      * @throws AuthorizationException
      * @throws OrganizationMismatchException when the target is not a member
@@ -250,6 +262,10 @@ class UserAdministrationService
             throw_unless($target->isMemberOfOrganization($organization->id), OrganizationMismatchException::userNotMemberOfOrganization());
 
             $this->memberships->changeRole($organization, $target, $role, $actor->id);
+
+            if ($role !== OrganizationRole::Manager) {
+                $this->revokeDeprecatedManagerRole($organization, $target, $actor);
+            }
         });
     }
 
@@ -257,7 +273,8 @@ class UserAdministrationService
      * Whether the actor may remove the target from the organization (ADR-0067
      * decision 20). An organization admin does not remove another admin of
      * the same organization or themselves, because the removal also takes the
-     * admin role. An installation manager removes nobody.
+     * admin role. For the same reason, a manager does not remove another
+     * manager or themselves, and also no admin (ADR-0022).
      */
     public function canRemoveMember(User $actor, User $target, Organization $organization): bool
     {
@@ -265,9 +282,10 @@ class UserAdministrationService
             return true;
         }
 
-        return $actor->isAdminOfOrganization($organization->id)
+        return $actor->hasPermissionIn($organization->id, Permission::UsersManage)
             && ! $target->isAdminOfOrganization($organization->id)
-            && $actor->mayActOnAdminAccountOf($target, reducesAccess: true);
+            && ! ($actor->isManagerOfOrganization($organization->id) && $target->isManagerOfOrganization($organization->id))
+            && $actor->mayActOnAdminAccountOf($target, reducesAccessIn: $organization->id);
     }
 
     /**
@@ -303,8 +321,28 @@ class UserAdministrationService
                 $this->compartmentAccess->revokeAllIn($organization, $target, $actor);
                 $this->groupAccess->removeFromAllIn($organization, $target, $actor);
                 $this->memberships->removeMember($organization, $target, $actor->id);
+                $this->revokeDeprecatedManagerRole($organization, $target, $actor);
             }
         });
+    }
+
+    /**
+     * The deprecated global manager row stands for the manager role of the
+     * default organization. Without this, a rollback or a later upgrade gives
+     * the role back to a user who lost it.
+     */
+    private function revokeDeprecatedManagerRole(Organization $organization, User $target, User $actor): void
+    {
+        if ($organization->slug !== Organization::DEFAULT_SLUG) {
+            return;
+        }
+
+        // Records nothing when the user does not hold it.
+        UserRoleAggregate::retrieve(UserRoleAggregate::aggregateUuidFor($target->id))
+            ->revokeRole($target->id, Role::LEGACY_MANAGER, $actor->id, now())
+            ->persist();
+        $target->flushPermissionCache();
+        $target->unsetRelation('userRoles');
     }
 
     /**

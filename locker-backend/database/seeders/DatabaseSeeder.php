@@ -42,7 +42,7 @@ class DatabaseSeeder extends Seeder
             'password' => bcrypt('string'),
         ]);
 
-        app(UserAdministrationService::class)->changeRole($admin, $manager, Role::Manager);
+        app(UserAdministrationService::class)->changeRole($admin, $manager, Role::User, OrganizationRole::Manager);
 
         // Create one Locker Bank
         $lockerBank = LockerBank::factory()->create(['name' => 'Main Locker Bank']);

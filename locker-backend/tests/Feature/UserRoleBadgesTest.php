@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Aggregates\UserRoleAggregate;
-use App\Enums\Role;
 use App\Filament\Resources\UserResource;
 use App\Filament\Resources\UserResource\Pages\ListUsers;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Tests\Support\MakesManagers;
 use Tests\TestCase;
 
 class UserRoleBadgesTest extends TestCase
 {
+    use MakesManagers;
     use RefreshDatabase;
 
     public function test_role_labels_resolve_localized_names_and_default_to_user(): void
@@ -22,10 +22,7 @@ class UserRoleBadgesTest extends TestCase
         $admin = User::factory()->create();
         $admin->makeAdmin();
 
-        $manager = User::factory()->create();
-        UserRoleAggregate::retrieve(UserRoleAggregate::aggregateUuidFor($manager->id))
-            ->grantRole($manager->id, Role::Manager->value, $admin->id, now())
-            ->persist();
+        $manager = $this->makeManager();
 
         $plainUser = User::factory()->create();
 

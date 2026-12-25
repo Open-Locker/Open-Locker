@@ -93,11 +93,13 @@ class UserResource extends Resource
     }
 
     /**
-     * Only an installation role deletes accounts (canDeleteAccount()).
+     * Who deletes accounts at all (UserAdministrationService::canDeleteAccounts()).
      */
     public static function canDeleteAny(): bool
     {
-        return self::actor()?->hasPermission(Permission::UsersManage) ?? false;
+        $actor = self::actor();
+
+        return $actor instanceof User && app(UserAdministrationService::class)->canDeleteAccounts($actor);
     }
 
     /**
@@ -194,6 +196,10 @@ class UserResource extends Resource
 
         if (! $isImplied && $tenant instanceof Organization && $user->isAdminOfOrganization((int) $tenant->getKey())) {
             $labels[] = __('Organization admin');
+        }
+
+        if ($tenant instanceof Organization && $user->isManagerOfOrganization((int) $tenant->getKey())) {
+            $labels[] = __('Manager');
         }
 
         return $labels === [] ? [Role::User->label()] : $labels;
@@ -418,8 +424,8 @@ class UserResource extends Resource
     }
 
     /**
-     * Whether the panel offers to give and take the admin role of the tenant.
-     * With one organization, the platform role decides it.
+     * Whether the panel offers to give and take the roles of the tenant.
+     * With one organization, "Change role" does it.
      */
     public static function canManageOrganizationRoles(): bool
     {
@@ -441,8 +447,8 @@ class UserResource extends Resource
     }
 
     /**
-     * Whether the actor removes members at all: a platform admin or an admin
-     * of the tenant. An installation manager does not.
+     * Whether the actor removes members at all: a platform admin, or an admin
+     * or manager of the tenant.
      */
     private static function removesMembers(): bool
     {
@@ -450,7 +456,7 @@ class UserResource extends Resource
 
         return $actor instanceof User
             && config('organizations.multi_organization')
-            && ($actor->isAdminOfOrganization(self::tenant()->id) || self::canManageOrganizationRoles());
+            && ($actor->hasPermissionIn(self::tenant()->id, Permission::UsersManage) || self::canManageOrganizationRoles());
     }
 
     public static function tenant(): Organization
@@ -481,7 +487,7 @@ class UserResource extends Resource
         }
 
         $warning = trans_choice(
-            '{1} :organizations will have no organization admin after this. Help requests and locker alerts then go only to platform administrators and managers who are members of this organization. Without such a member, nobody gets them.|[2,*] :organizations will have no organization admin after this. Help requests and locker alerts then go only to platform administrators and managers who are members of these organizations. Without such a member, nobody gets them.',
+            '{1} :organizations will have no organization admin after this. Help requests and locker alerts then go only to the managers of this organization and to platform administrators who are members of it. Without such a person, nobody gets them.|[2,*] :organizations will have no organization admin after this. Help requests and locker alerts then go only to the managers of these organizations and to platform administrators who are members of them. Without such a person, nobody gets them.',
             count($organizations),
             ['organizations' => implode(', ', $organizations)],
         );

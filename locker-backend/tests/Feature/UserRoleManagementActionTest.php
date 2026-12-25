@@ -5,15 +5,19 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Aggregates\UserRoleAggregate;
+use App\Enums\OrganizationRole;
+use App\Enums\Permission;
 use App\Enums\Role;
 use App\Filament\Resources\UserResource\Pages\EditUser;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Tests\Support\MakesManagers;
 use Tests\TestCase;
 
 class UserRoleManagementActionTest extends TestCase
 {
+    use MakesManagers;
     use RefreshDatabase;
 
     private function admin(): User
@@ -24,10 +28,10 @@ class UserRoleManagementActionTest extends TestCase
         return $admin;
     }
 
-    private function grantRole(User $user, Role $role): void
+    private function grantRole(User $user, string $role): void
     {
         UserRoleAggregate::retrieve(UserRoleAggregate::aggregateUuidFor($user->id))
-            ->grantRole($user->id, $role->value, null, now())
+            ->grantRole($user->id, $role, null, now())
             ->persist();
         $user->flushPermissionCache();
     }
@@ -40,9 +44,10 @@ class UserRoleManagementActionTest extends TestCase
         $component = Livewire::actingAs($admin)
             ->test(EditUser::class, ['record' => $target->getRouteKey()]);
 
-        $component->callAction('changeRole', data: ['role' => Role::Manager->value])
+        $component->callAction('changeRole', data: ['role' => OrganizationRole::Manager->value])
             ->assertHasNoActionErrors();
-        $this->assertSame([Role::Manager->value], $target->fresh()->roleNames());
+        $this->assertSame([], $target->fresh()->roleNames());
+        $this->assertTrue($target->fresh()->isManagerOfOrganization($target->organizationIds()[0]));
 
         $component->callAction('changeRole', data: ['role' => Role::PlatformAdmin->value])
             ->assertHasNoActionErrors();
@@ -51,33 +56,33 @@ class UserRoleManagementActionTest extends TestCase
         $component->callAction('changeRole', data: ['role' => Role::User->value])
             ->assertHasNoActionErrors();
         $this->assertSame([], $target->fresh()->roleNames());
+        $this->assertSame([], $target->fresh()->organizationIdsWithPermission(Permission::PanelAccess));
     }
 
     public function test_current_role_is_preselected(): void
     {
         $admin = $this->admin();
-        $manager = User::factory()->create();
-        $this->grantRole($manager, Role::Manager);
+        $manager = $this->makeManager();
 
         Livewire::actingAs($admin)
             ->test(EditUser::class, ['record' => $manager->getRouteKey()])
             ->mountAction('changeRole')
-            ->assertActionDataSet(['role' => Role::Manager->value]);
+            ->assertActionDataSet(['role' => OrganizationRole::Manager->value]);
     }
 
     public function test_legacy_multi_role_user_is_normalized_to_the_selected_role(): void
     {
         $admin = $this->admin();
         $target = User::factory()->create();
-        $this->grantRole($target, Role::Manager);
-        $this->grantRole($target, Role::PlatformAdmin);
+        $this->grantRole($target, Role::LEGACY_MANAGER);
+        $this->grantRole($target, Role::PlatformAdmin->value);
 
         Livewire::actingAs($admin)
             ->test(EditUser::class, ['record' => $target->getRouteKey()])
-            ->callAction('changeRole', data: ['role' => Role::Manager->value])
+            ->callAction('changeRole', data: ['role' => Role::User->value])
             ->assertHasNoActionErrors();
 
-        $this->assertSame([Role::Manager->value], $target->fresh()->roleNames());
+        $this->assertSame([], $target->fresh()->roleNames());
     }
 
     public function test_last_admin_cannot_be_demoted(): void

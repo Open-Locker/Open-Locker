@@ -53,8 +53,9 @@ use Throwable;
  * - Y: allowed. The service allows it, and the panel offers it and it works.
  * - N: refused. The service refuses it, and the panel does not offer it; a
  *   crafted call changes nothing.
- * - S: service only. An installation-wide right allows it, but the panel of
- *   this tenant does not show the user (decision 17).
+ * - S: service only. A right in the installation or in the organization of the
+ *   user allows it, but the panel of this tenant does not show the user
+ *   (decision 17).
  * - M: not a member. The service refuses the grant or the role because the
  *   user is not a member of the organization (decision 4); the panel does not
  *   offer it.
@@ -69,116 +70,134 @@ class OrganizationAuthorizationMatrixTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const ACTIONS = ['view', 'edit profile', 'change email', 'delete', 'send password reset', 'send verification email', 'grant access', 'revoke access', 'add to group', 'remove from group', 'change role', 'give admin role', 'take admin role', 'remove from organization'];
+    private const ACTIONS = ['view', 'edit profile', 'change email', 'delete', 'send password reset', 'send verification email', 'grant access', 'revoke access', 'add to group', 'remove from group', 'change role', 'give admin role', 'take admin role', 'give manager role', 'take manager role', 'remove from organization'];
 
     /** Actions that use only the account, run in tenant A too. */
-    private const ACCOUNT_ACTIONS = ['view', 'edit profile', 'change email', 'delete', 'send password reset', 'send verification email', 'change role', 'give admin role', 'take admin role', 'remove from organization'];
+    private const ACCOUNT_ACTIONS = ['view', 'edit profile', 'change email', 'delete', 'send password reset', 'send verification email', 'change role', 'give admin role', 'take admin role', 'give manager role', 'take manager role', 'remove from organization'];
 
     /**
      * Tenant B. Grants use a compartment of B, groups are groups of B.
      */
     private const TENANT_B = [
-        //                                            view edit mail del  reset verif grant revok add  rem  role give take leave
+        //                                          view edit mail del  reset verif grant revok add  rem  role give take mgr+ mgr- leave
         'platform admin' => [
-            'user only in A' => '                      N    S    S    S    S     S     M     -     M    -    S    M    M    -',
-            'user only in B' => '                      Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    Y    Y    Y    Y',
-            'user in A and B' => '                     Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    Y    Y    Y    Y',
-            'installation manager in B' => '           Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    Y    Y    Y    Y',
-            'platform admin' => '                      Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    Y    Y    Y    Y',
-            'another admin of A and B' => '            Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    Y    Y    Y    Y',
-            'the actor' => '                           N    S    S    S    S     -     M     -     M    -    S    M    M    -',
+            'user only in A' => '                   N    S    S    S    S     S     M     -     M    -    S    M    M    M    M    -',
+            'user only in B' => '                   Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    Y    Y    Y    Y    Y    Y',
+            'user in A and B' => '                  Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    Y    Y    Y    Y    Y    Y',
+            'manager in B' => '                     Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    Y    Y    Y    Y    Y    Y',
+            'platform admin' => '                   Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    Y    Y    Y    Y    Y    Y',
+            'another admin of A and B' => '         Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    Y    Y    Y    Y    Y    Y',
+            'the actor' => '                        N    S    S    S    S     -     M     -     M    -    S    M    M    M    M    -',
         ],
-        'installation manager' => [
-            'user only in A' => '                      N    S    S    S    S     S     M     -     M    -    N    N    N    N',
-            'user only in B' => '                      N    S    S    S    S     S     S     S     S    S    N    N    N    N',
-            'user in A and B' => '                     N    S    S    S    S     S     S     S     S    S    N    N    N    N',
-            'installation manager in B' => '           N    S    S    S    S     S     S     S     S    S    N    N    N    N',
-            'platform admin' => '                      N    N    N    N    N     N     N     N     N    N    N    N    N    N',
-            'another admin of A and B' => '            N    N    N    N    N     N     N     N     N    N    N    N    N    N',
-            'the actor' => '                           N    S    S    S    S     -     M     -     M    -    N    N    N    N',
+        'manager of B' => [
+            'user only in A' => '                   N    N    N    N    N     N     M     -     M    -    N    N    N    N    N    -',
+            'user only in B' => '                   Y    Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    Y',
+            'user in A and B' => '                  Y    N    N    N    N     N     Y     Y     Y    Y    N    N    N    N    N    Y',
+            'manager in B' => '                     Y    Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    N',
+            'platform admin' => '                   Y    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'another admin of A and B' => '         Y    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'the actor' => '                        Y    Y    Y    N    Y     -     Y     Y     Y    Y    N    N    N    N    N    N',
+        ],
+        'manager of A' => [
+            'user only in A' => '                   N    N    N    N    N     N     N     -     N    -    N    N    N    N    N    N',
+            'user only in B' => '                   N    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'user in A and B' => '                  N    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'manager in B' => '                     N    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'platform admin' => '                   N    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'another admin of A and B' => '         N    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'the actor' => '                        N    N    N    N    N     -     N     -     N    -    N    N    N    N    N    N',
         ],
         'organization admin of B' => [
-            'user only in A' => '                      N    N    N    N    N     N     M     -     M    -    N    N    N    -',
-            'user only in B' => '                      Y    Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    Y',
-            'user in A and B' => '                     Y    N    N    N    N     N     Y     Y     Y    Y    N    N    N    Y',
-            'installation manager in B' => '           Y    N    N    N    N     N     N     Y     N    Y    N    N    N    Y',
-            'platform admin' => '                      Y    N    N    N    N     N     N     Y     N    Y    N    N    N    Y',
-            'another admin of A and B' => '            Y    N    N    N    N     N     N     Y     N    Y    N    N    N    N',
+            'user only in A' => '                   N    N    N    N    N     N     M     -     M    -    N    N    N    N    N    -',
+            'user only in B' => '                   Y    Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    Y',
+            'user in A and B' => '                  Y    N    N    N    N     N     Y     Y     Y    Y    N    N    N    N    N    Y',
+            'manager in B' => '                     Y    Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    Y',
+            'platform admin' => '                   Y    N    N    N    N     N     N     Y     N    Y    N    N    N    N    N    Y',
+            'another admin of A and B' => '         Y    N    N    N    N     N     N     Y     N    Y    N    N    N    N    N    N',
             // Decision 20: no panel action on the own account; the self-service profile covers it.
-            'the actor' => '                           Y    N    N    N    N     -     N     N     N    N    N    N    N    N',
+            'the actor' => '                        Y    N    N    N    N     -     N     N     N    N    N    N    N    N    N    N',
         ],
         'organization admin of A and B' => [
-            'user only in A' => '                      N    S    S    N    S     S     M     -     M    -    N    N    N    -',
-            'user only in B' => '                      Y    Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    Y',
-            'user in A and B' => '                     Y    Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    Y',
-            'installation manager in B' => '           Y    N    N    N    N     N     N     Y     N    Y    N    N    N    Y',
-            'platform admin' => '                      Y    N    N    N    N     N     N     Y     N    Y    N    N    N    Y',
-            'another admin of A and B' => '            Y    N    N    N    N     N     N     Y     N    Y    N    N    N    N',
+            'user only in A' => '                   N    S    S    N    S     S     M     -     M    -    N    N    N    N    N    -',
+            'user only in B' => '                   Y    Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    Y',
+            'user in A and B' => '                  Y    Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    Y',
+            'manager in B' => '                     Y    Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    Y',
+            'platform admin' => '                   Y    N    N    N    N     N     N     Y     N    Y    N    N    N    N    N    Y',
+            'another admin of A and B' => '         Y    N    N    N    N     N     N     Y     N    Y    N    N    N    N    N    N',
             // Decision 20: no panel action on the own account; the self-service profile covers it.
-            'the actor' => '                           Y    N    N    N    N     -     N     N     N    N    N    N    N    N',
+            'the actor' => '                        Y    N    N    N    N     -     N     N     N    N    N    N    N    N    N    N',
         ],
         // The default organization has no special right in another one.
         'organization admin of A' => [
-            'user only in A' => '                      N    N    N    N    N     N     N     -     N    -    N    N    N    N',
-            'user only in B' => '                      N    N    N    N    N     N     N     N     N    N    N    N    N    N',
-            'user in A and B' => '                     N    N    N    N    N     N     N     N     N    N    N    N    N    N',
-            'installation manager in B' => '           N    N    N    N    N     N     N     N     N    N    N    N    N    N',
-            'platform admin' => '                      N    N    N    N    N     N     N     N     N    N    N    N    N    N',
-            'another admin of A and B' => '            N    N    N    N    N     N     N     N     N    N    N    N    N    N',
-            'the actor' => '                           N    N    N    N    N     -     N     -     N    -    N    N    N    N',
+            'user only in A' => '                   N    N    N    N    N     N     N     -     N    -    N    N    N    N    N    N',
+            'user only in B' => '                   N    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'user in A and B' => '                  N    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'manager in B' => '                     N    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'platform admin' => '                   N    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'another admin of A and B' => '         N    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'the actor' => '                        N    N    N    N    N     -     N     -     N    -    N    N    N    N    N    N',
         ],
         'member of B' => [
-            'user only in A' => '                      N    N    N    N    N     N     N     -     N    -    N    N    N    N',
-            'user only in B' => '                      N    N    N    N    N     N     N     N     N    N    N    N    N    N',
-            'user in A and B' => '                     N    N    N    N    N     N     N     N     N    N    N    N    N    N',
-            'installation manager in B' => '           N    N    N    N    N     N     N     N     N    N    N    N    N    N',
-            'platform admin' => '                      N    N    N    N    N     N     N     N     N    N    N    N    N    N',
-            'another admin of A and B' => '            N    N    N    N    N     N     N     N     N    N    N    N    N    N',
-            'the actor' => '                           N    N    N    N    N     -     N     N     N    N    N    N    N    N',
+            'user only in A' => '                   N    N    N    N    N     N     N     -     N    -    N    N    N    N    N    N',
+            'user only in B' => '                   N    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'user in A and B' => '                  N    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'manager in B' => '                     N    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'platform admin' => '                   N    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'another admin of A and B' => '         N    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'the actor' => '                        N    N    N    N    N     -     N     N     N    N    N    N    N    N    N    N',
         ],
     ];
 
     /**
-     * Tenant A, account actions only. An organization admin of B has no
-     * access to tenant A and no rights in it.
+     * Tenant A, account actions only. An organization admin or manager of B has
+     * no access to tenant A and no rights in it.
      */
     private const TENANT_A = [
-        //                                            view edit mail del  reset verif role give take leave
-        'installation manager' => [
-            'user only in A' => '                      Y    Y    Y    Y    Y     Y     N    N    N    N',
-            'user only in B' => '                      N    S    S    S    S     S     N    N    N    N',
-            'user in A and B' => '                     Y    Y    Y    Y    Y     Y     N    N    N    N',
-            'installation manager in B' => '           N    S    S    S    S     S     N    N    N    N',
-            'platform admin' => '                      Y    N    N    N    N     N     N    N    N    N',
-            'another admin of A and B' => '            Y    N    N    N    N     N     N    N    N    N',
-            'the actor' => '                           Y    Y    Y    Y    Y     -     N    N    N    N',
+        //                                          view edit mail del  reset verif role give take mgr+ mgr- leave
+        'manager of A' => [
+            'user only in A' => '                   Y    Y    Y    N    Y     Y     N    N    N    N    N    Y',
+            'user only in B' => '                   N    N    N    N    N     N     N    N    N    N    N    -',
+            'user in A and B' => '                  Y    N    N    N    N     N     N    N    N    N    N    Y',
+            'manager in B' => '                     N    N    N    N    N     N     N    N    N    N    N    -',
+            'platform admin' => '                   Y    N    N    N    N     N     N    N    N    N    N    N',
+            'another admin of A and B' => '         Y    N    N    N    N     N     N    N    N    N    N    N',
+            'the actor' => '                        Y    Y    Y    N    Y     -     N    N    N    N    N    N',
+        ],
+        'manager of B' => [
+            'user only in A' => '                   N    N    N    N    N     N     N    N    N    N    N    N',
+            'user only in B' => '                   N    N    N    N    N     N     N    N    N    N    N    N',
+            'user in A and B' => '                  N    N    N    N    N     N     N    N    N    N    N    N',
+            'manager in B' => '                     N    N    N    N    N     N     N    N    N    N    N    N',
+            'platform admin' => '                   N    N    N    N    N     N     N    N    N    N    N    N',
+            'another admin of A and B' => '         N    N    N    N    N     N     N    N    N    N    N    N',
+            'the actor' => '                        N    N    N    N    N     -     N    N    N    N    N    N',
         ],
         'organization admin of B' => [
-            'user only in A' => '                      N    N    N    N    N     N     N    N    N    N',
-            'user only in B' => '                      N    N    N    N    N     N     N    N    N    N',
-            'user in A and B' => '                     N    N    N    N    N     N     N    N    N    N',
-            'installation manager in B' => '           N    N    N    N    N     N     N    N    N    N',
-            'platform admin' => '                      N    N    N    N    N     N     N    N    N    N',
-            'another admin of A and B' => '            N    N    N    N    N     N     N    N    N    N',
-            'the actor' => '                           N    N    N    N    N     -     N    N    N    N',
+            'user only in A' => '                   N    N    N    N    N     N     N    N    N    N    N    N',
+            'user only in B' => '                   N    N    N    N    N     N     N    N    N    N    N    N',
+            'user in A and B' => '                  N    N    N    N    N     N     N    N    N    N    N    N',
+            'manager in B' => '                     N    N    N    N    N     N     N    N    N    N    N    N',
+            'platform admin' => '                   N    N    N    N    N     N     N    N    N    N    N    N',
+            'another admin of A and B' => '         N    N    N    N    N     N     N    N    N    N    N    N',
+            'the actor' => '                        N    N    N    N    N     -     N    N    N    N    N    N',
         ],
         'organization admin of A' => [
-            'user only in A' => '                      Y    Y    Y    N    Y     Y     N    N    N    Y',
-            'user only in B' => '                      N    N    N    N    N     N     N    N    N    -',
-            'user in A and B' => '                     Y    N    N    N    N     N     N    N    N    Y',
-            'installation manager in B' => '           N    N    N    N    N     N     N    N    N    -',
-            'platform admin' => '                      Y    N    N    N    N     N     N    N    N    Y',
-            'another admin of A and B' => '            Y    N    N    N    N     N     N    N    N    N',
-            'the actor' => '                           Y    N    N    N    N     -     N    N    N    N',
+            'user only in A' => '                   Y    Y    Y    N    Y     Y     N    N    N    N    N    Y',
+            'user only in B' => '                   N    N    N    N    N     N     N    N    N    N    N    -',
+            'user in A and B' => '                  Y    N    N    N    N     N     N    N    N    N    N    Y',
+            'manager in B' => '                     N    N    N    N    N     N     N    N    N    N    N    -',
+            'platform admin' => '                   Y    N    N    N    N     N     N    N    N    N    N    Y',
+            'another admin of A and B' => '         Y    N    N    N    N     N     N    N    N    N    N    N',
+            'the actor' => '                        Y    N    N    N    N     -     N    N    N    N    N    N',
         ],
         'organization admin of A and B' => [
-            'user only in A' => '                      Y    Y    Y    N    Y     Y     N    N    N    Y',
-            'user only in B' => '                      N    S    S    N    S     S     N    N    N    -',
-            'user in A and B' => '                     Y    Y    Y    N    Y     Y     N    N    N    Y',
-            'installation manager in B' => '           N    N    N    N    N     N     N    N    N    -',
-            'platform admin' => '                      Y    N    N    N    N     N     N    N    N    Y',
-            'another admin of A and B' => '            Y    N    N    N    N     N     N    N    N    N',
-            'the actor' => '                           Y    N    N    N    N     -     N    N    N    N',
+            'user only in A' => '                   Y    Y    Y    N    Y     Y     N    N    N    N    N    Y',
+            'user only in B' => '                   N    S    S    N    S     S     N    N    N    N    N    -',
+            'user in A and B' => '                  Y    Y    Y    N    Y     Y     N    N    N    N    N    Y',
+            'manager in B' => '                     N    S    S    N    S     S     N    N    N    N    N    -',
+            'platform admin' => '                   Y    N    N    N    N     N     N    N    N    N    N    Y',
+            'another admin of A and B' => '         Y    N    N    N    N     N     N    N    N    N    N    N',
+            'the actor' => '                        Y    N    N    N    N     -     N    N    N    N    N    N',
         ],
     ];
 
@@ -300,8 +319,8 @@ class OrganizationAuthorizationMatrixTest extends TestCase
 
         $this->actors['platform admin'] = User::factory()->create();
         $this->actors['platform admin']->makeAdmin();
-        $this->actors['installation manager'] = User::factory()->create();
-        app(UserAdministrationService::class)->changeRole($this->setupAdmin, $this->actors['installation manager'], Role::Manager);
+        $this->actors['manager of A'] = $this->userIn([$this->organizationA], OrganizationRole::Manager);
+        $this->actors['manager of B'] = $this->userIn([$this->organizationB], OrganizationRole::Manager);
         $this->actors['organization admin of B'] = $this->userIn([$this->organizationB], OrganizationRole::Admin);
         $this->actors['organization admin of A'] = $this->userIn([$this->organizationA], OrganizationRole::Admin);
         $this->actors['organization admin of A and B'] = $this->userIn([$this->organizationA, $this->organizationB], OrganizationRole::Admin);
@@ -310,8 +329,7 @@ class OrganizationAuthorizationMatrixTest extends TestCase
         $this->targets['user only in A'] = $this->userIn([$this->organizationA], verified: false);
         $this->targets['user only in B'] = $this->userIn([$this->organizationB], verified: false);
         $this->targets['user in A and B'] = $this->userIn([$this->organizationA, $this->organizationB], verified: false);
-        $this->targets['installation manager in B'] = $this->userIn([$this->organizationB], verified: false);
-        app(UserAdministrationService::class)->changeRole($this->setupAdmin, $this->targets['installation manager in B'], Role::Manager);
+        $this->targets['manager in B'] = $this->userIn([$this->organizationB], OrganizationRole::Manager, verified: false);
         $this->targets['platform admin'] = $this->userIn([$this->organizationA, $this->organizationB], verified: false);
         $this->targets['platform admin']->makeAdmin();
 
@@ -359,8 +377,15 @@ class OrganizationAuthorizationMatrixTest extends TestCase
 
         // The role changes in the panel need the other role first. Someone who
         // is no member stays without a role.
-        if (in_array($action, ['give admin role', 'take admin role'], true)) {
-            app(OrganizationMembershipService::class)->changeRole($organization, $target, $action === 'give admin role' ? OrganizationRole::Member : OrganizationRole::Admin);
+        $roleBefore = match ($action) {
+            'give admin role', 'give manager role' => OrganizationRole::Member,
+            'take admin role' => OrganizationRole::Admin,
+            'take manager role' => OrganizationRole::Manager,
+            default => null,
+        };
+
+        if ($roleBefore !== null) {
+            app(OrganizationMembershipService::class)->changeRole($organization, $target, $roleBefore);
         }
 
         if ($action === 'revoke access') {
@@ -388,9 +413,10 @@ class OrganizationAuthorizationMatrixTest extends TestCase
                 'revoke access' => $this->succeeds(fn () => $access->revokeAccess($target, $this->revokeCompartment, $actor)),
                 'add to group' => $this->succeeds(fn () => $groups->addUser($this->addGroup, $target, actor: $actor)),
                 'remove from group' => $this->succeeds(fn () => $groups->removeUser($this->removeGroup, $target, $actor)),
-                'change role' => $administration->changeRole($actor, $target, Role::Manager),
+                'change role' => $administration->changeRole($actor, $target, Role::PlatformAdmin),
                 'give admin role' => $this->succeeds(fn () => $administration->changeOrganizationRole($actor, $target, $organization, OrganizationRole::Admin)),
-                'take admin role' => $this->succeeds(fn () => $administration->changeOrganizationRole($actor, $target, $organization, OrganizationRole::Member)),
+                'give manager role' => $this->succeeds(fn () => $administration->changeOrganizationRole($actor, $target, $organization, OrganizationRole::Manager)),
+                'take admin role', 'take manager role' => $this->succeeds(fn () => $administration->changeOrganizationRole($actor, $target, $organization, OrganizationRole::Member)),
                 'remove from organization' => $this->succeeds(fn () => $administration->removeMembers($actor, $organization, [$target])),
             };
         } catch (AuthorizationException) {
@@ -431,6 +457,8 @@ class OrganizationAuthorizationMatrixTest extends TestCase
             'change role' => $this->changesRole($target),
             'give admin role' => $this->editPageAction($target, 'makeOrganizationAdmin', [], fn (): bool => $this->fresh($target->id)->isAdminOfOrganization($tenant->id)),
             'take admin role' => $this->editPageAction($target, 'removeOrganizationAdmin', [], fn (): bool => ! $this->fresh($target->id)->isAdminOfOrganization($tenant->id)),
+            'give manager role' => $this->editPageAction($target, 'makeManager', [], fn (): bool => $this->fresh($target->id)->isManagerOfOrganization($tenant->id)),
+            'take manager role' => $this->editPageAction($target, 'removeManager', [], fn (): bool => ! $this->fresh($target->id)->isManagerOfOrganization($tenant->id)),
             'remove from organization' => $this->editPageAction($target, 'removeFromOrganization', [], fn (): bool => ! $this->fresh($target->id)->isMemberOfOrganization($tenant->id)),
             'grant access' => $this->grantsOnUserPage($target),
             'revoke access' => $this->revokesOnUserPage($target),
@@ -444,7 +472,7 @@ class OrganizationAuthorizationMatrixTest extends TestCase
     private function changesRole(User $target): string
     {
         $before = $target->roleNames();
-        $role = in_array(Role::Manager->value, $before, true) ? Role::User : Role::Manager;
+        $role = in_array(Role::PlatformAdmin->value, $before, true) ? Role::User : Role::PlatformAdmin;
 
         return $this->editPageAction($target, 'changeRole', ['role' => $role->value], fn (): bool => $this->fresh($target->id)->roleNames() !== $before);
     }

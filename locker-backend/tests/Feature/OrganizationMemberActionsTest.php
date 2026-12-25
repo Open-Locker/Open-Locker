@@ -21,6 +21,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Tests\Support\MakesManagers;
 use Tests\TestCase;
 
 /**
@@ -29,6 +30,7 @@ use Tests\TestCase;
  */
 class OrganizationMemberActionsTest extends TestCase
 {
+    use MakesManagers;
     use RefreshDatabase;
 
     private Organization $library;
@@ -187,25 +189,88 @@ class OrganizationMemberActionsTest extends TestCase
     }
 
     /**
-     * An installation manager keeps the rights from before #486: the manager
-     * deletes accounts and does not remove members (ADR-0067 decision 20).
+     * A deletion reaches every organization, so a manager removes people from
+     * the own organization instead (ADR-0067 decision 20).
      */
-    public function test_an_installation_manager_deletes_but_does_not_remove(): void
+    public function test_a_manager_removes_members_but_deletes_no_account(): void
     {
-        $manager = User::factory()->create();
-        app(UserAdministrationService::class)->changeRole($this->platformAdmin, $manager, Role::Manager);
-        $reader = $this->userIn($this->library);
+        $manager = $this->makeManagerOf($this->library);
+        $otherManager = $this->makeManagerOf($this->library);
+        $admin = $this->userIn($this->library, OrganizationRole::Admin);
+        [$reader, $second] = [$this->userIn($this->library), $this->userIn($this->library)];
         $this->actingAs($manager);
         Filament::setTenant($this->library);
 
         Livewire::test(ListUsers::class)
-            ->assertActionHidden(TestAction::make('removeFromOrganization')->table()->bulk())
-            ->assertActionVisible(TestAction::make('delete')->table()->bulk());
-        $this->assertNothingChanges(fn () => $this->craft(ListUsers::class, [], 'removeFromOrganization', ['table' => true, 'bulk' => true], selected: [$reader]), 'removal by a manager');
-        $this->editPage($reader)
-            ->assertActionHidden('removeFromOrganization')
-            ->callAction('delete');
+            ->assertActionVisible(TestAction::make('removeFromOrganization')->table()->bulk())
+            ->assertActionHidden(TestAction::make('delete')->table()->bulk());
+        $this->assertNothingChanges(fn () => $this->craft(ListUsers::class, [], 'delete', ['table' => true, 'bulk' => true], selected: [$reader]), 'deletion by a manager');
+
+        foreach ([$manager, $otherManager, $admin] as $refused) {
+            $this->editPage($refused)->assertActionHidden('removeFromOrganization');
+            $this->assertNothingChanges(fn () => $this->craft(ListUsers::class, [], 'removeFromOrganization', ['table' => true, 'bulk' => true], selected: [$reader, $refused]), 'removal of a role holder');
+        }
+
+        $this->editPage($reader)->assertActionHidden('delete')->callAction('removeFromOrganization');
+        $this->bulk('removeFromOrganization', [$second])->assertNotified(__('Removed from organization'));
+        foreach ([$reader, $second] as $removed) {
+            $this->assertNotNull($removed->fresh());
+            $this->assertFalse($removed->fresh()?->isMemberOfOrganization($this->library->id));
+        }
+    }
+
+    public function test_with_one_organization_a_manager_deletes_accounts_as_before(): void
+    {
+        $this->clubAdmin->delete();
+        $this->member->delete();
+        $this->club->delete();
+        config()->set('organizations.multi_organization', false);
+        $manager = $this->makeManagerOf($this->library);
+        [$reader, $second] = [$this->userIn($this->library), $this->userIn($this->library)];
+        $this->actingAs($manager);
+        Filament::setTenant($this->library);
+
+        $this->editPage($reader)->assertActionHidden('removeFromOrganization')->callAction('delete');
+        $this->bulk('delete', [$second]);
+
         $this->assertNull($reader->fresh());
+        $this->assertNull($second->fresh());
+    }
+
+    public function test_a_platform_admin_gives_and_takes_the_manager_role_of_one_organization(): void
+    {
+        app(OrganizationMembershipService::class)->addMember($this->library, $this->member);
+        $this->actingInClub($this->platformAdmin);
+
+        $this->editPage($this->clubAdmin)->assertActionHidden('makeManager')->assertActionHidden('removeManager');
+        $this->editPage($this->member)
+            ->assertActionHidden('removeManager')
+            ->callAction('makeManager')
+            ->assertNotified(__('Role updated'))
+            ->assertActionHidden('makeManager')
+            ->assertActionVisible('makeOrganizationAdmin');
+        $this->assertTrue($this->member->fresh()?->isManagerOfOrganization($this->club->id));
+        $this->assertFalse($this->member->fresh()?->isManagerOfOrganization($this->library->id));
+        $this->assertSame([__('Manager')], UserResource::roleLabels($this->member->refresh()));
+
+        $this->editPage($this->member)->callAction('removeManager')->assertNotified(__('Role updated'));
+        $this->assertFalse($this->member->fresh()?->isManagerOfOrganization($this->club->id));
+        $this->assertTrue($this->member->fresh()?->isMemberOfOrganization($this->club->id));
+    }
+
+    /**
+     * With the mode on, the manager role belongs to one organization, so the
+     * installation role picker does not offer it.
+     */
+    public function test_the_installation_role_picker_offers_no_manager_with_multi_organization_mode(): void
+    {
+        $this->actingInClub($this->platformAdmin);
+
+        $this->editPage($this->member)
+            ->callAction('changeRole', data: ['role' => OrganizationRole::Manager->value])
+            ->assertHasActionErrors(['role']);
+
+        $this->assertFalse($this->member->fresh()?->isManagerOfOrganization($this->club->id));
     }
 
     /**
@@ -235,8 +300,7 @@ class OrganizationMemberActionsTest extends TestCase
     public function test_only_a_platform_admin_sees_accounts_without_an_organization(): void
     {
         app(UserAdministrationService::class)->removeMembers($this->platformAdmin, $this->club, [$this->member]);
-        $manager = User::factory()->create();
-        app(UserAdministrationService::class)->changeRole($this->platformAdmin, $manager, Role::Manager);
+        $manager = $this->makeManagerOf($this->library);
 
         foreach ([[$this->clubAdmin, $this->club], [$manager, $this->library]] as [$actor, $tenant]) {
             $this->actingAs($actor)->get(UserResource::getUrl('edit', ['record' => $this->member], tenant: $tenant))->assertNotFound();
@@ -272,16 +336,30 @@ class OrganizationMemberActionsTest extends TestCase
             ->assertMountedActionModalSee(__('This deletes the selected accounts in all organizations. This cannot be undone.'));
     }
 
-    public function test_an_organization_admin_cannot_delete_an_account_or_change_a_role(): void
+    public function test_an_organization_role_cannot_delete_an_account_or_change_a_role(): void
     {
-        $this->actingInClub($this->clubAdmin);
+        $manager = $this->makeManagerOf($this->club);
 
-        foreach (['delete', 'makeOrganizationAdmin', 'changeRole'] as $action) {
-            $this->assertNothingChanges(fn () => $this->craft(EditUser::class, ['record' => $this->member->getKey()], $action, data: ['role' => Role::Manager->value]), $action);
+        foreach ([$this->clubAdmin, $manager] as $actor) {
+            $this->assertCannotDeleteOrChangeRoles($actor, [$this->member, $manager, $actor]);
+        }
+    }
+
+    /**
+     * @param  list<User>  $targets
+     */
+    private function assertCannotDeleteOrChangeRoles(User $actor, array $targets): void
+    {
+        $this->actingInClub($actor);
+
+        foreach ($targets as $target) {
+            foreach (['delete', 'makeOrganizationAdmin', 'removeOrganizationAdmin', 'makeManager', 'removeManager', 'changeRole'] as $action) {
+                $this->assertNothingChanges(fn () => $this->craft(EditUser::class, ['record' => $target->getKey()], $action, data: ['role' => Role::PlatformAdmin->value]), $action);
+                $this->editPage($target)->assertActionHidden($action);
+            }
         }
         $this->assertNothingChanges(fn () => $this->craft(ListUsers::class, [], 'delete', ['table' => true, 'bulk' => true], selected: [$this->member]), 'delete (bulk)');
 
-        $this->editPage($this->member)->assertActionHidden('delete')->assertActionHidden('makeOrganizationAdmin')->assertActionHidden('changeRole');
         Livewire::test(ListUsers::class)->assertActionHidden(TestAction::make('delete')->table()->bulk());
     }
 

@@ -89,10 +89,11 @@ class PlatformAdminRoleTest extends TestCase
         $this->assertTrue($target->isPlatformAdmin());
         $this->assertTrue($target->isAdminOfOrganization($this->defaultOrganization()->id));
 
-        foreach ([Role::Manager, Role::User] as $role) {
+        foreach ([OrganizationRole::Manager, OrganizationRole::Member] as $role) {
             $this->changeRole($actor, $target, Role::PlatformAdmin);
-            $this->assertTrue($this->changeRole($actor, $target, $role));
+            $this->assertTrue(app(UserAdministrationService::class)->changeRole($actor, $target, Role::User, $role));
             $this->assertFalse($target->isAdminAnywhere(), $role->value);
+            $this->assertSame($role === OrganizationRole::Manager, $target->isManagerOfOrganization($this->defaultOrganization()->id));
             $this->assertTrue($target->isMemberOfOrganization($this->defaultOrganization()->id));
         }
 

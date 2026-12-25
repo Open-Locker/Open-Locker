@@ -219,6 +219,6 @@ class CompartmentAccessesRelationManager extends RelationManager
         /** @var User $owner */
         $owner = $this->getOwnerRecord();
 
-        return $user->mayActOnAdminAccountOf($owner, reducesAccess: true);
+        return $user->mayActOnAdminAccountOf($owner, reducesAccessIn: TenantScope::organizationId());
     }
 }

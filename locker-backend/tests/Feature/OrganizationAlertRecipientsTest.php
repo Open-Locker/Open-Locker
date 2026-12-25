@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Aggregates\UserRoleAggregate;
 use App\Enums\OrganizationRole;
 use App\Enums\Role;
 use App\Events\CompartmentDoorStateUpdated;
@@ -36,6 +35,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\MakesManagers;
 use Tests\TestCase;
 
 /**
@@ -44,6 +44,7 @@ use Tests\TestCase;
  */
 class OrganizationAlertRecipientsTest extends TestCase
 {
+    use MakesManagers;
     use RefreshDatabase;
 
     private Organization $organizationB;
@@ -58,7 +59,7 @@ class OrganizationAlertRecipientsTest extends TestCase
     /** Installation manager, member of A only. */
     private User $managerOfA;
 
-    /** Installation manager, member of A and B. */
+    /** Manager of A and of B. */
     private User $managerOfBoth;
 
     /** Organization admin of B, no installation role. */
@@ -80,9 +81,11 @@ class OrganizationAlertRecipientsTest extends TestCase
 
         $this->installationAdminOfA = User::factory()->create();
         $this->installationAdminOfA->makeAdmin();
-        $this->managerOfA = $this->manager();
-        $this->managerOfBoth = $this->manager();
-        $this->join($this->organizationB, $this->managerOfBoth);
+        $this->managerOfA = $this->makeManagerOf($organizationA);
+        // A plain membership in B gives no operator right there.
+        $this->join($this->organizationB, $this->managerOfA);
+        $this->managerOfBoth = $this->makeManagerOf($organizationA);
+        $this->makeManagerOf($this->organizationB, $this->managerOfBoth);
 
         $this->organizationAdminOfA = User::factory()->withoutOrganization()->create();
         $this->join($organizationA, $this->organizationAdminOfA, OrganizationRole::Admin);
@@ -152,7 +155,7 @@ class OrganizationAlertRecipientsTest extends TestCase
     #[DataProvider('alerts')]
     public function test_an_alert_is_sent_once_to_a_user_with_both_kinds_of_role(string $alert, string $email): void
     {
-        $this->grantManagerRole($this->adminOfB);
+        $this->adminOfB->makeAdmin();
         Notification::fake();
 
         $this->raise($alert, $this->compartmentOfB);
@@ -217,7 +220,7 @@ class OrganizationAlertRecipientsTest extends TestCase
             'last_name' => 'Manager',
             'password' => 'secret-password',
         ], $this->installationAdminOfA->id);
-        app(UserAdministrationService::class)->changeRole($this->installationAdminOfA, $created, Role::Manager);
+        app(UserAdministrationService::class)->changeRole($this->installationAdminOfA, $created, Role::User, OrganizationRole::Manager);
         $plainUser = User::factory()->create();
         Notification::fake();
 
@@ -260,11 +263,11 @@ class OrganizationAlertRecipientsTest extends TestCase
         }
     }
 
-    public function test_door_state_and_connection_broadcasts_add_the_organization_admin_and_keep_the_installation_roles(): void
+    public function test_door_state_and_connection_broadcasts_reach_the_operators_of_the_organization_and_the_platform_admins(): void
     {
         $this->grantAccessToMemberOfB();
         Event::fake([CompartmentDoorStateUpdated::class, LockerBankConnectionUpdated::class]);
-        $expected = $this->ids($this->adminOfB, $this->memberOfB, $this->managerOfBoth, $this->managerOfA, $this->installationAdminOfA);
+        $expected = $this->ids($this->adminOfB, $this->memberOfB, $this->managerOfBoth, $this->installationAdminOfA);
 
         event(new CompartmentDoorStateChanged(
             lockerBankUuid: (string) $this->compartmentOfB->locker_bank_id,
@@ -291,7 +294,7 @@ class OrganizationAlertRecipientsTest extends TestCase
     }
 
     /**
-     * The note is free text of a member, so an installation role gets it only
+     * The note is free text of a member, so a platform admin gets it only
      * as a member of the organization.
      */
     public function test_a_note_broadcast_stays_in_the_organization(): void
@@ -360,22 +363,6 @@ class OrganizationAlertRecipientsTest extends TestCase
     private function grantAccessToMemberOfB(): void
     {
         app(CompartmentAccessService::class)->grantAccess($this->memberOfB, $this->compartmentOfB, actor: $this->adminOfB);
-    }
-
-    private function manager(): User
-    {
-        $manager = User::factory()->create();
-        $this->grantManagerRole($manager);
-
-        return $manager;
-    }
-
-    private function grantManagerRole(User $user): void
-    {
-        UserRoleAggregate::retrieve(UserRoleAggregate::aggregateUuidFor($user->id))
-            ->grantRole($user->id, Role::Manager->value, null, now())
-            ->persist();
-        $user->flushPermissionCache();
     }
 
     private function join(Organization $organization, User $user, OrganizationRole $role = OrganizationRole::Member): void

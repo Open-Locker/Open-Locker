@@ -166,6 +166,30 @@ class OrganizationRoles
     }
 
     /**
+     * The holders of the deprecated global manager role who are not manager or
+     * admin of the default organization, so they still wait for the upgrade.
+     * The role gives no rights. A user who loses the manager role of the
+     * default organization also loses the deprecated row, so this never finds
+     * a demoted manager.
+     *
+     * @deprecated Remove it together with {@see Role::LEGACY_MANAGER}.
+     *
+     * @return list<int>
+     */
+    public function deprecatedManagerIds(): array
+    {
+        return $this->toIds(UserRole::query()
+            ->where('role', Role::LEGACY_MANAGER)
+            ->whereNotIn('user_id', DB::table('organization_user')
+                ->whereIn('organization_id', Organization::query()->where('slug', Organization::DEFAULT_SLUG)->select('id'))
+                ->whereIn('role', [OrganizationRole::Manager->value, OrganizationRole::Admin->value])
+                ->select('user_id'))
+            ->orderBy('user_id')
+            ->pluck('user_id')
+            ->all());
+    }
+
+    /**
      * Row locks for LastAdminGuard; held until the transaction ends.
      */
     public function lockInstallationAdmins(): void

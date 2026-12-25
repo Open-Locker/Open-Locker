@@ -11,7 +11,6 @@ namespace App\Enums;
 enum Role: string
 {
     case User = 'user';
-    case Manager = 'manager';
     case PlatformAdmin = 'platform_admin';
 
     /**
@@ -31,11 +30,21 @@ enum Role: string
      */
     public const LEGACY_ADMIN = 'admin';
 
+    /**
+     * The global manager role from before #491. It is not a case, so it gives
+     * no rights: {@see OrganizationRole::Manager} replaces it. A stored row
+     * stays only for a rollback, as with {@see self::LEGACY_ADMIN}, and the
+     * same two classes may name it (RoleReadBoundaryTest). Old stored events
+     * with this value stay readable.
+     *
+     * @deprecated Remove it together with {@see self::LEGACY_ADMIN}.
+     */
+    public const LEGACY_MANAGER = 'manager';
+
     public function label(): string
     {
         return match ($this) {
             self::User => __('User'),
-            self::Manager => __('Manager'),
             self::PlatformAdmin => __('Platform administrator'),
         };
     }
@@ -47,15 +56,6 @@ enum Role: string
     {
         return match ($this) {
             self::User => [],
-            self::Manager => [
-                Permission::PanelAccess,
-                Permission::UsersManage,
-                Permission::GroupsManage,
-                Permission::CompartmentAccessManage,
-                Permission::CompartmentOpen,
-                Permission::SystemConfigure,
-                Permission::AuditLogViewAccess,
-            ],
             self::PlatformAdmin => Permission::cases(),
         };
     }

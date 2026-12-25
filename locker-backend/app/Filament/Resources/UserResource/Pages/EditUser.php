@@ -145,7 +145,7 @@ class EditUser extends EditRecord
                     ->icon('heroicon-o-identification')
                     ->modalHeading(__('Change user role'))
                     ->fillForm(fn (User $record): array => [
-                        'role' => self::currentRole($record)->value,
+                        'role' => self::currentRole($record),
                     ])
                     ->form([
                         Radio::make('role')
@@ -154,10 +154,13 @@ class EditUser extends EditRecord
                             ->options(self::roleOptions()),
                     ])
                     ->action(function (User $record, array $data): void {
+                        $isManager = $data['role'] === OrganizationRole::Manager->value;
+
                         $changed = app(UserAdministrationService::class)->changeRole(
                             actor: self::currentUser(),
                             target: $record,
-                            role: Role::from($data['role']),
+                            role: $isManager ? Role::User : Role::from($data['role']),
+                            roleInDefault: $isManager ? OrganizationRole::Manager : OrganizationRole::Member,
                         );
 
                         if (! $changed) {
@@ -176,6 +179,19 @@ class EditUser extends EditRecord
                             ->success()
                             ->send();
                     }),
+                self::organizationRoleAction('makeManager', OrganizationRole::Manager)
+                    ->label(__('Make manager'))
+                    ->icon('heroicon-o-user-plus')
+                    ->visible(fn (User $record): bool => UserResource::canManageOrganizationRoles() && self::isMember($record)
+                        && ! $record->isManagerOfOrganization(UserResource::tenant()->id)
+                        && ! $record->isAdminOfOrganization(UserResource::tenant()->id))
+                    ->modalDescription(fn (User $record): string => __(':name can then manage the users and groups of :organization and open its compartments.', ['name' => $record->fullName(), 'organization' => UserResource::tenant()->name])),
+                self::organizationRoleAction('removeManager', OrganizationRole::Member)
+                    ->label(__('Remove manager role'))
+                    ->icon('heroicon-o-user-minus')
+                    ->color('danger')
+                    ->visible(fn (User $record): bool => UserResource::canManageOrganizationRoles() && $record->isManagerOfOrganization(UserResource::tenant()->id))
+                    ->modalDescription(fn (User $record): string => __(':name stays a member of :organization.', ['name' => $record->fullName(), 'organization' => UserResource::tenant()->name])),
                 self::organizationRoleAction('makeOrganizationAdmin', OrganizationRole::Admin)
                     ->label(__('Make organization admin'))
                     ->icon('heroicon-o-shield-check')
@@ -263,20 +279,16 @@ class EditUser extends EditRecord
     }
 
     /**
-     * The user's effective single role for the picker; admin wins over
-     * manager for users that still hold both from the old multi-role UI.
+     * The user's effective single role for the picker. With one organization,
+     * the picker also offers the manager role of that organization.
      */
-    private static function currentRole(User $record): Role
+    private static function currentRole(User $record): string
     {
-        if ($record->isPlatformAdmin()) {
-            return Role::PlatformAdmin;
-        }
-
-        if ($record->hasRole(Role::Manager->value)) {
-            return Role::Manager;
-        }
-
-        return Role::User;
+        return match (true) {
+            $record->isPlatformAdmin() => Role::PlatformAdmin->value,
+            ! config('organizations.multi_organization') && $record->isManagerOfOrganization(UserResource::tenant()->id) => OrganizationRole::Manager->value,
+            default => Role::User->value,
+        };
     }
 
     /**
@@ -284,13 +296,11 @@ class EditUser extends EditRecord
      */
     private static function roleOptions(): array
     {
-        $options = [];
-
-        foreach (Role::cases() as $role) {
-            $options[$role->value] = $role->label();
-        }
-
-        return $options;
+        return [
+            Role::User->value => Role::User->label(),
+            ...(config('organizations.multi_organization') ? [] : [OrganizationRole::Manager->value => (string) __('Manager')]),
+            Role::PlatformAdmin->value => Role::PlatformAdmin->label(),
+        ];
     }
 
     private static function currentUserCanManageRoles(): bool
