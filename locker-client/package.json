@@ -20,7 +20,7 @@
   "dependencies": {
     "@opentelemetry/api": "^1.10.0",
     "@opentelemetry/api-logs": "^0.223.0",
-    "@opentelemetry/core": "^2.11.0",
+    "@opentelemetry/core": "^3.2.0",
     "@opentelemetry/exporter-logs-otlp-http": "^0.303.0",
     "@opentelemetry/exporter-trace-otlp-http": "^0.303.0",
     "@opentelemetry/resources": "^2.12.1",
