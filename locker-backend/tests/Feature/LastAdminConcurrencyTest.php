@@ -38,14 +38,14 @@ class LastAdminConcurrencyTest extends TestCase
 
     public function test_demotion_is_refused_when_the_other_admin_is_removed_concurrently(): void
     {
-        [$actor, $target] = $this->twoAdmins();
+        [$actor, $other] = $this->twoAdmins();
 
-        $this->whenLockAcquired(fn () => $this->revokePlatformAdmin($actor));
+        $this->whenLockAcquired(fn () => $this->revokePlatformAdmin($other));
 
-        $changed = app(UserAdministrationService::class)->changeRole($actor, $target, Role::User);
+        $changed = app(UserAdministrationService::class)->changeRole($actor, $actor, Role::User);
 
         $this->assertFalse($changed, 'The demotion should lose the race and be refused.');
-        $this->assertTrue($target->fresh()->isPlatformAdmin());
+        $this->assertTrue($actor->fresh()->isPlatformAdmin());
         $this->assertGreaterThanOrEqual(1, User::adminRoleCount());
     }
 
@@ -133,12 +133,12 @@ class LastAdminConcurrencyTest extends TestCase
 
     public function test_a_losing_role_change_leaves_no_stored_events_behind(): void
     {
-        [$actor, $target] = $this->twoAdmins();
+        [$actor, $other] = $this->twoAdmins();
 
         $before = $this->storedEventCount();
 
-        $this->whenLockAcquired(fn () => $this->revokePlatformAdmin($actor));
-        app(UserAdministrationService::class)->changeRole($actor, $target, Role::User);
+        $this->whenLockAcquired(fn () => $this->revokePlatformAdmin($other));
+        app(UserAdministrationService::class)->changeRole($actor, $actor, Role::User);
 
         $this->assertSame($before, $this->storedEventCount(), 'A refused change must not persist a revocation event.');
     }

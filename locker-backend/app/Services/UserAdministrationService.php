@@ -39,27 +39,48 @@ class UserAdministrationService
      * `wasRecentlyCreated` tells the caller that the account is new.
      *
      * @param  array{email: string, first_name: string, last_name: string, password: string}  $attributes
+     * @param  User|null  $actor  The person who creates the user. Null only for
+     *                            bootstrapping (first admin), without a rights check.
      *
+     * @throws AuthorizationException
      * @throws MissingOrganizationContextException
      */
-    public function createMember(array $attributes, ?int $actorUserId = null): User
+    public function createMember(array $attributes, ?User $actor = null): User
     {
         $organization = $this->organizationContext->require();
 
-        [$user, $joined] = DB::transaction(function () use ($attributes, $organization, $actorUserId): array {
+        $create = function () use ($attributes, $organization, $actor): array {
             $user = User::query()->firstOrCreate(['email' => Str::lower($attributes['email'])], $attributes);
             $joined = ! $user->wasRecentlyCreated && ! $user->isMemberOfOrganization($organization->id);
 
-            $this->memberships->addMember($organization, $user, $actorUserId);
+            $this->memberships->addMember($organization, $user, $actor?->id);
 
             return [$user, $joined];
-        });
+        };
+
+        [$user, $joined] = $actor === null
+            ? DB::transaction($create)
+            : $this->authorizedChange->run($actor, [], fn () => $this->ensureCanCreateMember($actor, $organization), $create);
 
         if ($joined) {
             $user->notify(new AddedToOrganizationNotification($organization->name));
         }
 
         return $user;
+    }
+
+    /**
+     * The same rule as UserResource::canCreate().
+     *
+     * @throws AuthorizationException
+     */
+    private function ensureCanCreateMember(User $actor, Organization $organization): void
+    {
+        throw_unless(
+            $actor->can(Permission::UsersManage->value, $organization),
+            AuthorizationException::class,
+            'You are not allowed to create users.'
+        );
     }
 
     public function canManageUser(User $actor, User $target): bool
@@ -167,18 +188,16 @@ class UserAdministrationService
      */
     public function changeRole(User $actor, User $target, Role $role, OrganizationRole $roleInDefault = OrganizationRole::Member): bool
     {
-        $this->ensureCanManageRoles($actor);
-
         $selected = $role === Role::User ? [] : [$role->value];
 
         if ($role === Role::PlatformAdmin) {
             $roleInDefault = OrganizationRole::Admin;
         }
 
-        $changed = $this->lastAdminGuard->attempt(function () use ($actor, $target, $role, $selected, $roleInDefault): void {
+        $change = function () use ($actor, $target, $role, $selected, $roleInDefault): void {
             // A deleted user has no roles to change. The projector skips such a
             // user, so without this check the change would look successful.
-            User::query()->whereKey($target->id)->lockForUpdate()->firstOrFail();
+            User::query()->whereKey($target->id)->firstOrFail();
 
             // Someone who is no member gets no role there, so refuse before
             // this change takes another role away.
@@ -190,10 +209,6 @@ class UserAdministrationService
                 OrganizationMismatchException::userNotMemberOfOrganization(),
             );
 
-            // Read the current roles inside the guarded transaction: a concurrent
-            // request may have changed them since the form was rendered.
-            $target->flushPermissionCache();
-            $target->unsetRelation('userRoles');
             $current = $target->roleNames();
 
             foreach (array_diff($selected, $current) as $roleName) {
@@ -224,7 +239,14 @@ class UserAdministrationService
                     actorUserId: $actor->id,
                 );
             }
-        });
+        };
+
+        $changed = $this->lastAdminGuard->attempt(fn () => $this->authorizedChange->run(
+            $actor,
+            [$target],
+            authorize: fn () => $this->ensureCanManageRoles($actor),
+            change: $change,
+        ));
 
         // Drop the memoized roles either way: on success they changed, and on a
         // rollback the pre-mutation read above must not be trusted.

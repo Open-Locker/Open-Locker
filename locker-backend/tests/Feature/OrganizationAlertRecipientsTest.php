@@ -219,7 +219,7 @@ class OrganizationAlertRecipientsTest extends TestCase
             'first_name' => 'New',
             'last_name' => 'Manager',
             'password' => 'secret-password',
-        ], $this->installationAdminOfA->id);
+        ], $this->installationAdminOfA);
         app(UserAdministrationService::class)->changeRole($this->installationAdminOfA, $created, Role::User, OrganizationRole::Manager);
         $plainUser = User::factory()->create();
         Notification::fake();

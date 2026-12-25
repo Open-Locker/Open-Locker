@@ -9,9 +9,10 @@ use Closure;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The one way to save a change that needs a right. The rights are checked
- * under a lock: a role may have changed after the page checked it, and no role
- * of these users changes between the check and the save.
+ * Save a change that needs a right. The rights are checked under a lock,
+ * because a role may have changed after the page checked it. A role change that
+ * also goes through this class waits until the save is done. The console
+ * commands and the seeding can give the platform admin role without this lock.
  *
  * It may run inside another authorized change of the same users, and inside
  * LastAdminGuard, which takes its own lock first. Do not send mail or call

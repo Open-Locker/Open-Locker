@@ -479,7 +479,7 @@ class OrganizationPanelScopingTest extends TestCase
             'first_name' => 'Victim',
             'last_name' => 'A',
             'password' => 'irrelevant-password',
-        ], $installationAdmin->id);
+        ], $installationAdmin);
         $this->assertTrue($joined->is($account));
         $compartmentOfA = $this->compartmentIn($this->organizationA);
         app(CompartmentAccessService::class)->grantAccess($joined, $compartmentOfA, actor: $installationAdmin);

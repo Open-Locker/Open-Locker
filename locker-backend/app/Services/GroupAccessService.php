@@ -16,7 +16,6 @@ use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use LogicException;
 
@@ -25,6 +24,7 @@ class GroupAccessService
     public function __construct(
         private readonly OrganizationContext $organizationContext,
         private readonly OrganizationMembershipService $memberships,
+        private readonly AuthorizedChange $authorizedChange,
     ) {}
 
     /**
@@ -36,20 +36,26 @@ class GroupAccessService
     public function createGroup(string $name, ?string $description = null, ?User $actor = null, ?Organization $organization = null): Group
     {
         $organization ??= $this->organizationContext->require();
-        $actor = $this->ensureCanManageAccess($actor, $organization);
-
+        $actor = $this->requireActor($actor);
         $groupUuid = (string) Str::uuid();
 
-        GroupAggregate::retrieve($groupUuid)
-            ->createGroup(
-                groupUuid: $groupUuid,
-                name: $name,
-                description: $description,
-                actorUserId: $actor->id,
-                createdAt: now(),
-                organizationId: $organization->id,
-            )
-            ->persist();
+        $this->authorizedChange->run(
+            $actor,
+            [],
+            authorize: fn () => $this->ensureCanManageAccess($actor, $organization),
+            change: function () use ($groupUuid, $name, $description, $actor, $organization): void {
+                GroupAggregate::retrieve($groupUuid)
+                    ->createGroup(
+                        groupUuid: $groupUuid,
+                        name: $name,
+                        description: $description,
+                        actorUserId: $actor->id,
+                        createdAt: now(),
+                        organizationId: $organization->id,
+                    )
+                    ->persist();
+            },
+        );
 
         // The read model is built by GroupProjector, which may run on a queue.
         // Return an in-memory model with the known id so callers do not depend
@@ -68,25 +74,31 @@ class GroupAccessService
 
     public function addUser(Group $group, User $user, ?CarbonInterface $expiresAt = null, ?User $actor = null): void
     {
-        $actor = $this->ensureCanManageAccess($actor, $group, $user);
-        $this->ensureGroupIsActive($group);
+        $actor = $this->requireActor($actor);
 
-        DB::transaction(function () use ($group, $user, $expiresAt, $actor): void {
-            if (! $this->memberships->holdMembership($user, $group->organization_id)) {
-                throw OrganizationMismatchException::userNotMemberOfGroupOrganization();
-            }
+        $this->authorizedChange->run(
+            $actor,
+            [$user],
+            authorize: fn () => $this->ensureCanManageAccess($actor, $group, $user),
+            change: function () use ($group, $user, $expiresAt, $actor): void {
+                $this->ensureGroupIsActive($group);
 
-            GroupAggregate::retrieve((string) $group->id)
-                ->addUser(
-                    groupUuid: (string) $group->id,
-                    userId: $user->id,
-                    actorUserId: $actor->id,
-                    addedAt: now(),
-                    expiresAt: $expiresAt,
-                    organizationId: $group->organization_id,
-                )
-                ->persist();
-        });
+                if (! $this->memberships->holdMembership($user, $group->organization_id)) {
+                    throw OrganizationMismatchException::userNotMemberOfGroupOrganization();
+                }
+
+                GroupAggregate::retrieve((string) $group->id)
+                    ->addUser(
+                        groupUuid: (string) $group->id,
+                        userId: $user->id,
+                        actorUserId: $actor->id,
+                        addedAt: now(),
+                        expiresAt: $expiresAt,
+                        organizationId: $group->organization_id,
+                    )
+                    ->persist();
+            },
+        );
     }
 
     /**
@@ -108,17 +120,24 @@ class GroupAccessService
 
     public function removeUser(Group $group, User $user, ?User $actor = null): void
     {
-        $actor = $this->ensureCanManageAccess($actor, $group, $user, reducesAccess: true);
+        $actor = $this->requireActor($actor);
 
-        GroupAggregate::retrieve((string) $group->id)
-            ->removeUser(
-                groupUuid: (string) $group->id,
-                userId: $user->id,
-                actorUserId: $actor->id,
-                removedAt: now(),
-                organizationId: $group->organization_id,
-            )
-            ->persist();
+        $this->authorizedChange->run(
+            $actor,
+            [$user],
+            authorize: fn () => $this->ensureCanManageAccess($actor, $group, $user, reducesAccess: true),
+            change: function () use ($group, $user, $actor): void {
+                GroupAggregate::retrieve((string) $group->id)
+                    ->removeUser(
+                        groupUuid: (string) $group->id,
+                        userId: $user->id,
+                        actorUserId: $actor->id,
+                        removedAt: now(),
+                        organizationId: $group->organization_id,
+                    )
+                    ->persist();
+            },
+        );
     }
 
     public function grantCompartmentAccess(
@@ -128,39 +147,54 @@ class GroupAccessService
         ?string $notes = null,
         ?User $actor = null,
     ): void {
-        $actor = $this->ensureCanManageAccess($actor, $group);
-        $this->ensureGroupIsActive($group);
+        $actor = $this->requireActor($actor);
 
-        if ((int) $compartment->organization_id !== (int) $group->organization_id) {
-            throw OrganizationMismatchException::compartmentOfAnotherOrganizationThanGroup();
-        }
+        $this->authorizedChange->run(
+            $actor,
+            [],
+            authorize: fn () => $this->ensureCanManageAccess($actor, $group),
+            change: function () use ($group, $compartment, $expiresAt, $notes, $actor): void {
+                $this->ensureGroupIsActive($group);
 
-        GroupAggregate::retrieve((string) $group->id)
-            ->grantCompartmentAccess(
-                groupUuid: (string) $group->id,
-                compartmentUuid: (string) $compartment->id,
-                actorUserId: $actor->id,
-                grantedAt: now(),
-                expiresAt: $expiresAt,
-                notes: $notes,
-                organizationId: $group->organization_id,
-            )
-            ->persist();
+                if ((int) $compartment->organization_id !== (int) $group->organization_id) {
+                    throw OrganizationMismatchException::compartmentOfAnotherOrganizationThanGroup();
+                }
+
+                GroupAggregate::retrieve((string) $group->id)
+                    ->grantCompartmentAccess(
+                        groupUuid: (string) $group->id,
+                        compartmentUuid: (string) $compartment->id,
+                        actorUserId: $actor->id,
+                        grantedAt: now(),
+                        expiresAt: $expiresAt,
+                        notes: $notes,
+                        organizationId: $group->organization_id,
+                    )
+                    ->persist();
+            },
+        );
     }
 
     public function revokeCompartmentAccess(Group $group, Compartment $compartment, ?User $actor = null): void
     {
-        $actor = $this->ensureCanManageAccess($actor, $group);
+        $actor = $this->requireActor($actor);
 
-        GroupAggregate::retrieve((string) $group->id)
-            ->revokeCompartmentAccess(
-                groupUuid: (string) $group->id,
-                compartmentUuid: (string) $compartment->id,
-                actorUserId: $actor->id,
-                revokedAt: now(),
-                organizationId: $group->organization_id,
-            )
-            ->persist();
+        $this->authorizedChange->run(
+            $actor,
+            [],
+            authorize: fn () => $this->ensureCanManageAccess($actor, $group),
+            change: function () use ($group, $compartment, $actor): void {
+                GroupAggregate::retrieve((string) $group->id)
+                    ->revokeCompartmentAccess(
+                        groupUuid: (string) $group->id,
+                        compartmentUuid: (string) $compartment->id,
+                        actorUserId: $actor->id,
+                        revokedAt: now(),
+                        organizationId: $group->organization_id,
+                    )
+                    ->persist();
+            },
+        );
     }
 
     /**
@@ -171,20 +205,27 @@ class GroupAccessService
      */
     public function archiveGroup(Group $group, ?User $actor = null): void
     {
-        $actor = $this->ensureCanManageAccess($actor, $group);
+        $actor = $this->requireActor($actor);
 
-        if ($group->isArchived()) {
-            return;
-        }
+        $this->authorizedChange->run(
+            $actor,
+            [],
+            authorize: fn () => $this->ensureCanManageAccess($actor, $group),
+            change: function () use ($group, $actor): void {
+                if ($group->isArchived()) {
+                    return;
+                }
 
-        GroupAggregate::retrieve((string) $group->id)
-            ->archive(
-                groupUuid: (string) $group->id,
-                actorUserId: $actor->id,
-                archivedAt: now(),
-                organizationId: $group->organization_id,
-            )
-            ->persist();
+                GroupAggregate::retrieve((string) $group->id)
+                    ->archive(
+                        groupUuid: (string) $group->id,
+                        actorUserId: $actor->id,
+                        archivedAt: now(),
+                        organizationId: $group->organization_id,
+                    )
+                    ->persist();
+            },
+        );
     }
 
     private function ensureGroupIsActive(Group $group): void
@@ -204,11 +245,10 @@ class GroupAccessService
      *
      * @throws AuthorizationException
      */
-    private function ensureCanManageAccess(?User $actor, Group|Organization $owner, ?User $target = null, bool $reducesAccess = false): User
+    private function ensureCanManageAccess(User $actor, Group|Organization $owner, ?User $target = null, bool $reducesAccess = false): void
     {
-        $resolvedActor = $this->resolveActor($actor);
         throw_unless(
-            $resolvedActor?->can(Permission::GroupsManage->value, $owner),
+            $actor->can(Permission::GroupsManage->value, $owner),
             AuthorizationException::class,
             'Only admins can manage groups and group access.'
         );
@@ -218,12 +258,10 @@ class GroupAccessService
         // access equal to a direct grant, so membership is the same decision
         // and carries the same restriction.
         throw_unless(
-            $target === null || $resolvedActor->mayActOnAdminAccountOf($target, $reducesAccess ? $this->organizationIdOf($owner) : null),
+            $target === null || $actor->mayActOnAdminAccountOf($target, $reducesAccess ? $this->organizationIdOf($owner) : null),
             AuthorizationException::class,
             'You are not allowed to change group membership for admin users.'
         );
-
-        return $resolvedActor;
     }
 
     private function organizationIdOf(Group|Organization $owner): int
@@ -231,14 +269,15 @@ class GroupAccessService
         return $owner instanceof Group ? $owner->organization_id : $owner->id;
     }
 
-    private function resolveActor(?User $actor): ?User
+    /**
+     * @throws AuthorizationException
+     */
+    private function requireActor(?User $actor): User
     {
-        if ($actor instanceof User) {
-            return $actor;
-        }
+        $actor ??= Auth::user();
 
-        $authUser = Auth::user();
+        throw_unless($actor instanceof User, AuthorizationException::class, 'Only admins can manage groups and group access.');
 
-        return $authUser instanceof User ? $authUser : null;
+        return $actor;
     }
 }

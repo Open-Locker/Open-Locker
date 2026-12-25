@@ -317,7 +317,7 @@ class OrganizationMemberActionsTest extends TestCase
         $administration->removeMembers($this->platformAdmin, $this->club, [$this->member]);
         $this->actingInClub($this->clubAdmin);
 
-        $user = $administration->createMember(['email' => $this->member->email, 'first_name' => 'X', 'last_name' => 'Y', 'password' => 'unused'], $this->clubAdmin->id);
+        $user = $administration->createMember(['email' => $this->member->email, 'first_name' => 'X', 'last_name' => 'Y', 'password' => 'unused'], $this->clubAdmin);
 
         $this->assertTrue($user->is($this->member));
         $this->assertTrue($user->isMemberOfOrganization($this->club->id));
