@@ -43,7 +43,7 @@ class AuthController extends Controller
             ]))->response();
         }
 
-        $this->authService->markEmailAsVerified($user);
+        abort_unless($this->authService->markEmailAsVerified($user), 403);
 
         return response()->json([
             'message' => __('Email verified'),
@@ -60,7 +60,7 @@ class AuthController extends Controller
         abort_unless(hash_equals(sha1($user->getEmailForVerification()), $hash), 403);
 
         $alreadyVerified = $user->hasVerifiedEmail();
-        $this->authService->markEmailAsVerified($user);
+        abort_unless($this->authService->markEmailAsVerified($user), 403);
 
         return view('auth.verify-email', [
             'email' => $user->email,

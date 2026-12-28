@@ -52,32 +52,55 @@ class AuthService
      */
     public function updateProfile(User $user, string $firstName, string $lastName, string $email): User
     {
-        $user->fill([
-            'first_name' => $firstName,
-            'last_name' => $lastName,
-            'email' => $email,
-        ]);
+        DB::transaction(function () use ($user, $firstName, $lastName, $email): void {
+            // A verification at the same moment waits, or this reads its result.
+            User::query()->whereKey($user->id)->lock('for no key update')->first(['id']);
+            $user->refresh();
 
-        $emailChanged = $user->isDirty('email');
-        if ($emailChanged) {
-            $user->email_verified_at = null;
-        }
+            $user->fill([
+                'first_name' => $firstName,
+                'last_name' => $lastName,
+                'email' => $email,
+            ]);
 
-        $user->save();
+            $emailChanged = $user->isDirty('email');
+            if ($emailChanged) {
+                $user->email_verified_at = null;
+            }
 
-        if ($emailChanged) {
-            // Sent after the commit, so a caller holds no row lock during the send.
-            DB::afterCommit(fn () => $user->sendEmailVerificationNotification());
-        }
+            $user->save();
+
+            if ($emailChanged) {
+                // Sent after the commit, so a caller holds no row lock during the send.
+                DB::afterCommit(fn () => $user->sendEmailVerificationNotification());
+            }
+        });
 
         return $user->fresh() ?? $user;
     }
 
-    public function markEmailAsVerified(User $user): void
+    /**
+     * The caller proved the address of this model. It returns false when the
+     * account has another address by now, which nobody proved.
+     */
+    public function markEmailAsVerified(User $user): bool
     {
-        if (! $user->hasVerifiedEmail() && $user->markEmailAsVerified()) {
+        if ($user->hasVerifiedEmail()) {
+            return true;
+        }
+
+        // The lock makes a change of the address at the same moment wait.
+        $isVerified = DB::transaction(fn (): bool => User::query()
+            ->whereKey($user->id)
+            ->where('email', $user->email)
+            ->lock('for no key update')
+            ->first(['id']) !== null && $user->markEmailAsVerified());
+
+        if ($isVerified) {
             event(new Verified($user));
         }
+
+        return $isVerified;
     }
 
     private function setPassword(User $user, string $password): void

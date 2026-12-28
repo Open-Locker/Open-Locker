@@ -7,9 +7,14 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Notifications\Auth\WebResetPasswordNotification;
 use App\Notifications\Auth\WebVerifyEmailNotification;
+use App\Services\AuthService;
+use Illuminate\Auth\Events\Verified;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\WithFaker;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
@@ -224,6 +229,56 @@ class AuthControllerTest extends TestCase
             ->assertSee($user->email);
 
         $this->assertTrue($user->fresh()->hasVerifiedEmail());
+    }
+
+    /**
+     * The link proves only the address that it was sent to. The new address
+     * must not count as verified when it replaces the old one at that moment.
+     */
+    public function test_a_link_does_not_verify_an_address_that_replaces_the_old_one_at_that_moment(): void
+    {
+        Event::fake([Verified::class]);
+        $user = User::factory()->unverified()->create();
+        $link = fn (string $route): string => URL::temporarySignedRoute(
+            $route,
+            now()->addMinutes(60),
+            ['id' => $user->id, 'hash' => sha1($user->email)],
+        );
+        $webLink = $link('verification.verify.web');
+        $apiLink = $link('verification.verify');
+        $isChanged = false;
+        DB::listen(function (QueryExecuted $query) use ($user, &$isChanged): void {
+            if (! $isChanged && str_starts_with($query->sql, 'select * from "users" where "users"."id" = ?')) {
+                $isChanged = true;
+                User::query()->whereKey($user->id)->update(['email' => 'new@example.com']);
+            }
+        });
+
+        $this->get($webLink)->assertForbidden();
+        // The signed-in user still has the old address.
+        $this->actingAs($user)->getJson($apiLink)->assertForbidden();
+
+        $this->assertTrue($isChanged);
+        $this->assertSame('new@example.com', $user->fresh()?->email);
+        $this->assertFalse($user->fresh()->hasVerifiedEmail());
+        Event::assertNotDispatched(Verified::class);
+    }
+
+    /**
+     * The other order: the link verifies the old address after the request of
+     * the change read the user.
+     */
+    public function test_a_changed_address_is_not_verified_when_the_old_one_was_verified_at_that_moment(): void
+    {
+        Notification::fake();
+        $user = User::factory()->unverified()->create();
+        app(AuthService::class)->markEmailAsVerified(User::query()->findOrFail($user->id));
+
+        $changed = app(AuthService::class)->updateProfile($user, 'New', 'Name', 'new@example.com');
+
+        $this->assertSame('new@example.com', $changed->email);
+        $this->assertFalse($changed->hasVerifiedEmail());
+        Notification::assertSentTo($user, WebVerifyEmailNotification::class);
     }
 
     public function test_send_verification_email()

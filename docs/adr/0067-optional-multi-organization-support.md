@@ -467,7 +467,14 @@ old `admin` value:
   admin gives the role again.
 - `platform-admins:upgrade` also repairs the managers that the older version
   made. With the mode on, a manager whom the older version demoted stays
-  manager of the default organization. A platform admin removes that role.
+  manager of the default organization. A person who still has the old row, but
+  whom the older version removed from the default organization, becomes its
+  manager again: in the older version, the row still gave them rights there. A
+  platform admin removes that role.
+- With the mode on, another organization can lose its last recipient of help
+  requests and locker alerts: old managers who are only members there no
+  longer get them. After the upgrade, a platform admin gives at least one
+  person the manager or admin role there.
 - A later release removes the value together with the old `admin` value.
 
 `organizations:create` stays a command-line command. The panel has no screen
