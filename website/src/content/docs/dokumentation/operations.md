@@ -146,9 +146,18 @@ organization. The only way back is to
 than the backup.
 :::
 
-Run the commands in `locker-backend/` on the server. In Coolify, set the variable
-in the resource, redeploy, and run the `php artisan` command in a terminal of the
-`app` container.
+Run the commands in `locker-backend/` on the server. They are for the standalone
+deployment. In Coolify, first make a database backup that you know how to restore;
+this guide has no tested Coolify procedure for that. Then set the variable in the
+resource, redeploy, and run the `php artisan` command in a terminal of the `app`
+container.
+
+Your backend release must have the command. Check it; the list must contain
+`organizations:create`:
+
+```bash
+docker compose -f docker-compose.prod.yml exec app php artisan list organizations
+```
 
 1. Make a database backup and check that it is readable. The file contains
    personal data, so keep it private and copy it to another computer.
@@ -250,24 +259,25 @@ A person has one role in each organization: member, manager or organization admi
 
 ¹ With these limits:
 
-- They change the name or email of a person, or send a password reset, only if they
-  are manager or admin in every organization of that person. They never do this for
-  an organization admin or a platform administrator.
+- Managers and organization admins change the name or email of a person, or send a
+  password reset, only if they are manager or admin in every organization of that
+  person. They never do this for an organization admin or a platform administrator.
 - The name and email of another manager need an organization admin of each
   organization where that person is a manager.
-- They cannot give access or a group membership to an admin. An organization admin
+- Neither role can give access or a group membership to an admin. An organization admin
   can take both away from another admin; a manager cannot.
-- Organization admins change their own name and email in their profile, not in the
-  user list.
+- Organization admins do not act on their own account in the user list, also not to
+  give or take access. They change their own name and email in their profile.
 
 ² The last platform administrator stays: nobody can delete this account or take the
 role away.
 
 To change a role, open the person in the user list and select **Actions**:
 
-- **Mode on:** **Make manager** and **Make organization admin** apply to the
-  organization that is open. **Change role** gives or takes the platform
-  administrator role.
+- **Mode on:** **Make manager**, **Make organization admin**, **Remove manager role**
+  and **Remove organization admin role** apply to the organization that is open. The
+  person must be a member of it. To make an organization admin a manager, remove the
+  admin role first. **Change role** gives or takes the platform administrator role.
 - **Mode off:** **Change role** offers **User**, **Manager** and **Platform
   administrator**. It does not offer the organization admin role, and there is no
   **Remove from organization**.
@@ -277,22 +287,24 @@ no help requests and alerts from it. To get them, open the new organization and
 create a user with your own email. Your account stays the same and joins the
 organization.
 
-### Update an installation with several organizations
+### Update from a version with installation-wide managers
 
 In older versions, a manager worked in the whole installation. The update makes
-each of these managers a manager of the default organization only. Make a backup
-before you update. Then sign in as a platform administrator and do these checks:
+each of these managers a manager of the default organization only. Managers also no
+longer see the terms, the privacy policy and the central audit log. Make a backup
+before you update.
+
+With one organization, there is nothing more to do. With several organizations, sign
+in as a platform administrator after the update and do these checks:
 
 1. Open the user list of the default organization. If a manager does not work for
    it, select **Remove manager role**.
-2. Open each other organization. Give its managers the role with **Make manager**.
+2. Open each other organization. Give its managers the role with **Make manager**. If
+   a person is not in the list, first create a user with the same email there.
 3. In each organization, look at the **Roles** column in the **Members** tab. At
    least one person needs the badge **Manager**, **Organization admin** or
    **Platform administrator**. Without such a person, nobody gets the help requests
    and locker alerts of this organization.
-
-Managers also no longer see the terms, the privacy policy and the central audit
-log. This applies with one organization too.
 
 ### Restore the backup
 
@@ -306,7 +318,8 @@ backup, in all organizations.
      app queue-worker event-worker mqtt-listener scheduler reverb
    ```
 
-2. Replace the database with the backup:
+2. Replace the database with the backup. The last command deletes waiting jobs, so
+   that an old open command does not run after the restore:
 
    ```bash
    docker compose -f docker-compose.prod.yml exec -T db \
@@ -314,11 +327,15 @@ backup, in all organizations.
    docker compose -f docker-compose.prod.yml exec -T db \
      sh -c 'pg_restore -U "$POSTGRES_USER" --exit-on-error -d "$POSTGRES_DB"' \
      < before-multi-organization.dump
+   docker compose -f docker-compose.prod.yml exec redis redis-cli FLUSHALL
    ```
 
-3. If the backup has only one organization, set `MULTI_ORGANIZATION=false`. Then
-   recreate the containers as in step 3 of
-   [Create an organization](#create-an-organization).
+3. If the backup has only one organization and you do not want the mode, set
+   `MULTI_ORGANIZATION=false`.
+
+4. Recreate the containers as in step 3 of
+   [Create an organization](#create-an-organization). Then sign in and check the
+   user list.
 
 ## Monitoring
 

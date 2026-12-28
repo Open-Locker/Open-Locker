@@ -106,8 +106,11 @@ directly mutating a read model.
 One installation can hold several organizations in one database (ADR-0067). There
 is one code path: an installation with one organization uses the same ownership and
 authorization code, and its data belongs to the organization with the slug
-`default`. `MULTI_ORGANIZATION` controls only `organizations:create`, the switcher
-and the role and removal actions in the panel, and who deletes accounts. The
+`default`. The flag `MULTI_ORGANIZATION` controls `organizations:create`, the
+switcher, the role and removal actions in the panel, and who deletes accounts. While
+the flag is off, "Change role" also changes the role in the default organization, and
+no serving process starts with more than one organization (`OrganizationModeGuard`).
+The
 [operations guide](../website/src/content/docs/dokumentation/operations.md#multiple-organizations)
 has the setup and the table of roles.
 
@@ -137,15 +140,15 @@ permission in one organization. Only a `platform_admin` passes every check.
 | Entry point | Source of the organization |
 | --- | --- |
 | Admin panel request | The slug in the URL, `/admin/{slug}/...`. Filament checks that the user may open it, and `SetOrganizationContext` copies it to `OrganizationContext`. Each resource filters its query with `TenantScope` or the membership, so a record of another organization gives a 404 |
-| REST API request | The resource. The API has no organization header or parameter: opening a compartment uses the `organization_id` of the compartment, and the compartment list uses the memberships and grants of the user |
+| REST API request | The resource. The API has no organization header or parameter: opening a compartment uses the `organization_id` of the compartment, and the compartment list uses the memberships, organization roles and grants of the user. A `platform_admin` gets the compartments of all organizations |
 | Queued job or reactor | The locker bank or compartment that the event names. A job has no `OrganizationContext` |
 | Artisan command | The command names it: `organizations:create` uses the new organization, and `first-admin:create` uses the default one |
 | MQTT message | The locker bank. Its UUID is in the topic, and a registration finds the bank by the provisioning token. Topics and payloads contain no organization, so the on-site clients do not know it |
 | Projector | The event, or for an old event the parent record or the default organization. A projector never reads `OrganizationContext`, so a replay gives the same result |
 
 Without a panel organization, `OrganizationContext::current()` and `require()` fall
-back to the default organization. A permission check does not use this fallback: it
-uses the organization of the resource, or refuses. In new code for the API, a job or
+back to the default organization. The permission check in `Gate::before` does not use
+this fallback: it uses the organization of the resource, or refuses. In new code for the API, a job or
 MQTT, take the organization from the resource.
 
 ## Communication paths

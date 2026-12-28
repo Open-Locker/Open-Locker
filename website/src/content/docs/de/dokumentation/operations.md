@@ -149,9 +149,18 @@ zurück ist, [ein Backup wiederherzustellen](#backup-wiederherstellen). Dabei ge
 alle Änderungen verloren, die neuer sind als das Backup.
 :::
 
-Die Befehle auf dem Server in `locker-backend/` ausführen. In Coolify die Variable
-in der Ressource setzen, neu deployen und den `php artisan`-Befehl in einem Terminal
-des `app`-Containers ausführen.
+Die Befehle auf dem Server in `locker-backend/` ausführen. Sie gelten für das
+eigenständige Deployment. In Coolify zuerst ein Datenbank-Backup erstellen, dessen
+Wiederherstellung bekannt ist; dafür enthält diese Anleitung kein getestetes
+Coolify-Verfahren. Danach die Variable in der Ressource setzen, neu deployen und den
+`php artisan`-Befehl in einem Terminal des `app`-Containers ausführen.
+
+Das Backend-Release muss den Befehl enthalten. Zur Prüfung: Die Liste muss
+`organizations:create` enthalten.
+
+```bash
+docker compose -f docker-compose.prod.yml exec app php artisan list organizations
+```
 
 1. Ein Datenbank-Backup erstellen und prüfen, dass es lesbar ist. Die Datei enthält
    personenbezogene Daten: vertraulich behandeln und auf einen anderen Rechner
@@ -255,15 +264,16 @@ Installation.
 
 ¹ Mit diesen Grenzen:
 
-- Sie ändern Name oder E-Mail einer Person oder senden einen Passwort-Reset nur,
-  wenn sie in jeder Organisation dieser Person Manager oder Admin sind. Bei
-  Organisations-Admins und Plattform-Administratoren tun sie das nie.
+- Manager und Organisations-Admins ändern Name oder E-Mail einer Person oder senden
+  einen Passwort-Reset nur, wenn sie in jeder Organisation dieser Person Manager oder
+  Admin sind. Bei Organisations-Admins und Plattform-Administratoren tun sie das nie.
 - Name und E-Mail eines anderen Managers ändert nur, wer Organisations-Admin jeder
   Organisation ist, in der diese Person Manager ist.
-- Sie können einem Admin keinen Zugang und keine Gruppenmitgliedschaft geben. Ein
+- Beide Rollen können einem Admin keinen Zugang und keine Gruppenmitgliedschaft geben. Ein
   Organisations-Admin kann einem anderen Admin beides entziehen, ein Manager nicht.
-- Organisations-Admins ändern den eigenen Namen und die eigene E-Mail im Profil,
-  nicht in der Benutzerliste.
+- Organisations-Admins bearbeiten das eigene Konto nicht in der Benutzerliste, auch
+  nicht, um Zugänge zu geben oder zu entziehen. Den eigenen Namen und die eigene
+  E-Mail ändern sie im Profil.
 
 ² Der letzte Plattform-Administrator bleibt: Niemand kann dieses Konto löschen oder
 ihm die Rolle entziehen.
@@ -271,9 +281,11 @@ ihm die Rolle entziehen.
 Um eine Rolle zu ändern, die Person in der Benutzerliste öffnen und **Aktionen**
 wählen:
 
-- **Modus an:** **Zum Manager machen** und **Zum Organisations-Admin machen** gelten
-  für die geöffnete Organisation. **Rolle ändern** gibt oder entzieht die Rolle
-  Plattform-Administrator.
+- **Modus an:** **Zum Manager machen**, **Zum Organisations-Admin machen**,
+  **Manager-Rolle entfernen** und **Organisations-Admin-Rolle entziehen** gelten für
+  die geöffnete Organisation. Die Person muss dort Mitglied sein. Um einen
+  Organisations-Admin zum Manager zu machen, zuerst die Admin-Rolle entziehen.
+  **Rolle ändern** gibt oder entzieht die Rolle Plattform-Administrator.
 - **Modus aus:** **Rolle ändern** bietet **Benutzer**, **Manager** und
   **Plattform-Administrator** an. Die Rolle Organisations-Admin fehlt dort, und es
   gibt kein **Aus Organisation entfernen**.
@@ -283,23 +295,25 @@ deshalb keine Hilfeanfragen und Warnungen von ihr. Um sie zu erhalten, die neue
 Organisation öffnen und einen Benutzer mit der eigenen E-Mail anlegen. Das Konto
 bleibt gleich und tritt der Organisation bei.
 
-### Installation mit mehreren Organisationen aktualisieren
+### Von einer Version mit installationsweiten Managern aktualisieren
 
 In älteren Versionen arbeitete ein Manager in der ganzen Installation. Das Update
-macht jeden dieser Manager nur zum Manager der Standard-Organisation. Vor dem Update
-ein Backup erstellen. Danach als Plattform-Administrator anmelden und prüfen:
+macht jeden dieser Manager nur zum Manager der Standard-Organisation. Manager sehen
+außerdem die Nutzungsbedingungen, die Datenschutzerklärung und das zentrale
+Audit-Protokoll nicht mehr. Vor dem Update ein Backup erstellen.
+
+Bei nur einer Organisation ist nichts weiter zu tun. Bei mehreren Organisationen nach
+dem Update als Plattform-Administrator anmelden und prüfen:
 
 1. Die Benutzerliste der Standard-Organisation öffnen. Arbeitet ein Manager nicht
    für sie, **Manager-Rolle entfernen** wählen.
 2. Jede andere Organisation öffnen. Ihren Managern die Rolle mit **Zum Manager
-   machen** geben.
+   machen** geben. Fehlt eine Person in der Liste, dort zuerst einen Benutzer mit
+   derselben E-Mail anlegen.
 3. In jeder Organisation die Spalte **Rollen** im Tab **Mitglieder** ansehen.
    Mindestens eine Person braucht das Kennzeichen **Manager**,
    **Organisations-Admin** oder **Plattform-Administrator**. Ohne eine solche Person
    erhält niemand die Hilfeanfragen und Warnungen dieser Organisation.
-
-Manager sehen außerdem die Nutzungsbedingungen, die Datenschutzerklärung und das
-zentrale Audit-Protokoll nicht mehr. Das gilt auch bei nur einer Organisation.
 
 ### Backup wiederherstellen
 
@@ -313,7 +327,8 @@ verloren, die neuer sind als das Backup.
      app queue-worker event-worker mqtt-listener scheduler reverb
    ```
 
-2. Die Datenbank durch das Backup ersetzen:
+2. Die Datenbank durch das Backup ersetzen. Der letzte Befehl löscht wartende Jobs,
+   damit nach der Wiederherstellung kein alter Öffnungsbefehl ausgeführt wird:
 
    ```bash
    docker compose -f docker-compose.prod.yml exec -T db \
@@ -321,11 +336,15 @@ verloren, die neuer sind als das Backup.
    docker compose -f docker-compose.prod.yml exec -T db \
      sh -c 'pg_restore -U "$POSTGRES_USER" --exit-on-error -d "$POSTGRES_DB"' \
      < before-multi-organization.dump
+   docker compose -f docker-compose.prod.yml exec redis redis-cli FLUSHALL
    ```
 
-3. Enthält das Backup nur eine Organisation, `MULTI_ORGANIZATION=false` setzen.
-   Danach die Container wie in Schritt 3 von
-   [Organisation anlegen](#organisation-anlegen) neu erstellen.
+3. Enthält das Backup nur eine Organisation und wird der Modus nicht gebraucht,
+   `MULTI_ORGANIZATION=false` setzen.
+
+4. Die Container wie in Schritt 3 von
+   [Organisation anlegen](#organisation-anlegen) neu erstellen. Danach anmelden und
+   die Benutzerliste prüfen.
 
 ## Monitoring
 
