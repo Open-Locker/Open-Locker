@@ -360,8 +360,11 @@ class OrganizationAuthorizationMatrixTest extends TestCase
         $this->assertGreaterThan(0, $this->rowsWritten(), 'PostgreSQL does not count the written rows.');
         $before = $this->databaseState();
 
-        $this->assertSame($expected, array_map($this->undone(...), $cases));
+        $actual = array_map($this->undone(...), $cases);
+
+        // First, because a case that was not undone also makes later results wrong.
         $this->assertSame($before, $this->databaseState(), 'A case was not undone.');
+        $this->assertSame($expected, $actual);
     }
 
     /**
