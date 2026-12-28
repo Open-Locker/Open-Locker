@@ -13,7 +13,7 @@ Klemmenbezeichnungen also mit der Dokumentation der eigenen Boards abgleichen.
 
 ```mermaid
 flowchart LR
-    laptop[Laptop] -- USB --> esp[ESP32 D1 mini]
+    laptop[Laptop] -- USB --> esp[ESP32-S3-Board]
     button[Reset-Taster] -- "GPIO 4 und GND" --> esp
     esp -- "GPIO 17 an RXD<br/>GPIO 16 an TXD<br/>3V3 an VCC, GND an GND" --> xy[XY-485-Wandler]
     xy -- "A an A, B an B" --> panel[SY-800R-Schlosspanel<br/>Board-Adresse 1]
@@ -25,7 +25,7 @@ flowchart LR
 
 ## ESP32 an RS485-Wandler
 
-| ESP32 | XY-485 |
+| ESP32-S3 | XY-485 |
 | --- | --- |
 | GPIO 17 (UART 2 TX) | RXD |
 | GPIO 16 (UART 2 RX) | TXD |
@@ -35,6 +35,9 @@ flowchart LR
 UART 0 führt die USB-Konsole und lässt sich nicht für den Bus nutzen. Andere Pins lassen sich mit
 `idf.py menuconfig` unter **Locker RS485 serial line** einstellen.
 
+Das Board hat zwei USB-Funktionen. Für Konsole und Flashen den USB-Seriell-Port (CH343)
+verwenden. Der native USB-Port des Chips dient nur dem simulierten Panel.
+
 ## Wandler an Schlosspanel
 
 1. A des Wandlers mit A des Panels verbinden, B mit B.
@@ -42,14 +45,14 @@ UART 0 führt die USB-Konsole und lässt sich nicht für den Bus nutzen. Andere 
    entsprechen, steht in der Dokumentation des Verkäufers zum Panel.
 
 Die Firmware spricht standardmäßig mit 9600 Baud, 8N1. Das Panel des Prüfaufbaus antwortet mit diesen
-Einstellungen in etwa 265 ms, bei einer Antwortfrist von 1500 ms. Die
+Einstellungen in etwa 265 ms, gemessen mit einem klassischen ESP32, bei einer Antwortfrist von 1500 ms. Die
 [Referenz](/de/dokumentation/esp32/reference/#serielle-leitung-und-timing) nennt alle Einstellungen.
 
 ## Reset-Taster
 
 Einen Taster von GPIO 4 nach GND anschließen. Die Firmware nutzt den internen Pull-up, ein Widerstand
 ist nicht nötig. Einen anderen Pin unter **Locker reset button** in `idf.py menuconfig` einstellen.
-Der Build lehnt Strapping-, Flash-, Input-only-, Konsolen- und RS485-Pins ab.
+Der Build lehnt Strapping-, USB-, Flash-, PSRAM-, Konsolen- und RS485-Pins ab.
 
 ## Stromversorgung
 

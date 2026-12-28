@@ -2,10 +2,13 @@
 
 import re
 import unittest
+from unittest import mock
 
-from hwtest import (CHECKS, DEFERRED, IDS, ROOT, RUN_ORDER, SHARED, Device, checks_to_run, git_operator, listing,
+from hwtest import (CHECKS, DEFERRED, IDS, RECORD, ROOT, RUN_ORDER, SHARED, SIMULATED_RECORD, Device,
+                    Simulation, checks_to_run, git_operator, listing,
                     lock_name,
                     problems, selected)
+from panel_sim import Panel
 
 TREE = "a" * 64
 
@@ -53,6 +56,27 @@ class GateTest(unittest.TestCase):
         r = record()
         r["results"]["A9"] = {"status": "pass", "note": "done"}
         self.assertEqual(problems(r, TREE), [])
+
+
+class SimulatedPanelTest(unittest.TestCase):
+    def test_S8_H05_a_record_made_with_a_simulated_panel_never_counts_as_a_hardware_run(self):
+        self.assertEqual(problems(record(panel="simulated"), TREE),
+                         ["the record was made with a simulated panel: it does not count as a hardware run"])
+        self.assertNotEqual(SIMULATED_RECORD, RECORD)
+        ignored = (ROOT / ".gitignore").read_text(encoding="utf8").splitlines()
+        self.assertIn(SIMULATED_RECORD.name, ignored)
+
+    def test_the_simulated_bench_sees_one_release_two_releases_and_an_open_all(self):
+        thread = mock.Mock(panel=Panel())
+        thread.move_door.side_effect = thread.panel.move_door
+        bench = Simulation(thread, 0)
+        unlock = bytes.fromhex("8A0101119B")
+        self.assertTrue(bench.watching(""))
+        self.assertFalse(bench.released_once())
+        thread.panel.receive(unlock)
+        self.assertTrue(bench.released_once())
+        thread.panel.receive(unlock)
+        self.assertFalse(bench.released_once())
 
 
 class CatalogueTest(unittest.TestCase):

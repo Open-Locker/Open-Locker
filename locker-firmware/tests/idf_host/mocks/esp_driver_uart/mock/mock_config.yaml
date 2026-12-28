@@ -1,0 +1,7 @@
+        :cmock:
+          :plugins:
+            - expect
+            - return_thru_ptr
+            - ignore
+            - ignore_arg
+            - callback

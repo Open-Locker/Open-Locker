@@ -1,4 +1,6 @@
-CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+# The only chip and the smallest flash (ADR-0091).
+CONFIG_IDF_TARGET="esp32s3"
+CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
 CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
 # Room for the bootloader to grow with rollback and secure boot (ADR-0072).
@@ -29,3 +31,20 @@ CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_FULL=y
 # Tells the application when the library gives up on a message (MQTT_EVENT_DELETED),
 # so it can be sent again at once instead of after the application's own timeout.
 CONFIG_MQTT_REPORT_DELETED_MESSAGES=y
+
+# The 8 MB Octal PSRAM of an R8 module. ECC takes 1/16 of it and raises the
+# module's temperature limit from 65 to 85 degrees C.
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+CONFIG_SPIRAM_ECC_ENABLE=y
+# A module without PSRAM, or with a defective one, still starts and opens doors.
+# ESP-IDF's own test calls abort() when it fails, so the chip restarts for ever.
+# lc_psram_start() tests the PSRAM and then adds it to the heap.
+CONFIG_SPIRAM_IGNORE_NOTFOUND=y
+CONFIG_SPIRAM_MEMTEST=n
+CONFIG_SPIRAM_USE_MEMMAP=y
+CONFIG_MBEDTLS_DEFAULT_MEM_ALLOC=y
+
+# The console is UART 0. The native USB port stays silent.
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y

@@ -24,6 +24,8 @@ static const field_t FIELDS[] = {
     FIELD("bootstrap_user", bootstrap_user),
     FIELD("bootstrap_password", bootstrap_password),
     FIELD("token", token),
+    FIELD("trace_endpoint", trace_endpoint),
+    FIELD("trace_header", trace_header),
 };
 
 /* A \u0000 escape would end a string early, so it is refused outright. */

@@ -11,14 +11,15 @@ Everything here is checked against the firmware source. The MQTT contract itself
 ## Console commands
 
 The console runs on UART 0 over USB, at 115200 baud. Send one command per line, ending in CR, LF or CRLF, of
-at most 1024 bytes. A partial line idle for 10 seconds is discarded. Your typing is not echoed, and no reply
+at most 1536 bytes. A partial line idle for 10 seconds is discarded. Your typing is not echoed, and no reply
 repeats a value you sent.
 
 | Command | What it does | Replies | Builds |
 | --- | --- | --- | --- |
 | `status` | Bus state, enrollment and settings | `ok bus=<state> enrolled=<0\|1> pending=<0\|1> configured=<0\|1>` | All |
-| `diagnostics` | Bus state, unlocks on the wire since boot, lowest free heap since boot, unused owner task stack in bytes | `ok bus=<state> unlock_transmissions=<n> min_free_heap=<n> owner_stack_free=<n>` | All |
+| `diagnostics` | Bus state, unlocks on the wire since boot, lowest free internal heap since boot, unused owner task stack in bytes | `ok bus=<state> unlock_transmissions=<n> min_free_heap=<n> owner_stack_free=<n>` | All |
 | `self-test` | Checks the frame encoder. Sends nothing to the panel | `ok self-test passed`, `error self-test failed` | All |
+| `trace` | The newest spans and the state of the [tracing](/dokumentation/esp32-development/#read-traces). `off` without PSRAM, and in service without a collector | `ok trace=<off\|recording\|sending>`, then the counters unless it is off | All |
 | `query <board>` | Reads the doors at addresses 0 to 31: `c` closed, `o` open, `?` unknown | `ok doors=<32 characters>`, `error query no_valid_reply` | All |
 | `unlock <board> <address>` | **Releases that lock**, once, bypassing the journal. Refused once the unit is enrolled or has settings | `ok unlock acknowledged`, `error unlock not_sent`, `error unlock refused`, `error unlock outcome_unknown`, `error unlock disabled` | Release, development |
 | `command <json>` | Feeds one MQTT command to the application, as if the broker sent it. Refused once settings are stored | `ok command queued`, `error command not accepted` | Release, development |
@@ -44,7 +45,7 @@ A push button from GPIO 4 to GND, sampled every 20 ms, with the internal pull-up
 | Gap between samples that voids a press | Over 100 ms |
 | Refused reset is offered again for | 2 s, then logged |
 
-The build refuses strapping, flash, input-only, console and RS485 pins for the button.
+The build refuses strapping, USB, flash, PSRAM, console and RS485 pins for the button.
 
 ## Serial line and timing
 
@@ -85,6 +86,8 @@ The `commission.py` limits on values:
 | Wi-Fi password | Empty, or 8 to 63 characters on the setup network and 8 to 64 over USB |
 | Broker URL | Up to 192 bytes, `mqtts://` (or `mqtt://` on a development build), default ports 8883 and 1883 |
 | Bootstrap user, bootstrap password, token | 1 to 128 bytes each |
+| Collector URL (`--traces`) | Up to 192 characters, `https://` (or `http://` on a development build) |
+| Collector header (`--traces`) | `Name=value`, up to 255 characters |
 
 ## Command error codes
 
@@ -120,7 +123,7 @@ implemented yet.
   command that arrives later runs again.
 - **At most 32 responses can wait for the broker.** New commands are then refused with `UNKNOWN_ERROR`, and
   delivering the stored responses clears the limit.
-- **A burst of more than about 30 commands in 3 s can be refused.** After a compaction, the spare journal region
+- **A burst of more than about 250 commands in 3 s can be refused.** After a compaction, the spare journal region
   is erased one sector per idle 100 ms tick.
 - **Boot may erase the spare journal region** before it takes commands, if the region holds records: up to
   32 sector erases, about 1.5 s and at worst 16 s.
@@ -138,9 +141,9 @@ last command later.
 
 ## Flash layout
 
-The layout is fixed ([ADR-0078](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0078-esp32-flash-layout.md))
-and cannot change over the air. It uses the first 4 MB of flash. A larger chip should run it with the rest unused, but
-this has not been tried on a board. The partition table sits at `0xC000`, and the bootloader starts at `0x1000`.
+The flash layout is fixed ([ADR-0091](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0091-esp32-s3-as-the-only-firmware-target.md))
+and cannot change over the air. It needs 8 MB of flash, and a larger chip leaves the rest unused. The partition table sits at
+`0xC000`, and the bootloader starts at `0x0`. The flash from `0x680000` is free.
 
 | Partition | Offset | Size | Holds |
 | --- | --- | --- | --- |
@@ -149,9 +152,10 @@ this has not been tried on a board. The partition table sits at `0xC000`, and th
 | `phy_init` | `0x15000` | 4 KiB | Radio calibration |
 | `nvs_keys` | `0x16000` | 4 KiB | Reserved for NVS encryption, unused |
 | `lc_setup` | `0x17000` | 12 KiB | Setup secrets from the label. Never erased by the firmware |
-| `ota_0` | `0x20000` | 1856 KiB | Firmware. A USB flash writes it here |
-| `ota_1` | `0x1F0000` | 1856 KiB | Second slot, written by an update |
-| `journal` | `0x3C0000` | 256 KiB | The command journal, raw, subtype `0x40` |
+| `ota_0` | `0x20000` | 3072 KiB | Firmware. A USB flash writes it here |
+| `ota_1` | `0x320000` | 3072 KiB | Second slot, written by an update |
+| `journal` | `0x620000` | 256 KiB | The command journal, raw, subtype `0x40` |
+| `coredump` | `0x660000` | 128 KiB | The last crash report, written by development builds only |
 
 Explore the [interactive flash and memory map](/dokumentation/esp32/memory/) for a production-config image footprint,
 and the difference between reserved capacity and measured usage.

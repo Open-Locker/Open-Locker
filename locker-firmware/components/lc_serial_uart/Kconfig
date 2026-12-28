@@ -1,6 +1,6 @@
 menu "Locker RS485 serial line"
 
-    # Bench defaults for the ESP32 D1 mini with an XY-485 converter, confirmed
+    # Bench defaults for an XY-485 converter. Confirmed on a classic ESP32
     # with the bench's SY-800R panel (ADR-0071). Other panels may differ; see
     # the known risks on the ESP32 internals page (website).
 
@@ -13,12 +13,12 @@ menu "Locker RS485 serial line"
 
     config LC_RS485_TX_PIN
         int "TX GPIO"
-        range 0 33
+        range 0 48
         default 17
 
     config LC_RS485_RX_PIN
         int "RX GPIO"
-        range 0 39
+        range 0 48
         default 16
 
     config LC_RS485_BAUD_RATE

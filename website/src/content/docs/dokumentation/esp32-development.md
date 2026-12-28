@@ -46,7 +46,7 @@ A CMake build directory is tied to where it was configured, so delete `build/ver
 | Build | Command | Differs by |
 | --- | --- | --- |
 | Release | `idf.py build` | The default: `mqtts://` only |
-| Development | `idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.dev" build` | `CONFIG_LC_ALLOW_PLAINTEXT_MQTT=y`, which allows `mqtt://` and warns on every connect |
+| Development | `idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.dev" build` | `CONFIG_LC_ALLOW_PLAINTEXT_MQTT=y`, which allows `mqtt://` and warns on every connect. It also stores [crash reports](#read-a-crash-report) |
 | Production | `idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.production" build` | `CONFIG_LC_BENCH_CONSOLE=n`: no `configure`, `unlock`, `command` or `reset-network`. Not releasable yet, because flash and NVS encryption are off |
 
 Delete `sdkconfig` when you switch, or the old values stay.
@@ -105,7 +105,7 @@ docker run --rm -v "$PWD/..:/repo" -w /repo/locker-firmware espressif/idf:v6.1 \
 Host suites compile the real component sources. Only ports are faked, and the fakes in `tests/host/fakes/` record call order,
 so ordering rules are asserted, not assumed.
 
-The IDF host tests live in `tests/idf_host/` and test the SDK adapters (`lc_mqtt_espidf`, `lc_softap_espidf`, `lc_ota_espidf`) against CMock mocks
+The IDF host tests live in `tests/idf_host/` and test the SDK adapters (`lc_mqtt_espidf`, `lc_softap_espidf`, `lc_ota_espidf`, `lc_otlp_http`) against CMock mocks
 generated from the SDK's real headers. `lc_storage_nvs` runs against ESP-IDF's real NVS on emulated flash. The MQTT mock takes its header from `managed_components/`, so build the firmware first.
 
 ```bash
@@ -119,20 +119,20 @@ idf.py --preview -DIDF_TARGET=linux build
 The catalogue is `locker-firmware/docs/testing.md`. New work adds its tests there first, under a new `S<n>` prefix, and writes them
 before the code.
 
-1. Add a row to the catalogue, for example `| S8-H01 | What the test proves |`.
+1. Add a row to the catalogue, for example `| S10-H01 | What the test proves |`.
 2. Write the test in the suite for that area in `tests/host/`, one function per test. Carry the ID in its name, with an underscore
    for the dash:
 
    ```c
-   void test_S8_H01_what_the_test_proves(void)
+   void test_S10_H01_what_the_test_proves(void)
    {
        TEST_ASSERT_TRUE(...);
    }
    ```
 
-   A Python tool test uses the same form: `def test_S8_H01_what_it_proves(self):` in `scripts/test_*.py`.
+   A Python tool test uses the same form: `def test_S10_H01_what_it_proves(self):` in `scripts/test_*.py`.
 
-3. Add `RUN_TEST(test_S8_H01_what_the_test_proves);` to the suite's `main`. `verify.py` fails on a test that is defined but never run.
+3. Add `RUN_TEST(test_S10_H01_what_the_test_proves);` to the suite's `main`. `verify.py` fails on a test that is defined but never run.
 4. For a new suite, add a `test_<name>.c` with Unity's `setUp` and `tearDown`, and `lc_host_test(test_<name>)` in
    `tests/host/CMakeLists.txt`.
 5. When a test encodes an MQTT message, pass it to `emit_message()` with the schema's path below `docs/asyncapi/schemas`, so the
@@ -179,35 +179,82 @@ file has the clang command to build it by hand.
 5. Test the use case through `lc_app_handle_command` with the fakes, as `tests/host/test_firmware_update.c` does, and pass encoded responses to `emit_message()`.
 6. In the backend, add a typed publisher in `app/Mqtt/Publishers/` and derive the state from the response.
 
+## Work without a lock panel
+
+A board can run the whole command path with no panel and no converter. The `simpanel` build sends the RS485 bytes over the
+chip's native USB port, and `panel_sim.py` on your computer answers like the SY-800R
+([ADR-0091](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0091-esp32-s3-as-the-only-firmware-target.md)). One USB cable on the dev kit carries both the console and this port.
+
+1. Build and flash. Do not connect an RS485 converter to this build, and never release it.
+
+   ```bash
+   idf.py -B build/simpanel -D SDKCONFIG=build/simpanel/sdkconfig \
+     -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.dev;sdkconfig.simpanel" build
+   idf.py -B build/simpanel -p <console port> flash
+   ```
+
+2. Start the panel. Type `help` for what you can do to the doors and the panel:
+
+   ```bash
+   python scripts/panel_sim.py
+   ```
+
+3. In a second shell, open the console with `idf.py -B build/simpanel -p <console port> monitor` and type `query 1`. You should see `ok doors=` with a `c` for each closed door.
+
+To run the bench checks against the simulated panel, see [Hardware acceptance](/dokumentation/esp32-hardware-acceptance/#check-with-a-simulated-panel).
+The simulation proves the firmware's logic. It does not prove the converter, the wiring or a lock.
+
+## Read traces
+
+The firmware records what happens to each command, and its log, in PSRAM
+([ADR-0092](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0092-tracing-in-the-esp32-firmware.md)).
+
+| Unit | Records | Sends |
+| --- | --- | --- |
+| Bench mode, no settings | Yes | No |
+| In service, with a collector | Yes | Yes, over OTLP/HTTP |
+| In service, without a collector | No | No |
+
+Type `trace` on the console to see the newest spans. One open makes about seven, such as the journal claim and the unlock. If the backend sends
+a `traceparent`, the spans join its trace, and the response and the door event carry it on.
+
+To send traces, start the collector of [`docs/observability.md`](https://github.com/Open-Locker/Open-Locker/blob/main/docs/observability.md) and commission the unit with
+`python scripts/commission.py --usb --traces`. The collector URL needs `https://`; a development build also accepts `http://`.
+
+If the collector is away, the unit keeps 4096 spans and 4096 log lines, then drops the oldest. If the collector refuses data, for example with `401` or `404`, that data is lost and counted in `trace`. Tracing never delays or stops an unlock.
+Sending from a board to a collector has not been run yet.
+
+## Read a crash report
+
+If a crash, a watchdog or a low supply voltage ended the last run, the log says so at the next start:
+`the last run was ended by ...`.
+
+A development build also logs the reason, the task and the calls, and stores a core dump in flash
+([ADR-0094](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0094-crash-reports-of-the-esp32-firmware.md)). To see the source lines, connect the console port and run this with the build that crashed:
+
+```bash
+idf.py -p <console port> coredump-info
+```
+
+A core dump can contain the Wi-Fi and MQTT passwords, so do not share it. Release builds do not store one.
+
 ## Port to another chip
 
-The firmware runs only on the classic ESP32, and CI builds only for `esp32`. Changing the chip is an architecture
-decision, so it needs an ADR. More memory is not a reason to port: the firmware's
-[limits are its own settings](/dokumentation/esp32/reference/#limits), and the image leaves about 38 % of its slot free.
-See [Choose a chip](/dokumentation/esp32/parts/#choose-a-chip) for the candidates.
+The firmware runs only on the ESP32-S3 ([ADR-0091](https://github.com/Open-Locker/Open-Locker/blob/main/docs/adr/0091-esp32-s3-as-the-only-firmware-target.md)), and the build stops for each other chip. A new chip is an architecture decision, so it needs an ADR. More memory is not a reason to port: the firmware's
+[limits are its own settings](/dokumentation/esp32/reference/#limits).
 
-A test build with ESP-IDF 6.1 and no code changes compiled for both of these targets. Neither has run on a chip, so
-this only shows that the code compiles.
+**Still open for the ESP32-S3:** the [hardware checks](/dokumentation/esp32-hardware-acceptance/) with a real panel, RAM use with TLS, and groups C to H.
 
-| Target | Build | Image size |
-| --- | --- | --- |
-| `esp32s3` | Passes | `0x120000` |
-| `esp32c3` | Passes | `0x140000` |
+Work known for the C3 and C6:
 
-Work known before the firmware could run on another chip:
-
-- **Flash commands:** the docs put the bootloader at `0x1000`. On the S3 and C3 it starts at `0x0`.
 - **Serial port:** `LC_RS485_UART_NUM` defaults to UART 2, which the
   [C3](https://documentation.espressif.com/esp32-c3_datasheet_en.html) and
   [C6](https://documentation.espressif.com/esp32-c6_datasheet_en.html) do not have. The build still passes, so this would
   probably fail only at runtime.
-- **Pins:** the pin ranges in Kconfig and the reset pin check are written for the classic ESP32.
-- **Tooling:** the setup tool looks for a CH9102 USB-serial chip, and CI builds only for `esp32`.
-- **Acceptance:** repeat the [hardware checks](/dokumentation/esp32-hardware-acceptance/), especially RAM use with TLS
-  and all of group H. The RAM figures in these docs apply only to the classic ESP32.
+- **Pins:** the pin ranges in Kconfig and the reset pin check cover only the ESP32-S3.
+- **Acceptance:** repeat the hardware checks, especially RAM use with TLS and all of group H.
 
-If a chip change also needs a larger journal, decide before units ship. A larger journal means fewer flash erases, but
-it needs a new flash layout, which cannot change over the air.
+The flash layout of a new target cannot change over the air, so decide it before units ship.
 
 ## Run a change against a local backend
 

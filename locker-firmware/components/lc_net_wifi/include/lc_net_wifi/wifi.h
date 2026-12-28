@@ -23,7 +23,10 @@ typedef void (*lc_wifi_state_cb)(void *ctx, bool up);
  */
 bool lc_wifi_init(lc_wifi_state_cb callback, void *ctx);
 
-/* Starts the station on an initialised driver. */
+/*
+ * Starts the station on an initialised driver. The network sees it as
+ * `open-locker-` and the last four digits of its MAC address.
+ */
 bool lc_wifi_start_station(const lc_network_settings_t *settings);
 
 /* lc_wifi_init() and lc_wifi_start_station(). */

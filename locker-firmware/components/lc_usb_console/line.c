@@ -201,6 +201,8 @@ lc_console_command_t lc_console_parse(const char *line)
         command.kind = LC_CONSOLE_DIAGNOSTICS;
     } else if (count == 1 && token_is(tokens[0], "self-test")) {
         command.kind = LC_CONSOLE_SELF_TEST;
+    } else if (count == 1 && token_is(tokens[0], "trace")) {
+        command.kind = LC_CONSOLE_TRACE;
     } else if (count == 1 && token_is(tokens[0], "reset-network")) {
         command.kind = LC_CONSOLE_RESET_NETWORK;
     } else if (count == 3 && token_is(tokens[0], "unlock")) {

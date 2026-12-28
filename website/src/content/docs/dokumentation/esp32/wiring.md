@@ -13,7 +13,7 @@ yet, so compare terminal names with the documentation of your own boards.
 
 ```mermaid
 flowchart LR
-    laptop[Laptop] -- USB --> esp[ESP32 D1 mini]
+    laptop[Laptop] -- USB --> esp[ESP32-S3 board]
     button[Reset button] -- "GPIO 4 and GND" --> esp
     esp -- "GPIO 17 to RXD<br/>GPIO 16 to TXD<br/>3V3 to VCC, GND to GND" --> xy[XY-485 converter]
     xy -- "A to A, B to B" --> panel[SY-800R lock panel<br/>board address 1]
@@ -25,7 +25,7 @@ flowchart LR
 
 ## ESP32 to RS485 converter
 
-| ESP32 | XY-485 |
+| ESP32-S3 | XY-485 |
 | --- | --- |
 | GPIO 17 (UART 2 TX) | RXD |
 | GPIO 16 (UART 2 RX) | TXD |
@@ -35,6 +35,9 @@ flowchart LR
 UART 0 carries the USB console and cannot be used for the bus. To use other pins, change
 them with `idf.py menuconfig`, under **Locker RS485 serial line**.
 
+The board has two USB functions. Use the USB-serial port (CH343) for the console and for
+flashing. The native USB port of the chip carries only the simulated panel.
+
 ## Converter to lock panel
 
 1. Connect A of the converter to A of the panel, and B to B.
@@ -42,14 +45,14 @@ them with `idf.py menuconfig`, under **Locker RS485 serial line**.
    in the seller's documentation for the panel.
 
 The firmware talks at 9600 baud, 8N1 by default. The bench panel answers at those settings,
-in about 265 ms against a 1500 ms reply deadline. The
+in about 265 ms against a 1500 ms reply deadline, measured with a classic ESP32. The
 [Reference](/dokumentation/esp32/reference/#serial-line-and-timing) lists every setting.
 
 ## Reset button
 
 Connect a push button from GPIO 4 to GND. The firmware uses the internal pull-up, so you
 need no resistor. To use another pin, change **Locker reset button** in `idf.py menuconfig`.
-The build refuses strapping, flash, input-only, console and RS485 pins.
+The build refuses strapping, USB, flash, PSRAM, console and RS485 pins.
 
 ## Power
 

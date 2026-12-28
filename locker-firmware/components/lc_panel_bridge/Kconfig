@@ -1,0 +1,17 @@
+menu "Locker panel simulator bridge"
+
+    config LC_PANEL_BRIDGE
+        bool "Connect the RS485 UART to a panel simulator over native USB (bench only)"
+        depends on ESP_CONSOLE_SECONDARY_NONE
+        default n
+        help
+            For a board with no lock panel. A second UART takes the far end of
+            the RS485 line inside the chip, with no wires, and its bytes go to
+            scripts/panel_sim.py over the native USB port. The RS485 driver
+            itself is not changed.
+
+            Never connect a converter to a unit with this build: this second
+            UART drives the RS485 RX pin, and so does the converter. Never
+            enable it in a release build.
+
+endmenu

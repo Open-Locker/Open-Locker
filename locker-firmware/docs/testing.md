@@ -369,6 +369,57 @@ Host suite `test_console_protocol`:
 | --- | --- |
 | S6-H14 | A production build has no `configure`, `unlock`, `command` or `reset-network`: the console answers them like any unknown word |
 
+### Chip and board (S7)
+
+Host suite `test_button`, and `scripts/test_commission.py` for S7-H03:
+
+| ID | Test |
+| --- | --- |
+| S7-H01 | The ESP32-S3 pin check refuses every strapping, USB, flash, PSRAM, console, RS485 and missing pin, and no other |
+| S7-H02 | The default RS485 pins are accepted, and a flash or PSRAM pin is refused |
+| S7-H03 | The setup tool finds a CH343 board, and does not take the native USB port of the ESP32-S3 for a console |
+
+### Panel simulator (S8)
+
+`scripts/test_panel_sim.py`, and `scripts/test_hwtest.py` for S8-H05:
+
+| ID | Test |
+| --- | --- |
+| S8-H01 | The simulated panel answers with the frames ADR-0071 captured from the real one |
+| S8-H02 | A jammed door answers an unlock with the failure status and stays closed |
+| S8-H03 | A panel without power, and a request for another board, get no answer |
+| S8-H04 | An open-all request is counted and named as a firmware error |
+| S8-H05 | A record made with a simulated panel is refused by `hwtest.py check` and is not committed |
+
+### Tracing (S9)
+
+`tests/host/test_trace.c`, and the suites of the parts that take the collector's
+address. S9-H20 and S9-H21 are tests of `scripts/commission.py`:
+
+| ID | Behavior |
+| --- | --- |
+| S9-H01 | A `traceparent` is read and written as W3C Trace Context defines it |
+| S9-H02 | A command runs the same with a good, a bad or no `traceparent` |
+| S9-H03 | Responses and events carry a `traceparent` only when there is one, and match their schemas |
+| S9-H04 | One open gives one trace: it continues the backend's, with a span for each step in order |
+| S9-H05 | Tracing changes no unlock and no result: one bus call with the same target, after the claim |
+| S9-H06 | A door event after the command joins its trace; an uncommanded open starts a new one |
+| S9-H07 | A message the broker did not take, a failed command and a failed journal write are marked |
+| S9-H08 | Polls, heartbeats and snapshots make no span |
+| S9-H09 | A full ring loses the oldest entries and counts them |
+| S9-H10 | A trace that is not sampled is passed on and not recorded |
+| S9-H11 | Spans are written as OTLP JSON; a document that does not fit is reported, not cut |
+| S9-H12 | Log lines are written as OTLP JSON with the trace they belong to |
+| S9-H13 | An ESP-IDF log line is read, bounded and reduced to printable ASCII |
+| S9-H14 | Data waits for a collector that is away, and is given up when the collector refuses it |
+| S9-H15 | Commissioning stores a valid collector, keeps a stored one, and removes it on `off` |
+| S9-H16 | A reset removes the collector before the network settings |
+| S9-H17 | The repair of a half-finished reset removes the collector too |
+| S9-H18 | The setup network takes a collector and does not need one |
+| S9-H19 | The console takes a collector in `configure`, and `trace` shows the recorded spans |
+| S9-H20 | `commission.py --traces` asks for the collector, reads its header without echo and never prints it |
+| S9-H21 | The `ol-config` payload with a collector has the layout the device decodes |
+
 ## Hardware acceptance
 
 Everything that needs the real board, converter, panel, lock, Wi-Fi or broker

@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 #include "cJSON.h"
-#include "lc_mqtt_codec/json_writer.h"
+#include "lc_domain/json_writer.h"
 #include "lc_mqtt_codec/codec.h"
 
 /* Shared by the sources of the codec; not part of its interface. */
@@ -25,7 +25,10 @@ const char *lc_codec_get_string(const cJSON *object, const char *key);
 bool lc_codec_get_integer(const cJSON *object, const char *key, double min, double max,
                           uint32_t *out);
 
-/* `{"message_id":...,"timestamp":...` and nothing after it. */
+/* `,"traceparent":...` when the envelope has one. */
+void lc_codec_traceparent(lc_json_writer_t *writer, const lc_mqtt_envelope_t *envelope);
+
+/* `{"message_id":...,"timestamp":...`, the traceparent if any, and nothing after it. */
 void lc_codec_begin_message(lc_json_writer_t *writer, char *out, size_t capacity,
                             const lc_mqtt_envelope_t *envelope);
 

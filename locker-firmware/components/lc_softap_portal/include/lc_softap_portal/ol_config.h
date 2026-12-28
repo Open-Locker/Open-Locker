@@ -16,10 +16,11 @@
  * `ol-config` v1 is a version byte (1) followed by tag-length-value items, one
  * length byte each, no padding:
  *
- *   tag 1 broker URL, tag 2 bootstrap user, tag 3 bootstrap password, tag 4 token
+ *   tag 1 broker URL, tag 2 bootstrap user, tag 3 bootstrap password, tag 4 token,
+ *   tag 5 trace endpoint (optional), tag 6 trace header (optional)
  *
- * Every tag appears exactly once, with a non-empty value that fits its field
- * and holds no NUL byte. Anything else is refused: unknown or repeated tags, a
+ * No tag appears twice, tags 1 to 4 are all there, and each value is not empty,
+ * fits its field and holds no NUL byte. Anything else is refused: unknown or repeated tags, a
  * length past the end, bytes left over, a payload over LC_OL_CONFIG_MAX.
  *
  * Whether the values make sense (an mqtts:// URL, a Wi-Fi password in bounds)
@@ -28,9 +29,10 @@
  */
 
 #define LC_OL_CONFIG_VERSION 1
-/* Version byte, four headers, and the largest value of each field. */
-#define LC_OL_CONFIG_MAX \
-    (1 + 4 * 2 + LC_BROKER_URL_MAX + 3 * LC_CREDENTIAL_MAX)
+/* Version byte, six headers, and the largest value of each field. */
+#define LC_OL_CONFIG_MAX                                                                       \
+    (1 + 6 * 2 + LC_BROKER_URL_MAX + 3 * LC_CREDENTIAL_MAX + LC_TRACE_ENDPOINT_MAX +           \
+     LC_TRACE_HEADER_MAX)
 
 typedef enum {
     LC_OL_CONFIG_REPLY_OK = 0x00,

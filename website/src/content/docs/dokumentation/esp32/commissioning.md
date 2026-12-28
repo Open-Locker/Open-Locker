@@ -116,11 +116,15 @@ it.
 python scripts/commission.py --usb
 ```
 
-The tool finds a board with a CH9102 USB-serial chip. For any other chip, or if it finds none, name
+The tool finds a board with a CH343 USB-serial chip. For any other chip, or if it finds none, name
 the port: `--usb COM3` or `--usb /dev/ttyUSB0`. Close any serial monitor first, or the port is busy.
 
 It asks the same questions, except the setup password. On an enrolled unit it asks only for Wi-Fi
 name, password and broker, and keeps identity, mapping and journal.
+
+Add `--traces` to also enter an OpenTelemetry collector. The unit then sends its
+[traces and logs](/dokumentation/esp32-development/#read-traces) to it. Without a collector, it
+records and sends nothing.
 
 You should see `Settings saved. The device restarts, joins the network and connects to the broker.`
 
@@ -132,6 +136,9 @@ On the locker bank in the admin panel:
 - **Status** in the list shows online.
 - **Config status** shows **Clean (confirmed by client)**: the backend sent the mapping and the unit
   confirmed it.
+
+Your router shows the unit as `open-locker-` and the last four digits of its MAC address, for example
+`open-locker-0fa2`.
 
 Then [verify the bank end to end](/dokumentation/esp32/verify/).
 

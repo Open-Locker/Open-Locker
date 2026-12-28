@@ -18,6 +18,7 @@
 static fake_settings_store_t settings;
 static fake_identity_store_t identity;
 static fake_config_store_t config;
+static fake_trace_store_t trace;
 static fake_outbound_t outbound;
 static fake_system_t device;
 static lc_commission_t commission;
@@ -43,6 +44,7 @@ void setUp(void)
     fake_settings_store_init(&settings);
     fake_identity_store_init(&identity);
     fake_config_store_init(&config);
+    fake_trace_store_init(&trace);
     fake_outbound_init(&outbound);
     memset(&device, 0, sizeof(device));
     reply_count = 0;
@@ -53,6 +55,7 @@ void setUp(void)
         .settings_store = fake_settings_store_port(&settings),
         .identity_store = fake_identity_store_port(&identity),
         .config_store = fake_config_store_port(&config),
+        .trace_store = fake_trace_store_port(&trace),
         .outbound = fake_outbound_port(&outbound),
         .system = fake_system_port(&device),
         .stop_commands = stop_commands,
@@ -326,6 +329,30 @@ void test_ol_config_survives_random_and_mutated_input(void)
     }
 }
 
+void test_S9_H18_the_setup_network_takes_a_collector_and_does_not_need_one(void)
+{
+    uint8_t bytes[LC_OL_CONFIG_MAX];
+    lc_collector_t collector;
+    lc_setup_request_t request;
+
+    lc_collector_init(&collector);
+    TEST_ASSERT_TRUE(collect(&collector, bytes, payload(bytes, 0)));
+    TEST_ASSERT_TRUE(lc_collector_take(&collector, &request));
+    TEST_ASSERT_EQUAL_STRING("", request.trace_endpoint);
+
+    size_t length = add_item(bytes, payload(bytes, 0), 5, "https://collector.example");
+    length = add_item(bytes, length, 6, "Key=S3CRET");
+    TEST_ASSERT_TRUE(collect(&collector, bytes, length));
+    TEST_ASSERT_TRUE(lc_collector_take(&collector, &request));
+    TEST_ASSERT_EQUAL_STRING("https://collector.example", request.trace_endpoint);
+    TEST_ASSERT_EQUAL_STRING("Key=S3CRET", request.trace_header);
+
+    /* Twice is refused, and nothing of the refused payload stays. */
+    length = add_item(bytes, length, 6, "Key=other");
+    TEST_ASSERT_FALSE(collect(&collector, bytes, length));
+    TEST_ASSERT_EQUAL_STRING("", collector.request.trace_header);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -334,5 +361,6 @@ int main(void)
     RUN_TEST(test_S6_H04_no_response_contains_a_submitted_value);
     RUN_TEST(test_the_payload_of_the_laptop_tool_is_accepted);
     RUN_TEST(test_ol_config_survives_random_and_mutated_input);
+    RUN_TEST(test_S9_H18_the_setup_network_takes_a_collector_and_does_not_need_one);
     return UNITY_END();
 }

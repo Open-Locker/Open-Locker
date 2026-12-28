@@ -113,9 +113,12 @@ static void test_a_refused_subscription_is_not_reported(void)
     TEST_ASSERT_EQUAL_INT(0, subscribed_count);
 }
 
-/* In test_softap.c and test_nvs_stores.c. */
 void softap_tests(void);
 void nvs_store_tests(void);
+void otlp_http_tests(void);
+void psram_tests(void);
+void usb_console_tests(void);
+void wifi_tests(void);
 
 void app_main(void)
 {
@@ -126,5 +129,9 @@ void app_main(void)
     RUN_TEST(test_a_refused_subscription_is_not_reported);
     softap_tests();
     nvs_store_tests();
+    otlp_http_tests();
+    psram_tests();
+    usb_console_tests();
+    wifi_tests();
     exit(UNITY_END());
 }

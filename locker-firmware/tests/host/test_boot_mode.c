@@ -8,6 +8,7 @@
 static fake_settings_store_t settings;
 static fake_identity_store_t identity;
 static fake_config_store_t config;
+static fake_trace_store_t trace;
 static lc_boot_ports_t ports;
 
 void setUp(void)
@@ -16,12 +17,14 @@ void setUp(void)
     fake_settings_store_init(&settings);
     fake_identity_store_init(&identity);
     fake_config_store_init(&config);
+    fake_trace_store_init(&trace);
     /* Every start makes a broker session identity; it must not count as an identity. */
     identity.has = true;
     snprintf(identity.identity.client_id, sizeof(identity.identity.client_id), "client-abc");
     ports.settings_store = fake_settings_store_port(&settings);
     ports.identity_store = fake_identity_store_port(&identity);
     ports.config_store = fake_config_store_port(&config);
+    ports.trace_store = fake_trace_store_port(&trace);
 }
 
 void tearDown(void)
@@ -172,6 +175,20 @@ void test_S6_H26_an_empty_identity_with_a_mapping_and_no_settings_leaves_the_map
     TEST_ASSERT_EQUAL_UINT(0, settings.clear_count);
 }
 
+void test_S9_H17_a_half_finished_reset_also_removes_the_collector(void)
+{
+    store_settings();
+    trace.has = true;
+    trace.clear_ok = false;
+    TEST_ASSERT_TRUE(lc_boot_decide(&ports).repair_failed);
+    TEST_ASSERT_TRUE(settings.has);
+
+    trace.clear_ok = true;
+    TEST_ASSERT_FALSE(lc_boot_decide(&ports).repair_failed);
+    TEST_ASSERT_FALSE(trace.has);
+    TEST_ASSERT_FALSE(settings.has);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -180,5 +197,6 @@ int main(void)
     RUN_TEST(test_S6_H24_an_empty_identity_with_settings_finishes_the_wipe_then_decides_the_mode);
     RUN_TEST(test_S6_H26_an_empty_identity_with_a_mapping_and_no_settings_leaves_the_mapping_alone);
     RUN_TEST(test_S6_H27_an_unreadable_identity_wipes_nothing_and_never_opens_setup);
+    RUN_TEST(test_S9_H17_a_half_finished_reset_also_removes_the_collector);
     return UNITY_END();
 }

@@ -2,3 +2,7 @@
 #   idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.dev" build
 # Delete a local sdkconfig first when switching, or the old values stay.
 CONFIG_LC_ALLOW_PLAINTEXT_MQTT=y
+
+# Crash reports (ADR-0094). They hold the stacks of all tasks, so they can hold a
+# password. They stay out of a release until the flash is encrypted (#387).
+CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y

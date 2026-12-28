@@ -10,6 +10,7 @@
 #define KEY_CONFIG "config"
 #define KEY_IDENTITY "identity"
 #define KEY_SETTINGS "settings"
+#define KEY_TRACE "trace"
 /* Bump when a stored structure changes shape; an older record is then not loaded. */
 #define RECORD_VERSION 1u
 
@@ -208,4 +209,30 @@ lc_settings_store_port_t lc_storage_settings_store(void)
 {
     return (lc_settings_store_port_t){
         .ctx = NULL, .load = settings_load, .save = settings_save, .clear = settings_clear};
+}
+
+/* ---- Trace settings ---- */
+
+static bool trace_load(void *ctx, lc_trace_settings_t *out)
+{
+    (void)ctx;
+    return load_record(KEY_TRACE, out, sizeof(*out)) && out->endpoint[0] != '\0';
+}
+
+static bool trace_save(void *ctx, const lc_trace_settings_t *settings)
+{
+    (void)ctx;
+    return save_record(KEY_TRACE, settings, sizeof(*settings));
+}
+
+static bool trace_clear(void *ctx)
+{
+    (void)ctx;
+    return clear_record(KEY_TRACE);
+}
+
+lc_trace_settings_store_port_t lc_storage_trace_store(void)
+{
+    return (lc_trace_settings_store_port_t){
+        .ctx = NULL, .load = trace_load, .save = trace_save, .clear = trace_clear};
 }

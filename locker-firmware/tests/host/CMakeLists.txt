@@ -38,6 +38,7 @@ get_filename_component(LC_REPO_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../../.. ABSOLUT
 add_library(lc_under_test STATIC
   ${LC_COMPONENTS}/lc_domain/config.c
   ${LC_COMPONENTS}/lc_domain/door_detection.c
+  ${LC_COMPONENTS}/lc_domain/trace_context.c
   ${LC_COMPONENTS}/lc_application/app.c
   ${LC_COMPONENTS}/lc_application/handle_command.c
   ${LC_COMPONENTS}/lc_application/open_compartment.c
@@ -51,6 +52,11 @@ add_library(lc_under_test STATIC
   ${LC_COMPONENTS}/lc_mqtt_codec/provisioning.c
   ${LC_COMPONENTS}/lc_mqtt_codec/events.c
   ${LC_COMPONENTS}/lc_journal/journal.c
+  ${LC_COMPONENTS}/lc_trace/ring.c
+  ${LC_COMPONENTS}/lc_trace/tracer.c
+  ${LC_COMPONENTS}/lc_trace/traced_ports.c
+  ${LC_COMPONENTS}/lc_trace/log_record.c
+  ${LC_COMPONENTS}/lc_trace/otlp.c
   ${LC_COMPONENTS}/lc_button/button.c
   ${LC_COMPONENTS}/lc_softap_portal/portal.c
   ${LC_COMPONENTS}/lc_softap_portal/ol_config.c
@@ -72,6 +78,7 @@ target_include_directories(lc_under_test PUBLIC
   ${LC_COMPONENTS}/lc_journal/include
   ${LC_COMPONENTS}/lc_button/include
   ${LC_COMPONENTS}/lc_softap_portal/include
+  ${LC_COMPONENTS}/lc_trace/include
 )
 target_link_libraries(lc_under_test PUBLIC cjson)
 
@@ -173,6 +180,8 @@ lc_host_test(test_boot_mode)
 lc_host_test(test_button)
 lc_host_test(test_softap_portal)
 lc_host_test(test_ol_config)
+# S9: tracing
+lc_host_test(test_trace)
 
 target_link_libraries(test_owner_queue PRIVATE lc_owner_queue)
 

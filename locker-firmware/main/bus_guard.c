@@ -1,6 +1,8 @@
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "runtime.h"
+#include "tracing.h"
 
 static lc_locker_bus_port_t inner;
 static SemaphoreHandle_t lock;
@@ -17,7 +19,9 @@ static bool apply_profile(void *ctx, const lc_hardware_profile_t *profile)
 static lc_unlock_observation_t unlock_compartment(void *ctx, lc_target_t target)
 {
     (void)ctx;
+    const int64_t asked_us = esp_timer_get_time();
     xSemaphoreTake(lock, portMAX_DELAY);
+    tracing_bus_waited(esp_timer_get_time() - asked_us);
     lc_unlock_observation_t observation = inner.unlock_compartment(inner.ctx, target);
     xSemaphoreGive(lock);
     return observation;

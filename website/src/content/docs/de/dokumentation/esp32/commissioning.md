@@ -113,11 +113,15 @@ Das Board einstecken. Ein Production-Build lehnt das ab.
 python scripts/commission.py --usb
 ```
 
-Das Werkzeug findet ein Board mit CH9102-USB-Seriell-Chip. Bei einem anderen Chip oder wenn es keines findet, den Port
+Das Werkzeug findet ein Board mit CH343-USB-Seriell-Chip. Bei einem anderen Chip oder wenn es keines findet, den Port
 angeben: `--usb COM3` oder `--usb /dev/ttyUSB0`. Vorher jeden seriellen Monitor schließen, sonst ist der Port belegt.
 
 Es stellt dieselben Fragen, außer dem Setup-Passwort. Bei einer registrierten Einheit fragt es nur nach WLAN-Name,
 Passwort und Broker und behält Identität, Zuordnung und Journal.
+
+`--traces` fragt zusätzlich nach einem OpenTelemetry-Collector. Die Einheit sendet ihm
+dann ihre [Traces und Logs](/de/dokumentation/esp32-development/#traces-lesen). Ohne Collector zeichnet sie
+nichts auf und sendet nichts.
 
 Es erscheint `Settings saved. The device restarts, joins the network and connects to the broker.`
 
@@ -129,6 +133,9 @@ Beim Schließfachschrank im Admin-Panel:
 - **Status** in der Liste zeigt online.
 - **Konfigurationsstatus** zeigt **Sauber (vom Client bestätigt)**: Das Backend hat die Zuordnung gesendet, und die
   Einheit hat sie bestätigt.
+
+Der Router zeigt die Einheit als `open-locker-` mit den letzten vier Stellen ihrer MAC-Adresse, zum Beispiel
+`open-locker-0fa2`.
 
 Dann den [Schrank End-to-End prüfen](/de/dokumentation/esp32/verify/).
 

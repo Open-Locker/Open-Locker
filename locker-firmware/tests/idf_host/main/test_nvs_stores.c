@@ -124,6 +124,30 @@ static void test_clearing_a_record_that_is_not_there_succeeds(void)
     TEST_ASSERT_TRUE(config.clear(config.ctx));
 }
 
+/* The collector has a record of its own, so an upgrade does not make old settings unreadable. */
+static void test_trace_settings_are_stored_apart_from_the_network_settings(void)
+{
+    const lc_settings_store_port_t network = lc_storage_settings_store();
+    const lc_trace_settings_store_port_t trace = lc_storage_trace_store();
+    lc_network_settings_t settings;
+    lc_trace_settings_t saved;
+    lc_trace_settings_t loaded;
+    fresh();
+    memset(&settings, 0, sizeof(settings));
+    memset(&saved, 0, sizeof(saved));
+    settings.configured = true;
+    snprintf(saved.endpoint, sizeof(saved.endpoint), "https://collector.example");
+
+    TEST_ASSERT_TRUE(network.save(network.ctx, &settings));
+    TEST_ASSERT_FALSE(trace.load(trace.ctx, &loaded));
+    TEST_ASSERT_TRUE(trace.save(trace.ctx, &saved));
+    TEST_ASSERT_TRUE(trace.load(trace.ctx, &loaded));
+    TEST_ASSERT_EQUAL_MEMORY(&saved, &loaded, sizeof(saved));
+    TEST_ASSERT_TRUE(trace.clear(trace.ctx));
+    TEST_ASSERT_FALSE(trace.load(trace.ctx, &loaded));
+    TEST_ASSERT_TRUE(network.load(network.ctx, &settings));
+}
+
 static void test_setup_secrets_load_only_when_all_three_are_there_and_long_enough(void)
 {
     lc_setup_secrets_t secrets;
@@ -161,6 +185,7 @@ void nvs_store_tests(void)
     RUN_TEST(test_an_identity_of_another_size_is_a_failed_load_not_absent);
     RUN_TEST(test_an_identity_of_another_version_is_a_failed_load_not_absent);
     RUN_TEST(test_clearing_a_record_that_is_not_there_succeeds);
+    RUN_TEST(test_trace_settings_are_stored_apart_from_the_network_settings);
     RUN_TEST(test_setup_secrets_load_only_when_all_three_are_there_and_long_enough);
     RUN_TEST(test_erasing_nvs_keeps_the_setup_secrets);
 }

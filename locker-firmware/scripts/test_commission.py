@@ -22,7 +22,7 @@ import re
 import unittest
 from unittest import mock
 
-from commission import UsbLink, broker_address, commission, parse_reply, ssid_from_netsh
+from commission import UsbLink, board_ports, broker_address, commission, parse_reply, ssid_from_netsh
 
 ANSWERS = {
     "ssid": "workshop-network",
@@ -96,7 +96,46 @@ class Device:
 SAVED = {"status": "saved", "enrolled": False, "pending": False, "configured": True}
 
 
+class CollectorPrompt(Device):
+    header = "Key=S3CRET-COLLECTOR-KEY"
+    endpoint = "https://collector.example"
+
+    def ask(self, label, default):
+        return self.endpoint if "Collector" in label else super().ask(label, default)
+
+    def ask_secret(self, label):
+        answer = super().ask_secret(label)
+        return self.header if "Collector" in label else answer
+
+    def run(self, traces=True):
+        return commission(UsbLink(self), self, self, None, lambda host, port: True, traces=traces)
+
+
 class CommissionTest(unittest.TestCase):
+    def test_S9_H20_the_collector_is_asked_for_on_request_and_its_header_is_never_shown(self):
+        device = CollectorPrompt(SAVED)
+        self.assertEqual(device.run(), "saved")
+        sent = json.loads(device.configures[0][len("configure ") :])
+        self.assertEqual(sent, {**ANSWERS, "trace_endpoint": device.endpoint, "trace_header": device.header})
+        self.assertIn(device.endpoint, device.output)
+        self.assertNotIn("S3CRET", device.output)
+
+        device = CollectorPrompt(SAVED)
+        self.assertEqual(device.run(traces=False), "saved")
+        self.assertEqual(json.loads(device.configures[0][len("configure ") :]), ANSWERS)
+
+        device = CollectorPrompt(SAVED)
+        device.endpoint = "off"
+        self.assertEqual(device.run(), "saved")
+        self.assertNotIn("trace_header", json.loads(device.configures[0][len("configure ") :]))
+
+        for endpoint, header in (("collector.example", ""), ("https://c.example", "S3CRET no equals sign")):
+            device = CollectorPrompt(SAVED)
+            device.endpoint, device.header = endpoint, header
+            self.assertEqual(device.run(), "refused")
+            self.assertEqual(device.configures, [])
+            self.assertNotIn("S3CRET", device.output)
+
     def test_S5_H16_secrets_are_read_without_echo_and_never_written_to_disk_or_to_output(self):
         device = Device(SAVED)
         no_disk = AssertionError("the tool must not open a file for writing")
@@ -247,6 +286,17 @@ class CommissionTest(unittest.TestCase):
         self.assertEqual(parse_reply("ok saved"), {"status": "saved"})
         self.assertEqual(parse_reply("error invalid_settings"), {"status": "invalid_settings"})
         self.assertEqual(parse_reply("error"), {"status": "error"})
+
+    def test_S7_H03_the_tool_finds_the_console_port_of_the_board(self):
+        ports = [
+            mock.Mock(device="s3-console", vid=0x1A86, pid=0x55D3),
+            mock.Mock(device="s3-native-usb", vid=0x303A, pid=0x1001),
+            mock.Mock(device="mouse", vid=None, pid=None),
+        ]
+        list_ports = mock.Mock(comports=lambda: ports)
+        modules = {"serial": mock.Mock(), "serial.tools": mock.Mock(list_ports=list_ports)}
+        with mock.patch.dict("sys.modules", modules):
+            self.assertEqual(board_ports(), ["s3-console"])
 
 
 if __name__ == "__main__":

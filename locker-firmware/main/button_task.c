@@ -18,16 +18,20 @@
  */
 
 #ifndef CONFIG_ESP_CONSOLE_UART_TX_GPIO
-#define CONFIG_ESP_CONSOLE_UART_TX_GPIO 1
+#define CONFIG_ESP_CONSOLE_UART_TX_GPIO 43
 #endif
 #ifndef CONFIG_ESP_CONSOLE_UART_RX_GPIO
-#define CONFIG_ESP_CONSOLE_UART_RX_GPIO 3
+#define CONFIG_ESP_CONSOLE_UART_RX_GPIO 44
 #endif
 
 _Static_assert(!LC_BUTTON_PIN_REJECTED(CONFIG_LC_RESET_BUTTON_GPIO, CONFIG_LC_RS485_TX_PIN,
                                        CONFIG_LC_RS485_RX_PIN, CONFIG_ESP_CONSOLE_UART_TX_GPIO,
                                        CONFIG_ESP_CONSOLE_UART_RX_GPIO),
-               "CONFIG_LC_RESET_BUTTON_GPIO is a strapping, flash, input-only, console or RS485 pin");
+               "CONFIG_LC_RESET_BUTTON_GPIO is a pin the chip, the console or the RS485 line uses");
+_Static_assert(!LC_PIN_RESERVED(CONFIG_LC_RS485_TX_PIN) &&
+                   !LC_PIN_RESERVED(CONFIG_LC_RS485_RX_PIN) &&
+                   CONFIG_LC_RS485_TX_PIN != CONFIG_LC_RS485_RX_PIN,
+               "the RS485 pins must differ, and the chip must not use them itself");
 
 #define SAMPLE_PERIOD_MS 20
 #define STACK_SIZE 3072

@@ -59,8 +59,26 @@ jobs:
         uses: espressif/esp-idf-ci-action@v1
         with:
           esp_idf_version: v6.1
+          target: esp32s3
+          path: locker-firmware
+
+      # ADR-0091: the build stops for each other chip, with a message that says why.
+      - name: Check that the build refuses the classic ESP32
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v6.1
           target: esp32
           path: locker-firmware
+          command: (idf.py -B build/refused -D SDKCONFIG=build/refused/sdkconfig reconfigure || true) 2>&1 | grep "runs only on the ESP32-S3"
+
+      # The bench build, which also has the development settings: it must not stop compiling.
+      - name: Build the bench firmware
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v6.1
+          target: esp32s3
+          path: locker-firmware
+          command: idf.py -B build/simpanel -D SDKCONFIG=build/simpanel/sdkconfig -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.dev;sdkconfig.simpanel" build
 
       # The ESP-IDF adapters on the Linux target, against CMock mocks of the SDK. After the firmware
       # build: the mqtt mock takes its header from the firmware's resolved managed_components/.
@@ -72,8 +90,9 @@ jobs:
           path: locker-firmware/tests/idf_host
           command: idf.py --preview build && ./build/idf_host_test.elf
 
-      # The default build is the release configuration: plain MQTT must stay out (ADR-0072).
-      - name: Check plain MQTT is off in the default build
+      # The default build is the release configuration. Plain MQTT (ADR-0072), the panel simulator
+      # and core dumps, which can hold passwords (ADR-0094), must stay out.
+      - name: Check bench settings are off in the default build
         run: |
           test -f sdkconfig
-          ! grep -q '^CONFIG_LC_ALLOW_PLAINTEXT_MQTT=y' sdkconfig
+          if grep -E '^CONFIG_(LC_ALLOW_PLAINTEXT_MQTT|LC_PANEL_BRIDGE|ESP_COREDUMP_ENABLE)=y' sdkconfig; then exit 1; fi

@@ -49,5 +49,5 @@ direct_dependencies:
 - espressif/mqtt
 - espressif/network_provisioning
 manifest_hash: c54cb2ed554ce2ba83bf1b34f97ab99e8cdfd66726dfa0949c4dcb66709430d1
-target: esp32
+target: esp32s3
 version: 3.0.0

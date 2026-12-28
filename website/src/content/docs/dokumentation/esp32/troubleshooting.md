@@ -31,7 +31,7 @@ the log. To read the log, run `idf.py -p COM3 monitor` and restart the unit.
 | `The setup password was not accepted.` | Wrong setup password. Five failed sessions close the network until the next restart | Check the label |
 | `The device refused the settings. Nothing was saved.` | A value failed validation | Check the values, then run the tool again |
 | `esp_prov or its dependencies were not found` | No firmware build in this checkout, or missing Python packages | Build the firmware, then `pip install cryptography protobuf` |
-| `No board found (no CH9102 USB-serial chip).` | The board has another chip, or is not plugged in | Name the port: `--usb COM3` |
+| `No board found (no CH343 USB-serial chip).` | The board has another chip, or is not plugged in | Name the port: `--usb COM3` |
 | `An enrollment is pending on this device ...` | The token was sent, and no answer arrived. The unit [never sends it twice](/dokumentation/esp32/commissioning/#the-token-is-used-once) | Choose **Restart provisioning**, reset the unit, and commission it with the new token |
 | Log: `the backend refused the provisioning token` | The token was used, was replaced, or is older than 24 hours | The same fix |
 | `The broker URL must look like mqtts://host:port` or `error invalid_settings` for `mqtt://` | A release or production build takes `mqtts://` only | Use `mqtts://`, or a [development build](/dokumentation/esp32/flashing/#choose-a-build) |
@@ -46,6 +46,15 @@ the log. To read the log, run `idf.py -p COM3 monitor` and restart the unit.
 | Log: `transport error: tls=...` | The broker's certificate does not chain to a public CA, or its name does not match. Verification cannot be turned off | Use a certificate from a public CA. A private CA has to be added to the build |
 | Log: `the broker refused the connection (code ...)` | Wrong credentials, or the identity was revoked by a provisioning reset | Reset the unit and commission it with a new token |
 | Log: `the broker refused subscription ... (check its ACL)` | The broker's access rules do not allow the topic | Check the [broker setup](/dokumentation/operations/) |
+
+### Traces
+
+| What you see | Cause | Fix |
+| --- | --- | --- |
+| Log: `the collector did not take ... (HTTP status ...)` | The collector is not reachable, or refused the data. Status 0 means no answer. Locks still open | Check the collector's address and header. Enter them again with `commission.py --usb --traces` |
+| Log: `no PSRAM for traces: tracing is off` | The board has no PSRAM, or it failed. Locks still open | Use a board with 8 MB of PSRAM |
+| Log: `the PSRAM is defective and not used: replace the board` | The PSRAM failed its test at the start. Locks still open, but the unit records no traces | Replace the board |
+| `ok trace=off` | No PSRAM, or a unit in service without a collector | See [Read traces](/dokumentation/esp32-development/#read-traces) |
 
 ### Journal
 

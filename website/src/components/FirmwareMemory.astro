@@ -13,7 +13,7 @@ const children = regions(root);
 <firmware-memory data-memory={kind} role="group" aria-label={`${kind === 'ram' ? 'RAM' : 'Flash'} explorer`}>
 	<div class="memory-heading">
 		<h2 title={`Production config · ESP-IDF 6.1 · ${snapshot.commit}`}>
-			{kind === 'ram' ? 'RAM · 520 KiB + 16 KiB RTC' : 'Flash · 4 MiB'}
+			{kind === 'ram' ? 'RAM · 512 KiB + 16 KiB RTC' : 'Flash · 8 MiB'}
 		</h2>
 		{kind === 'flash' && <select data-scenario aria-label="Flash scenario">
 			<option value="fresh">Fresh install</option><option value="ota">After OTA · same-size images</option>

@@ -11,6 +11,8 @@
 #define LC_WIFI_PASSWORD_MIN 8
 #define LC_WIFI_PASSWORD_MAX 64
 #define LC_BROKER_URL_MAX 192
+#define LC_TRACE_ENDPOINT_MAX 192
+#define LC_TRACE_HEADER_MAX 255
 
 typedef struct {
     char client_id[LC_CLIENT_ID_MAX + 1];
@@ -36,6 +38,17 @@ typedef struct {
 } lc_network_settings_t;
 
 /*
+ * Where traces and logs go (ADR-0092). A record of its own: a unit that was set
+ * up before tracing keeps its network settings.
+ */
+typedef struct {
+    /* Base URL of an OTLP/HTTP collector, without /v1/traces. Must start with https://. */
+    char endpoint[LC_TRACE_ENDPOINT_MAX + 1];
+    /* One optional `Name=value` request header, such as an API key. Secret. */
+    char header[LC_TRACE_HEADER_MAX + 1];
+} lc_trace_settings_t;
+
+/*
  * The secrets printed on a unit's label (ADR-0074): the setup network's name,
  * its WPA2 passphrase and the setup password of the Security 2 session. Written
  * once when the unit is flashed; never changed by a reset.
@@ -48,7 +61,7 @@ typedef struct {
     char setup_password[LC_SETUP_PASSWORD_MAX + 1];
 } lc_setup_secrets_t;
 
-/* What an installer submits. The last three fields matter only before enrollment. */
+/* What an installer submits. The bootstrap fields and the token matter only before enrollment. */
 typedef struct {
     char ssid[LC_SSID_MAX + 1];
     char wifi_password[LC_WIFI_PASSWORD_MAX + 1];
@@ -56,7 +69,12 @@ typedef struct {
     char bootstrap_user[LC_CREDENTIAL_MAX + 1];
     char bootstrap_password[LC_CREDENTIAL_MAX + 1];
     char token[LC_CREDENTIAL_MAX + 1];
+    /* Optional. Empty leaves the stored trace settings alone; LC_TRACE_OFF removes them. */
+    char trace_endpoint[LC_TRACE_ENDPOINT_MAX + 1];
+    char trace_header[LC_TRACE_HEADER_MAX + 1];
 } lc_setup_request_t;
+
+#define LC_TRACE_OFF "off"
 
 /* The answer of the backend to a registration. */
 typedef struct {

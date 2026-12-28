@@ -16,8 +16,12 @@ static const item_t ITEMS[] = {
     ITEM(2, bootstrap_user),
     ITEM(3, bootstrap_password),
     ITEM(4, token),
+    ITEM(5, trace_endpoint),
+    ITEM(6, trace_header),
 };
 #define ITEM_COUNT (sizeof(ITEMS) / sizeof(ITEMS[0]))
+/* The first four; a tool without tracing sends no more than these. */
+#define REQUIRED_COUNT 4
 
 void lc_collector_init(lc_collector_t *collector)
 {
@@ -84,6 +88,8 @@ static void wipe_config_fields(lc_setup_request_t *request)
     memset(request->bootstrap_user, 0, sizeof(request->bootstrap_user));
     memset(request->bootstrap_password, 0, sizeof(request->bootstrap_password));
     memset(request->token, 0, sizeof(request->token));
+    memset(request->trace_endpoint, 0, sizeof(request->trace_endpoint));
+    memset(request->trace_header, 0, sizeof(request->trace_header));
 }
 
 bool lc_collector_ol_config(lc_collector_t *collector, const uint8_t *payload, size_t length)
@@ -112,7 +118,7 @@ bool lc_collector_ol_config(lc_collector_t *collector, const uint8_t *payload, s
             at += value_length;
         }
     }
-    for (size_t i = 0; valid && i < ITEM_COUNT; ++i) {
+    for (size_t i = 0; valid && i < REQUIRED_COUNT; ++i) {
         valid = seen[i];
     }
 

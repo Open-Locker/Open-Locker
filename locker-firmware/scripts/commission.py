@@ -55,6 +55,7 @@ from device_secrets import SSID_PREFIX
 SSID_MAX = 32
 WIFI_PASSWORD_MIN = 8
 BROKER_URL_MAX = 192
+TRACE_ENDPOINT_MAX, TRACE_HEADER_MAX, TRACE_OFF = 192, 255, "off"
 CREDENTIAL_MAX = 128
 BROKER_PORTS = {"mqtt": 1883, "mqtts": 8883}
 TCP_TIMEOUT_S = 3
@@ -62,9 +63,11 @@ STEP_COUNT = 5
 PROFILE = pathlib.Path.home() / ".openlocker.json"
 
 # USB: the device refuses longer lines (LC_CONSOLE_LINE_MAX).
-LINE_MAX = 1024
+LINE_MAX = 1536
 CONFIGURE_REPLY_TIMEOUT_S = 20
-CH9102 = (0x1A86, 0x55D4)  # the board's USB-serial chip
+# The USB-serial chip of the board. The board also shows the chip's
+# native USB port (303A:1001); the console is not there, so it is not in this list.
+BOARD_CHIPS = {(0x1A86, 0x55D3): "CH343"}
 
 # Setup network.
 OL_CONFIG_VERSION = 1
@@ -112,7 +115,7 @@ SOFTAP_MESSAGES = {
 }
 
 
-def commission(link, prompt, output, defaults=None, reachable=None):
+def commission(link, prompt, output, defaults=None, reachable=None, traces=False):
     """Returns 'saved', 'refused', 'cancelled', 'connection_lost' or 'no_reply'.
 
     link.prepare(prompt, output)  USB: reads the device status. Setup network: asks for
@@ -128,6 +131,7 @@ def commission(link, prompt, output, defaults=None, reachable=None):
     defaults                      the shown values' defaults (ssid, broker); after a save
                                   they hold the values that were sent
     reachable(host, port)         True when this machine can open a TCP connection there
+    traces                        also ask for the OpenTelemetry collector
     """
     defaults = {} if defaults is None else defaults
     reachable = reachable or tcp_reachable
@@ -148,6 +152,13 @@ def commission(link, prompt, output, defaults=None, reachable=None):
         settings["bootstrap_user"] = prompt.ask("Bootstrap user", None)
         settings["bootstrap_password"] = prompt.ask_secret("Bootstrap password")
         settings["token"] = prompt.ask_secret("One-time provisioning token")
+    if traces:
+        settings["trace_endpoint"] = prompt.ask(f"Collector URL (https://..., or {TRACE_OFF} to remove it)", None)
+        if settings["trace_endpoint"] != TRACE_OFF:
+            header = prompt.ask_secret("Collector header (Name=value, empty for none)")
+            # The device takes no empty value over the setup network.
+            if header:
+                settings["trace_header"] = header
     try:
         check_settings(settings, link.wifi_password_max)
         host, port = broker_address(settings["broker"])
@@ -195,6 +206,11 @@ def check_settings(settings, wifi_password_max):
         raw = settings.get(key, "x").encode("utf8")
         if not raw or len(raw) > CREDENTIAL_MAX or b"\0" in raw:
             raise ValueError(f"The bootstrap user, bootstrap password and token must each be 1 to {CREDENTIAL_MAX} bytes.")
+    endpoint, header = settings.get("trace_endpoint", TRACE_OFF), settings.get("trace_header", "a=b")
+    if endpoint != TRACE_OFF and not (re.fullmatch(r"https?://[!-~]+", endpoint) and len(endpoint) <= TRACE_ENDPOINT_MAX):
+        raise ValueError(f"The collector URL must look like https://host and have at most {TRACE_ENDPOINT_MAX} characters.")
+    if not re.fullmatch(r"[!-<>-~]{1,64}=[ -~]*", header) or len(header) > TRACE_HEADER_MAX:
+        raise ValueError(f"The collector header must look like Name=value and have at most {TRACE_HEADER_MAX} characters.")
 
 
 def broker_address(url):
@@ -239,6 +255,10 @@ def summary(settings):
             ("Bootstrap password", hidden("bootstrap_password")),
             ("Provisioning token", hidden("token")),
         ]
+    if "trace_endpoint" in settings:
+        lines.append(("Collector", settings["trace_endpoint"]))
+    if "trace_header" in settings:
+        lines.append(("Collector header", hidden("trace_header")))
     return "".join(f"  {name + ':':<20}{value}\n" for name, value in lines)
 
 
@@ -355,7 +375,7 @@ def board_ports():
     """The serial ports of plugged-in boards, found by their USB-serial chip."""
     from serial.tools import list_ports  # pyserial
 
-    return [port.device for port in list_ports.comports() if (port.vid, port.pid) == CH9102]
+    return [port.device for port in list_ports.comports() if (port.vid, port.pid) in BOARD_CHIPS]
 
 
 # ---- Setup network ----
@@ -365,7 +385,7 @@ class SessionRefused(Exception):
     """The Security 2 session could not be set up: wrong setup password."""
 
 
-def ol_config_payload(broker, bootstrap_user, bootstrap_password, token):
+def ol_config_payload(broker, bootstrap_user, bootstrap_password, token, trace_endpoint=None, trace_header=None):
     """The `ol-config` v1 payload: version byte, then tag-length-value items.
 
     Mirrors lc_softap_portal/ol_config.c. Raises ValueError for a value the device would refuse.
@@ -375,9 +395,13 @@ def ol_config_payload(broker, bootstrap_user, bootstrap_password, token):
         (2, bootstrap_user, CREDENTIAL_MAX),
         (3, bootstrap_password, CREDENTIAL_MAX),
         (4, token, CREDENTIAL_MAX),
+        (5, trace_endpoint, TRACE_ENDPOINT_MAX),
+        (6, trace_header, TRACE_HEADER_MAX),
     ]
     payload = bytearray([OL_CONFIG_VERSION])
     for tag, value, limit in items:
+        if value is None and tag >= 5:
+            continue  # optional; firmware from before tracing refuses these tags
         raw = value.encode("utf8")
         if not raw or len(raw) > limit or b"\0" in raw:
             raise ValueError(f"field {tag} is empty, too long or holds a NUL")
@@ -407,7 +431,8 @@ class SoftapLink:
 
     def send(self, settings, output):
         payload = ol_config_payload(
-            settings["broker"], settings["bootstrap_user"], settings["bootstrap_password"], settings["token"]
+            settings["broker"], settings["bootstrap_user"], settings["bootstrap_password"], settings["token"],
+            settings.get("trace_endpoint"), settings.get("trace_header"),
         )
         output.write("Join the unit's setup Wi-Fi now (name and password on its label). Waiting for it...\n")
         if not self._wait_for_unit():
@@ -607,7 +632,7 @@ def pick_port(terminal, console):
         return ports[0]
     if ports:
         return terminal.choose("Several boards are plugged in. Which one?", ports)
-    console.write("No board found (no CH9102 USB-serial chip). Plug it in, or name the port: --usb COM3\n", "error")
+    console.write(f"No board found (no {' or '.join(BOARD_CHIPS.values())} USB-serial chip). Plug it in, or name the port: --usb COM3\n", "error")
     return None
 
 
@@ -619,6 +644,7 @@ def main(argv):
     parser.add_argument("--baud", type=int, default=115200, help="USB only")
     parser.add_argument("--esp-prov", default=str(DEFAULT_ESP_PROV), help="setup network only: path to the network_provisioning component's tool/esp_prov (default: the firmware build tree's)")
     parser.add_argument("--address", default=DEFAULT_ADDRESS, help="setup network only: the unit's address on its setup network")
+    parser.add_argument("--traces", action="store_true", help="also ask for the OpenTelemetry collector that gets the unit's traces and logs")
     args = parser.parse_args(argv)
 
     if not sys.stdin.isatty():
@@ -656,7 +682,7 @@ def main(argv):
 
         profile = load_profile()
         defaults = {"ssid": current_ssid() or profile.get("ssid"), "broker": profile.get("broker") or lan_broker()}
-        outcome = commission(link, terminal, console, defaults)
+        outcome = commission(link, terminal, console, defaults, traces=args.traces)
         if outcome == "saved":
             try:
                 save_profile(defaults)

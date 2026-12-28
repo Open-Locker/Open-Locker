@@ -32,6 +32,7 @@ bool lc_storage_load_setup_secrets(lc_setup_secrets_t *out);
 lc_config_store_port_t lc_storage_config_store(void);
 lc_identity_store_port_t lc_storage_identity_store(void);
 lc_settings_store_port_t lc_storage_settings_store(void);
+lc_trace_settings_store_port_t lc_storage_trace_store(void);
 
 /* ---- The journal partition ---- */
 

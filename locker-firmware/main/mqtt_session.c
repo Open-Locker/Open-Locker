@@ -2,10 +2,12 @@
 
 #include "esp_log.h"
 #include "esp_random.h"
+#include "esp_timer.h"
 #include "lc_mqtt_codec/codec.h"
 #include "lc_mqtt_espidf/transport.h"
 #include "lc_net_wifi/wifi.h"
 #include "runtime.h"
+#include "tracing.h"
 
 /*
  * Puts the codec and the MQTT transport together: typed messages out as JSON
@@ -86,6 +88,7 @@ static void on_command_message(void)
         owner_command_discard(slot);
         return;
     }
+    slot->received_us = esp_timer_get_time();
     (void)owner_command_submit(slot);
 }
 
@@ -135,6 +138,14 @@ static lc_mqtt_envelope_t envelope(void)
     return result;
 }
 
+/* For a message that has a span of its own: responses and door events. */
+static lc_mqtt_envelope_t traced_envelope(void)
+{
+    lc_mqtt_envelope_t result = envelope();
+    tracing_stamp(&result);
+    return result;
+}
+
 /* Sends what the last encoder wrote. */
 static lc_publish_id_t publish(lc_topic_t topic, size_t length)
 {
@@ -150,7 +161,7 @@ static lc_publish_id_t publish(lc_topic_t topic, size_t length)
 static lc_publish_id_t out_response(void *ctx, const lc_command_result_t *result)
 {
     (void)ctx;
-    const lc_mqtt_envelope_t stamp = envelope();
+    const lc_mqtt_envelope_t stamp = traced_envelope();
     return publish(LC_TOPIC_RESPONSE,
                    lc_mqtt_encode_response(result, &stamp, encoded, sizeof(encoded)));
 }
@@ -174,7 +185,7 @@ static lc_publish_id_t out_snapshot(void *ctx, const lc_compartment_state_t *sta
 static lc_publish_id_t out_open_detection(void *ctx, const lc_open_detection_t *event)
 {
     (void)ctx;
-    const lc_mqtt_envelope_t stamp = envelope();
+    const lc_mqtt_envelope_t stamp = traced_envelope();
     return publish(LC_TOPIC_EVENT,
                    lc_mqtt_encode_open_detection(event, &stamp, encoded, sizeof(encoded)));
 }
@@ -182,7 +193,7 @@ static lc_publish_id_t out_open_detection(void *ctx, const lc_open_detection_t *
 static lc_publish_id_t out_uncommanded_open(void *ctx, const lc_uncommanded_open_t *event)
 {
     (void)ctx;
-    const lc_mqtt_envelope_t stamp = envelope();
+    const lc_mqtt_envelope_t stamp = traced_envelope();
     return publish(LC_TOPIC_EVENT,
                    lc_mqtt_encode_uncommanded_open(event, &stamp, encoded, sizeof(encoded)));
 }

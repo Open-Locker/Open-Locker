@@ -6,8 +6,8 @@
 
 /* Line assembly and command parsing for the USB console. Pure: no I/O. */
 
-/* Long enough for a command JSON of a few compartments, not for a whole bank. */
-#define LC_CONSOLE_LINE_MAX 1024
+/* Long enough for `configure` with every value at its longest, not for a mapping of a whole bank. */
+#define LC_CONSOLE_LINE_MAX 1536
 /* A partial line with no new byte for this long is abandoned. */
 #define LC_CONSOLE_IDLE_TIMEOUT_MS 10000
 
@@ -55,6 +55,8 @@ typedef enum {
     LC_CONSOLE_STATUS,
     LC_CONSOLE_DIAGNOSTICS,
     LC_CONSOLE_SELF_TEST,
+    /* `trace`: the state of tracing and the newest spans. */
+    LC_CONSOLE_TRACE,
     /* `unlock <board> <address>`: board 1..31, zero-based address 0..254. */
     LC_CONSOLE_UNLOCK,
     /* `query <board>`: board 1..31. */
