@@ -134,6 +134,9 @@ Beim Schließfachschrank im Admin-Panel:
 - **Konfigurationsstatus** zeigt **Sauber (vom Client bestätigt)**: Das Backend hat die Zuordnung gesendet, und die
   Einheit hat sie bestätigt.
 
+Der Router zeigt die Einheit als `open-locker-` mit den letzten vier Stellen ihrer MAC-Adresse, zum Beispiel
+`open-locker-0fa2`.
+
 Dann den [Schrank End-to-End prüfen](/de/dokumentation/esp32/verify/).
 
 ## Das Token gilt einmal

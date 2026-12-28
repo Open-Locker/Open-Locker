@@ -17,6 +17,7 @@ list(APPEND EXTRA_COMPONENT_DIRS
      "${CMAKE_CURRENT_LIST_DIR}/../../components/lc_psram"
      "${CMAKE_CURRENT_LIST_DIR}/mocks/esp_psram"
      "${CMAKE_CURRENT_LIST_DIR}/../../components/lc_usb_console"
+     "${CMAKE_CURRENT_LIST_DIR}/../../components/lc_net_wifi"
      "${CMAKE_CURRENT_LIST_DIR}/mocks/esp_driver_uart"
      "${CMAKE_CURRENT_LIST_DIR}/mocks/protocomm"
      "${CMAKE_CURRENT_LIST_DIR}/mocks/network_provisioning"
@@ -30,4 +31,6 @@ list(APPEND EXTRA_COMPONENT_DIRS
      "$ENV{IDF_PATH}/tools/mocks/tcp_transport/")
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+# The mocked lwip has no Kconfig, but the header of the SNTP helper reads this option.
+idf_build_set_property(COMPILE_DEFINITIONS "CONFIG_LWIP_SNTP_MAX_SERVERS=1" APPEND)
 project(idf_host_test)

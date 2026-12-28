@@ -137,6 +137,9 @@ On the locker bank in the admin panel:
 - **Config status** shows **Clean (confirmed by client)**: the backend sent the mapping and the unit
   confirmed it.
 
+Your router shows the unit as `open-locker-` and the last four digits of its MAC address, for example
+`open-locker-0fa2`.
+
 Then [verify the bank end to end](/dokumentation/esp32/verify/).
 
 ## The token is used once

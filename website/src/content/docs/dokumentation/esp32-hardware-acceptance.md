@@ -478,7 +478,7 @@ Each check starts from a unit with [setup secrets](/dokumentation/esp32/flashing
     nmcli device wifi list
     ```
 
-12. Find the unit's address in your router, then probe the setup port:
+12. Find the unit's address in your router, where its name is `open-locker-` and the end of its MAC address. Then probe the setup port:
 
     ```bash
     nc -zv -w 3 <unit address> 80

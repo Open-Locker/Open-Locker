@@ -1,5 +1,6 @@
 #include "lc_net_wifi/wifi.h"
 
+#include <stdio.h>
 #include <string.h>
 #include <time.h>
 
@@ -11,6 +12,7 @@
 #include "esp_timer.h"
 #include "esp_wifi.h"
 
+#define HOSTNAME "open-locker"
 #define RETRY_FIRST_MS 1000
 #define RETRY_LONGEST_MS 30000
 /* 2023-11-14: any earlier time is a clock that was never set. */
@@ -115,12 +117,35 @@ bool lc_wifi_init(lc_wifi_state_cb callback, void *ctx)
     return true;
 }
 
+/*
+ * The name that a router shows. The end of the MAC address tells two units on
+ * one network apart. A unit without its name still joins the network.
+ */
+static void set_hostname(esp_netif_t *station)
+{
+    char name[sizeof(HOSTNAME "-0fa2")] = HOSTNAME;
+    uint8_t mac[6];
+
+    esp_err_t err = esp_wifi_get_mac(WIFI_IF_STA, mac);
+    if (err == ESP_OK) {
+        snprintf(name, sizeof(name), HOSTNAME "-%02x%02x", mac[4], mac[5]);
+    } else {
+        ESP_LOGW(TAG, "no MAC address for the hostname: %s", esp_err_to_name(err));
+    }
+    err = esp_netif_set_hostname(station, name);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "hostname not set: %s", esp_err_to_name(err));
+        return;
+    }
+    ESP_LOGI(TAG, "hostname %s", name);
+}
+
 bool lc_wifi_start_station(const lc_network_settings_t *settings)
 {
     if (!initialised) {
         return false;
     }
-    esp_netif_create_default_wifi_sta();
+    set_hostname(esp_netif_create_default_wifi_sta());
 
     esp_err_t err = esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, on_wifi_event, NULL);
     if (err == ESP_OK) {

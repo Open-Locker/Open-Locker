@@ -477,7 +477,7 @@ Jede Prüfung beginnt mit einer Einheit mit [Setup-Secrets](/de/dokumentation/es
     nmcli device wifi list
     ```
 
-12. Die Adresse der Einheit im Router nachsehen und den Setup-Port prüfen:
+12. Die Adresse der Einheit im Router nachsehen. Dort heißt sie `open-locker-` mit dem Ende ihrer MAC-Adresse. Dann den Setup-Port prüfen:
 
     ```bash
     nc -zv -w 3 <Adresse der Einheit> 80
