@@ -51,6 +51,7 @@ class ManagerProfileChangeTest extends TestCase
         yield 'manager to manager, several organizations' => [true, 'manager', 'manager'];
         yield 'admin of another organization to manager' => [true, 'manager, admin elsewhere', 'manager'];
         yield 'admin to a person who is also manager elsewhere' => [true, 'admin, manager elsewhere', 'member, manager elsewhere'];
+        yield 'admin of one organization to a manager of both' => [true, 'admin, manager elsewhere', 'manager, manager elsewhere'];
     }
 
     #[DataProvider('refusedChanges')]
