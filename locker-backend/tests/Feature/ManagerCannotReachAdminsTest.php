@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Aggregates\UserRoleAggregate;
-use App\Enums\Role;
 use App\Filament\Resources\CompartmentResource\Pages\ViewCompartment;
 use App\Filament\Resources\CompartmentResource\RelationManagers\UserAccessesRelationManager;
 use App\Filament\Resources\GroupResource\Pages\EditGroup;
@@ -18,6 +16,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use ReflectionMethod;
+use Tests\Support\MakesManagers;
 use Tests\TestCase;
 
 /**
@@ -28,6 +27,7 @@ use Tests\TestCase;
  */
 class ManagerCannotReachAdminsTest extends TestCase
 {
+    use MakesManagers;
     use RefreshDatabase;
 
     private function admin(): User
@@ -36,17 +36,6 @@ class ManagerCannotReachAdminsTest extends TestCase
         $admin->makeAdmin();
 
         return $admin;
-    }
-
-    private function manager(): User
-    {
-        $manager = User::factory()->create();
-        UserRoleAggregate::retrieve(UserRoleAggregate::aggregateUuidFor($manager->id))
-            ->grantRole($manager->id, Role::Manager->value, null, now())
-            ->persist();
-        $manager->flushPermissionCache();
-
-        return $manager;
     }
 
     private function privateOptions(string $relationManager, string $method, mixed $ownerRecord, string $pageClass): array
@@ -64,7 +53,7 @@ class ManagerCannotReachAdminsTest extends TestCase
 
     public function test_a_manager_is_not_offered_an_admin_in_the_compartment_access_picker(): void
     {
-        $manager = $this->manager();
+        $manager = $this->makeManager();
         $targetAdmin = $this->admin();
         $regularUser = User::factory()->create();
         $compartment = Compartment::factory()->create();
@@ -102,7 +91,7 @@ class ManagerCannotReachAdminsTest extends TestCase
 
     public function test_a_manager_is_not_offered_an_admin_in_the_group_members_picker(): void
     {
-        $manager = $this->manager();
+        $manager = $this->makeManager();
         $targetAdmin = $this->admin();
         $regularUser = User::factory()->create();
         $group = Group::factory()->create();
@@ -122,7 +111,7 @@ class ManagerCannotReachAdminsTest extends TestCase
 
     public function test_a_manager_cannot_add_an_admin_to_a_group(): void
     {
-        $manager = $this->manager();
+        $manager = $this->makeManager();
         $targetAdmin = $this->admin();
         $group = Group::factory()->create();
 
@@ -147,7 +136,7 @@ class ManagerCannotReachAdminsTest extends TestCase
 
     public function test_a_manager_can_still_add_a_regular_user_to_a_group(): void
     {
-        $manager = $this->manager();
+        $manager = $this->makeManager();
         $regularUser = User::factory()->create();
         $group = Group::factory()->create();
 

@@ -34,6 +34,7 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PhpMqtt\Client\Facades\MQTT;
+use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionMethod;
 use ReflectionProperty;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -43,7 +44,7 @@ use Tests\TestCase;
 
 /**
  * Crawls every page and every action of the admin panel as the
- * organization admin of B and tries it on a record of organization A
+ * organization admin and as the manager of B, and tries it on a record of organization A
  * (ADR-0067 decision 17). The pages and actions come from the panel
  * registration, so a new page or action is covered without a change here.
  *
@@ -134,11 +135,33 @@ class TenantActionCrawlTest extends TestCase
         $this->organizationB = Organization::query()->create(['name' => 'Stadtwerke', 'slug' => 'stadtwerke']);
 
         $this->actor = User::factory()->withoutOrganization()->create();
-        app(OrganizationMembershipService::class)->addMember($this->organizationB, $this->actor, null, OrganizationRole::Admin);
     }
 
-    public function test_every_page_hides_records_and_tenants_of_another_organization(): void
+    /**
+     * @return iterable<string, array{0: OrganizationRole}>
+     */
+    public static function roles(): iterable
     {
+        yield 'organization admin' => [OrganizationRole::Admin];
+        yield 'manager' => [OrganizationRole::Manager];
+    }
+
+    /**
+     * A manager of B is also a plain member of A, which gives no panel right.
+     */
+    private function actAs(OrganizationRole $role): void
+    {
+        app(OrganizationMembershipService::class)->addMember($this->organizationB, $this->actor, null, $role);
+
+        if ($role === OrganizationRole::Manager) {
+            app(OrganizationMembershipService::class)->addMember($this->organizationA, $this->actor);
+        }
+    }
+
+    #[DataProvider('roles')]
+    public function test_every_page_hides_records_and_tenants_of_another_organization(OrganizationRole $role): void
+    {
+        $this->actAs($role);
         $opened = 0;
 
         foreach ($this->resources() as $resource) {
@@ -181,8 +204,10 @@ class TenantActionCrawlTest extends TestCase
         $this->assertGreaterThan(0, $opened, 'The organization admin opened no page, so the crawl checked nothing.');
     }
 
-    public function test_no_list_action_reaches_a_record_of_another_organization(): void
+    #[DataProvider('roles')]
+    public function test_no_list_action_reaches_a_record_of_another_organization(OrganizationRole $role): void
     {
+        $this->actAs($role);
         $exercised = 0;
 
         foreach ($this->resources() as $resource) {
@@ -213,8 +238,10 @@ class TenantActionCrawlTest extends TestCase
         $this->assertEachKindChangedWithB();
     }
 
-    public function test_no_relation_manager_action_reaches_a_record_of_another_organization(): void
+    #[DataProvider('roles')]
+    public function test_no_relation_manager_action_reaches_a_record_of_another_organization(OrganizationRole $role): void
     {
+        $this->actAs($role);
         $exercised = 0;
 
         foreach ($this->resources() as $resource) {

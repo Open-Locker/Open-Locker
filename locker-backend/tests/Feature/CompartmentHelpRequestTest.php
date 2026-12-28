@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Aggregates\UserRoleAggregate;
-use App\Enums\Role;
 use App\Models\Compartment;
 use App\Models\User;
 use App\Notifications\CompartmentHelpRequestedNotification;
@@ -21,10 +19,12 @@ use Illuminate\Support\Facades\Notification;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\EventSourcing\StoredEvents\Models\EloquentStoredEvent;
+use Tests\Support\MakesManagers;
 use Tests\TestCase;
 
 class CompartmentHelpRequestTest extends TestCase
 {
+    use MakesManagers;
     use RefreshDatabase;
 
     public function test_a_help_request_is_recorded_and_sent_to_the_operators(): void
@@ -288,10 +288,7 @@ class CompartmentHelpRequestTest extends TestCase
         $admin = User::factory()->create();
         $admin->makeAdmin();
 
-        $manager = User::factory()->create();
-        UserRoleAggregate::retrieve(UserRoleAggregate::aggregateUuidFor($manager->id))
-            ->grantRole($manager->id, Role::Manager->value, $admin->id, now())
-            ->persist();
+        $manager = $this->makeManager();
 
         return [$admin->fresh(), $manager->fresh()];
     }

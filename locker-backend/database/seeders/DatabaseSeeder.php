@@ -5,14 +5,12 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use App\Enums\OrganizationRole;
-use App\Enums\Role;
 use App\Models\Compartment;
 use App\Models\CompartmentAccess;
 use App\Models\LockerBank;
 use App\Models\User;
 use App\Services\OrganizationContext;
 use App\Services\OrganizationMembershipService;
-use App\Services\UserAdministrationService;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -42,7 +40,7 @@ class DatabaseSeeder extends Seeder
             'password' => bcrypt('string'),
         ]);
 
-        app(UserAdministrationService::class)->changeRole($admin, $manager, Role::Manager);
+        app(OrganizationMembershipService::class)->changeRole(app(OrganizationContext::class)->require(), $manager, OrganizationRole::Manager);
 
         // Create one Locker Bank
         $lockerBank = LockerBank::factory()->create(['name' => 'Main Locker Bank']);

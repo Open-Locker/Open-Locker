@@ -47,6 +47,7 @@ use PhpMqtt\Client\Facades\MQTT;
 use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionMethod;
 use Tests\Fakes\FakeMqttClient;
+use Tests\Support\MakesManagers;
 use Tests\TestCase;
 
 /**
@@ -55,6 +56,7 @@ use Tests\TestCase;
  */
 class OrganizationPanelScopingTest extends TestCase
 {
+    use MakesManagers;
     use RefreshDatabase;
 
     private Organization $organizationA;
@@ -251,14 +253,9 @@ class OrganizationPanelScopingTest extends TestCase
             ->assertCanNotSeeTableRecords([$userOfA]);
     }
 
-    /**
-     * An installation manager keeps the installation permissions, but the
-     * list in a tenant URL is scoped like for everyone else.
-     */
-    public function test_an_installation_manager_sees_only_members_of_the_tenant(): void
+    public function test_a_manager_sees_only_members_of_the_tenant(): void
     {
-        $manager = User::factory()->create();
-        $this->grantInstallationRole($manager, Role::Manager);
+        $manager = $this->makeManagerOf($this->organizationA);
         $userOfB = $this->memberOf($this->organizationB);
         $userOfA = User::factory()->create();
         $this->actingAs($manager);
@@ -275,7 +272,7 @@ class OrganizationPanelScopingTest extends TestCase
         $this->actingInTenantB();
 
         $this->assertTrue(UserResource::canEdit($userOfB));
-        // Only an installation role deletes an account (ADR-0067 decision 20).
+        // With the mode on, only a platform admin deletes an account (ADR-0067 decision 20).
         $this->assertFalse(UserResource::canDelete($userOfB));
 
         $this->expectException(AuthorizationException::class);
@@ -415,19 +412,19 @@ class OrganizationPanelScopingTest extends TestCase
      * organization. An organization admin must not take over such an
      * account, also when the user is a member of the own organization only.
      */
-    public function test_an_organization_admin_cannot_change_the_account_of_an_installation_manager(): void
+    public function test_an_organization_admin_cannot_change_the_account_of_an_installation_admin(): void
     {
-        $managerOfB = $this->memberOf($this->organizationB);
-        $this->grantInstallationRole($managerOfB, Role::Manager);
+        $installationAdminOfB = $this->memberOf($this->organizationB);
+        $installationAdminOfB->makeAdmin();
         $service = app(UserAdministrationService::class);
         $this->actingInTenantB();
 
-        $this->assertTrue(UserResource::canView($managerOfB));
-        $this->assertFalse(UserResource::canEdit($managerOfB));
-        $this->assertFalse(UserResource::canDelete($managerOfB));
-        $this->assertFalse($service->canManageUser($this->adminB, $managerOfB));
+        $this->assertTrue(UserResource::canView($installationAdminOfB));
+        $this->assertFalse(UserResource::canEdit($installationAdminOfB));
+        $this->assertFalse(UserResource::canDelete($installationAdminOfB));
+        $this->assertFalse($service->canManageUser($this->adminB, $installationAdminOfB));
 
-        Livewire::test(EditUser::class, ['record' => $managerOfB->getKey()])
+        Livewire::test(EditUser::class, ['record' => $installationAdminOfB->getKey()])
             ->assertActionHidden('delete')
             ->assertActionHidden('sendPasswordResetLink')
             ->assertActionHidden('sendVerificationEmail')
@@ -436,15 +433,15 @@ class OrganizationPanelScopingTest extends TestCase
             ->assertForbidden();
 
         foreach ([
-            fn () => $service->deleteUser($this->adminB, $managerOfB),
-            fn () => $service->sendPasswordResetLink($this->adminB, $managerOfB),
-            fn () => $service->sendVerificationEmail($this->adminB, $managerOfB),
+            fn () => $service->deleteUser($this->adminB, $installationAdminOfB),
+            fn () => $service->sendPasswordResetLink($this->adminB, $installationAdminOfB),
+            fn () => $service->sendVerificationEmail($this->adminB, $installationAdminOfB),
         ] as $action) {
             $this->assertThrows($action, AuthorizationException::class);
         }
 
-        $this->assertNotSame('taken-over@example.test', $managerOfB->fresh()?->email);
-        $this->assertNotNull(User::query()->find($managerOfB->id));
+        $this->assertNotSame('taken-over@example.test', $installationAdminOfB->fresh()?->email);
+        $this->assertNotNull(User::query()->find($installationAdminOfB->id));
     }
 
     /**
@@ -482,7 +479,7 @@ class OrganizationPanelScopingTest extends TestCase
             'first_name' => 'Victim',
             'last_name' => 'A',
             'password' => 'irrelevant-password',
-        ], $installationAdmin->id);
+        ], $installationAdmin);
         $this->assertTrue($joined->is($account));
         $compartmentOfA = $this->compartmentIn($this->organizationA);
         app(CompartmentAccessService::class)->grantAccess($joined, $compartmentOfA, actor: $installationAdmin);
@@ -529,10 +526,10 @@ class OrganizationPanelScopingTest extends TestCase
      * does not grant access to a user with an installation role, directly or
      * through a group. The pickers do not offer such a user.
      */
-    public function test_an_organization_admin_cannot_grant_access_to_an_installation_manager(): void
+    public function test_an_organization_admin_cannot_grant_access_to_an_installation_admin(): void
     {
-        $managerOfB = $this->memberOf($this->organizationB);
-        $this->grantInstallationRole($managerOfB, Role::Manager);
+        $installationAdminOfB = $this->memberOf($this->organizationB);
+        $installationAdminOfB->makeAdmin();
         $userOfB = $this->memberOf($this->organizationB);
         $compartmentOfB = $this->compartmentIn($this->organizationB);
         $groupOfB = Group::factory()->create(['organization_id' => $this->organizationB->id]);
@@ -547,30 +544,30 @@ class OrganizationPanelScopingTest extends TestCase
 
         foreach ([$userOptions, $memberOptions] as $options) {
             $this->assertArrayHasKey((string) $userOfB->id, $options);
-            $this->assertArrayNotHasKey((string) $managerOfB->id, $options);
+            $this->assertArrayNotHasKey((string) $installationAdminOfB->id, $options);
         }
 
         $this->assertThrows(
-            fn () => app(CompartmentAccessService::class)->grantAccess($managerOfB, $compartmentOfB, actor: $this->adminB),
+            fn () => app(CompartmentAccessService::class)->grantAccess($installationAdminOfB, $compartmentOfB, actor: $this->adminB),
             AuthorizationException::class,
         );
         $this->assertThrows(
-            fn () => app(GroupAccessService::class)->addUser($groupOfB, $managerOfB, actor: $this->adminB),
+            fn () => app(GroupAccessService::class)->addUser($groupOfB, $installationAdminOfB, actor: $this->adminB),
             AuthorizationException::class,
         );
     }
 
-    public function test_an_installation_admin_still_grants_access_to_an_installation_manager(): void
+    public function test_an_installation_admin_still_grants_access_to_another_installation_admin(): void
     {
-        $managerOfB = $this->memberOf($this->organizationB);
-        $this->grantInstallationRole($managerOfB, Role::Manager);
+        $installationAdminOfB = $this->memberOf($this->organizationB);
+        $installationAdminOfB->makeAdmin();
         $compartmentOfB = $this->compartmentIn($this->organizationB);
         $installationAdmin = User::factory()->create();
         $installationAdmin->makeAdmin();
 
-        app(CompartmentAccessService::class)->grantAccess($managerOfB, $compartmentOfB, actor: $installationAdmin);
+        app(CompartmentAccessService::class)->grantAccess($installationAdminOfB, $compartmentOfB, actor: $installationAdmin);
 
-        $this->assertTrue(app(CompartmentAccessService::class)->hasActiveDirectAccess($managerOfB, $compartmentOfB));
+        $this->assertTrue(app(CompartmentAccessService::class)->hasActiveDirectAccess($installationAdminOfB, $compartmentOfB));
     }
 
     /**
@@ -598,26 +595,26 @@ class OrganizationPanelScopingTest extends TestCase
 
     /**
      * A revoke reduces access, so an organization admin may
-     * revoke the grant of an installation manager in the own organization.
+     * revoke the grant of an installation admin in the own organization.
      * A grant stays refused.
      */
-    public function test_an_organization_admin_revokes_but_does_not_grant_access_of_an_installation_manager(): void
+    public function test_an_organization_admin_revokes_but_does_not_grant_access_of_an_installation_admin(): void
     {
-        $managerOfB = $this->memberOf($this->organizationB);
-        $this->grantInstallationRole($managerOfB, Role::Manager);
+        $installationAdminOfB = $this->memberOf($this->organizationB);
+        $installationAdminOfB->makeAdmin();
         $compartmentOfB = $this->compartmentIn($this->organizationB);
         $otherCompartmentOfB = $this->compartmentIn($this->organizationB);
         $installationAdmin = User::factory()->create();
         $installationAdmin->makeAdmin();
         $access = app(CompartmentAccessService::class);
-        $access->grantAccess($managerOfB, $compartmentOfB, actor: $installationAdmin);
+        $access->grantAccess($installationAdminOfB, $compartmentOfB, actor: $installationAdmin);
         app(OrganizationContext::class)->set($this->organizationB);
 
-        $access->revokeAccess($managerOfB, $compartmentOfB, $this->adminB);
-        $this->assertFalse($access->hasActiveDirectAccess($managerOfB, $compartmentOfB));
+        $access->revokeAccess($installationAdminOfB, $compartmentOfB, $this->adminB);
+        $this->assertFalse($access->hasActiveDirectAccess($installationAdminOfB, $compartmentOfB));
 
         $this->expectException(AuthorizationException::class);
-        $access->grantAccess($managerOfB, $otherCompartmentOfB, actor: $this->adminB);
+        $access->grantAccess($installationAdminOfB, $otherCompartmentOfB, actor: $this->adminB);
     }
 
     /**
@@ -629,46 +626,45 @@ class OrganizationPanelScopingTest extends TestCase
     {
         $plainUser = $this->memberOf($this->organizationB);
         UserRole::query()->create(['user_id' => $plainUser->id, 'role' => Role::User->value, 'granted_at' => now()]);
-        $managerOfB = $this->memberOf($this->organizationB);
-        $this->grantInstallationRole($managerOfB, Role::Manager);
+        $installationAdminOfB = $this->memberOf($this->organizationB);
+        $installationAdminOfB->makeAdmin();
         UserRole::query()->create(['user_id' => $this->adminB->id, 'role' => Role::User->value, 'granted_at' => now()]);
         $this->adminB->flushPermissionCache();
         $this->adminB->unsetRelation('userRoles');
         $groupOfB = Group::factory()->create(['organization_id' => $this->organizationB->id]);
         $this->actingInTenantB();
 
-        $this->assertFalse($plainUser->fresh()?->hasInstallationRole());
         $this->assertTrue(app(UserAdministrationService::class)->canManageAccount($this->adminB, $plainUser));
-        $this->assertFalse(app(UserAdministrationService::class)->canManageUser($this->adminB, $managerOfB));
+        $this->assertFalse(app(UserAdministrationService::class)->canManageUser($this->adminB, $installationAdminOfB));
 
         $options = (new ReflectionMethod(MembersRelationManager::class, 'addableUserOptions'))->invoke(
             Livewire::test(MembersRelationManager::class, ['ownerRecord' => $groupOfB, 'pageClass' => EditGroup::class])->instance(),
         );
         $this->assertArrayHasKey((string) $plainUser->id, $options);
-        $this->assertArrayNotHasKey((string) $managerOfB->id, $options);
+        $this->assertArrayNotHasKey((string) $installationAdminOfB->id, $options);
     }
 
     /**
      * The user page follows the same rule as the service: Revoke is shown for
-     * the grant of an installation manager, Grant is not.
+     * the grant of an installation admin, Grant is not.
      */
-    public function test_the_user_page_offers_revoke_but_not_grant_for_an_installation_manager(): void
+    public function test_the_user_page_offers_revoke_but_not_grant_for_an_installation_admin(): void
     {
-        $managerOfB = $this->memberOf($this->organizationB);
-        $this->grantInstallationRole($managerOfB, Role::Manager);
+        $installationAdminOfB = $this->memberOf($this->organizationB);
+        $installationAdminOfB->makeAdmin();
         $compartmentOfB = $this->compartmentIn($this->organizationB);
         $installationAdmin = User::factory()->create();
         $installationAdmin->makeAdmin();
-        app(CompartmentAccessService::class)->grantAccess($managerOfB, $compartmentOfB, actor: $installationAdmin);
-        $grant = $this->grantOf($managerOfB, $this->organizationB);
+        app(CompartmentAccessService::class)->grantAccess($installationAdminOfB, $compartmentOfB, actor: $installationAdmin);
+        $grant = $this->grantOf($installationAdminOfB, $this->organizationB);
         $this->actingInTenantB();
 
-        Livewire::test(CompartmentAccessesRelationManager::class, ['ownerRecord' => $managerOfB, 'pageClass' => EditUser::class])
+        Livewire::test(CompartmentAccessesRelationManager::class, ['ownerRecord' => $installationAdminOfB, 'pageClass' => EditUser::class])
             ->assertActionHidden(TestAction::make('grantAccess')->table())
             ->assertActionVisible(TestAction::make('revokeAccess')->table($grant))
             ->callAction(TestAction::make('revokeAccess')->table($grant));
 
-        $this->assertFalse(app(CompartmentAccessService::class)->hasActiveDirectAccess($managerOfB, $compartmentOfB));
+        $this->assertFalse(app(CompartmentAccessService::class)->hasActiveDirectAccess($installationAdminOfB, $compartmentOfB));
     }
 
     /**
@@ -724,13 +720,6 @@ class OrganizationPanelScopingTest extends TestCase
     {
         $this->actingAs($this->adminB);
         Filament::setTenant($this->organizationB);
-    }
-
-    private function grantInstallationRole(User $user, Role $role): void
-    {
-        $actor = User::factory()->create();
-        $actor->makeAdmin();
-        app(UserAdministrationService::class)->changeRole($actor, $user, $role);
     }
 
     private function compartmentIn(Organization $organization): Compartment

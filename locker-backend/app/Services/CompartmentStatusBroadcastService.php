@@ -17,9 +17,9 @@ class CompartmentStatusBroadcastService
 
     /**
      * Users who should receive realtime compartment status for this compartment:
-     * active access holders, the admins of its organization, and installation
-     * roles allowed to open compartments. An installation role can open the
-     * compartments of every organization, so it needs no membership here.
+     * active access holders, the admins and managers of its organization, and
+     * platform admins. A platform admin can open the compartments of every
+     * organization, so it needs no membership here.
      *
      * @return list<int>
      */
@@ -30,8 +30,8 @@ class CompartmentStatusBroadcastService
 
     /**
      * Users who should receive the content note of this compartment. The note
-     * is free text of a member, so an installation role gets it only as a
-     * member of the organization (#493).
+     * is free text of a member, so a platform admin gets it only as a member
+     * of the organization (#493).
      *
      * @return list<int>
      */

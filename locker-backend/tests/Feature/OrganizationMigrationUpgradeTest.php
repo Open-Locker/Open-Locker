@@ -38,7 +38,8 @@ use Tests\TestCase;
  * grants across organizations. The upgrade revokes them through events.
  *
  * Each global admin becomes platform admin and admin of the default
- * organization (#485).
+ * organization (#485). Each global manager becomes manager of the default
+ * organization (#491).
  *
  * The test runs outside a transaction, because a later migration uses
  * DROP INDEX CONCURRENTLY. It ends with migrate:fresh, the clean state that
@@ -233,6 +234,8 @@ class OrganizationMigrationUpgradeTest extends TestCase
         $regrantedAdmin = $this->user('regranted@example.com');
         $formerAdmin = $this->user('former@example.com');
         $manager = $this->user('manager@example.com');
+        $adminAndManager = $this->user('both@example.com');
+        $formerManager = $this->user('former-manager@example.com');
         $plainUser = $this->user('plain@example.com');
         $deletedAdmin = $this->user('deleted@example.com');
         $roles = static fn (int $userId): UserRoleAggregate => UserRoleAggregate::retrieve(UserRoleAggregate::aggregateUuidFor($userId));
@@ -248,6 +251,14 @@ class OrganizationMigrationUpgradeTest extends TestCase
             ->revokeRole($formerAdmin, 'admin', $admin, now())
             ->persist();
         $roles($manager)->grantRole($manager, 'manager', $admin, now())->persist();
+        $roles($adminAndManager)
+            ->grantRole($adminAndManager, 'manager', $admin, now())
+            ->grantRole($adminAndManager, 'admin', $admin, now())
+            ->persist();
+        $roles($formerManager)
+            ->grantRole($formerManager, 'manager', $admin, now())
+            ->revokeRole($formerManager, 'manager', $admin, now())
+            ->persist();
         DB::table('users')->where('id', $deletedAdmin)->delete();
 
         // An operator can run first-admin:create before the migrations are
@@ -258,12 +269,12 @@ class OrganizationMigrationUpgradeTest extends TestCase
 
         $live = $this->roleRows();
         $platformAdmins = DB::table('user_roles')->where('role', 'platform_admin')->orderBy('user_id')->pluck('user_id')->all();
-        $this->assertSame([$admin, $regrantedAdmin], $platformAdmins);
+        $this->assertSame([$admin, $regrantedAdmin, $adminAndManager], $platformAdmins);
         $this->assertSame(
-            [$admin => 'admin', $regrantedAdmin => 'admin', $formerAdmin => 'member', $manager => 'member', $plainUser => 'member'],
+            [$admin => 'admin', $regrantedAdmin => 'admin', $formerAdmin => 'member', $manager => 'manager', $adminAndManager => 'admin', $formerManager => 'member', $plainUser => 'member'],
             DB::table('organization_user')->orderBy('user_id')->pluck('role', 'user_id')->all(),
         );
-        foreach ([$admin, $regrantedAdmin] as $userId) {
+        foreach ([$admin, $regrantedAdmin, $adminAndManager] as $userId) {
             $user = User::query()->findOrFail($userId);
             foreach (Permission::cases() as $permission) {
                 $this->assertTrue($user->can($permission->value), $permission->value);
@@ -274,11 +285,13 @@ class OrganizationMigrationUpgradeTest extends TestCase
         $this->assertFirstAdminCommandChangesNothing();
 
         // The deprecated rows stay for a rollback to the previous version.
-        $this->assertSame([$admin, $regrantedAdmin], DB::table('user_roles')->where('role', Role::LEGACY_ADMIN)->orderBy('user_id')->pluck('user_id')->all());
+        $this->assertSame([$admin, $regrantedAdmin, $adminAndManager], DB::table('user_roles')->where('role', Role::LEGACY_ADMIN)->orderBy('user_id')->pluck('user_id')->all());
+        $this->assertSame([$manager, $adminAndManager], DB::table('user_roles')->where('role', Role::LEGACY_MANAGER)->orderBy('user_id')->pluck('user_id')->all());
 
         // A second run records nothing.
         $events = DB::table('stored_events')->count();
         (require database_path('migrations/2026_12_23_000001_make_admins_platform_admins.php'))->up();
+        (require database_path('migrations/2026_12_25_000001_make_managers_organization_managers.php'))->up();
         $this->assertSame($events, DB::table('stored_events')->count());
 
         // Over the live rows, then into empty tables.

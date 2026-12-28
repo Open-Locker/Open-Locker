@@ -84,7 +84,11 @@ class UserResource extends Resource
 
     public static function canEdit(Model $record): bool
     {
-        return $record instanceof User && self::canManageAccount($record);
+        $actor = self::actor();
+
+        return $actor instanceof User
+            && $record instanceof User
+            && app(UserAdministrationService::class)->canChangeProfile($actor, $record);
     }
 
     public static function canDelete(Model $record): bool
@@ -93,11 +97,13 @@ class UserResource extends Resource
     }
 
     /**
-     * Only an installation role deletes accounts (canDeleteAccount()).
+     * Who deletes accounts at all (UserAdministrationService::canDeleteAccounts()).
      */
     public static function canDeleteAny(): bool
     {
-        return self::actor()?->hasPermission(Permission::UsersManage) ?? false;
+        $actor = self::actor();
+
+        return $actor instanceof User && app(UserAdministrationService::class)->canDeleteAccounts($actor);
     }
 
     /**
@@ -194,6 +200,10 @@ class UserResource extends Resource
 
         if (! $isImplied && $tenant instanceof Organization && $user->isAdminOfOrganization((int) $tenant->getKey())) {
             $labels[] = __('Organization admin');
+        }
+
+        if ($tenant instanceof Organization && $user->isManagerOfOrganization((int) $tenant->getKey())) {
+            $labels[] = __('Manager');
         }
 
         return $labels === [] ? [Role::User->label()] : $labels;
@@ -398,8 +408,8 @@ class UserResource extends Resource
     }
 
     /**
-     * Whether the signed-in user may change the account itself: the profile,
-     * the password and the verification.
+     * Whether the signed-in user may send the password reset and the
+     * verification email. canEdit() is the rule for the name and the email.
      */
     public static function canManageAccount(User $record): bool
     {
@@ -418,8 +428,8 @@ class UserResource extends Resource
     }
 
     /**
-     * Whether the panel offers to give and take the admin role of the tenant.
-     * With one organization, the platform role decides it.
+     * Whether the panel offers to give and take the roles of the tenant.
+     * With one organization, "Change role" does it.
      */
     public static function canManageOrganizationRoles(): bool
     {
@@ -441,8 +451,8 @@ class UserResource extends Resource
     }
 
     /**
-     * Whether the actor removes members at all: a platform admin or an admin
-     * of the tenant. An installation manager does not.
+     * Whether the actor removes members at all: a platform admin, or an admin
+     * or manager of the tenant.
      */
     private static function removesMembers(): bool
     {
@@ -450,7 +460,7 @@ class UserResource extends Resource
 
         return $actor instanceof User
             && config('organizations.multi_organization')
-            && ($actor->isAdminOfOrganization(self::tenant()->id) || self::canManageOrganizationRoles());
+            && ($actor->hasPermissionIn(self::tenant()->id, Permission::UsersManage) || self::canManageOrganizationRoles());
     }
 
     public static function tenant(): Organization
@@ -461,32 +471,64 @@ class UserResource extends Resource
     /**
      * The confirmation text of a deletion, a removal or the loss of the
      * organization admin role. When an organization loses its last admin, a
-     * warning names it and says what stops (ADR-0067 decisions 12 and 13).
+     * warning names it and says what stops (ADR-0067 decisions 12 and 13). A
+     * deletion and a removal also warn when nobody gets the alerts any more.
      *
      * @param  iterable<int, Model>  $records
      * @param  Organization|null  $only  The organization that changes; null for
      *                                   a deletion, which reaches all of them.
+     * @param  bool  $staysMember  The users lose only the organization admin role.
      */
-    public static function confirmation(string $text, iterable $records, ?Organization $only = null): Htmlable
+    public static function confirmation(string $text, iterable $records, ?Organization $only = null, bool $staysMember = false): Htmlable
     {
         $users = collect($records)->filter(fn (Model $record): bool => $record instanceof User);
         // A deletion can name other organizations. Name them only when the
         // actor may delete every user, so the text never shows an organization
         // outside the rights of the actor (decision 17).
         $mayName = $only !== null || $users->every(fn (User $user): bool => self::canDeleteAccount($user));
-        $organizations = $mayName ? app(UserAdministrationService::class)->organizationsLeftWithoutAdmin($users, $only) : [];
+        $administration = app(UserAdministrationService::class);
+        $organizations = $mayName ? $administration->organizationsLeftWithoutAdmin($users, $only) : [];
+        $withoutAlerts = $mayName && ! $staysMember ? $administration->organizationsLeftWithoutAlertRecipient($users, $only) : [];
 
-        if ($organizations === []) {
-            return new HtmlString(e($text));
-        }
-
-        $warning = trans_choice(
-            '{1} :organizations will have no organization admin after this. Help requests and locker alerts then go only to platform administrators and managers who are members of this organization. Without such a member, nobody gets them.|[2,*] :organizations will have no organization admin after this. Help requests and locker alerts then go only to platform administrators and managers who are members of these organizations. Without such a member, nobody gets them.',
+        $adminWarning = $organizations === [] ? null : trans_choice(
+            '{1} :organizations will have no organization admin after this. Help requests and locker alerts then go only to the managers of this organization and to platform administrators who are members of it. Without such a person, nobody gets them.|[2,*] :organizations will have no organization admin after this. Help requests and locker alerts then go only to the managers of these organizations and to platform administrators who are members of them. Without such a person, nobody gets them.',
             count($organizations),
             ['organizations' => implode(', ', $organizations)],
         );
 
-        return new HtmlString(e($text).'<br><br><strong>'.e($warning).'</strong>');
+        return self::textWithWarnings($text, $adminWarning, self::alertWarning($withoutAlerts));
+    }
+
+    /**
+     * The confirmation text of the loss of the manager role, with a warning
+     * when the organization then has nobody who gets its alerts.
+     */
+    public static function managerLossConfirmation(string $text, User $record): Htmlable
+    {
+        $isLast = app(UserAdministrationService::class)->isLastAlertRecipient($record, self::tenant());
+
+        return self::textWithWarnings($text, self::alertWarning($isLast ? [self::tenant()->name] : []));
+    }
+
+    /**
+     * @param  list<string>  $organizations  The names of the organizations with nobody left who gets the alerts.
+     */
+    public static function alertWarning(array $organizations): ?string
+    {
+        return $organizations === []
+            ? null
+            : (string) __('After this, nobody gets the help requests and locker alerts of :organization.', ['organization' => implode(', ', $organizations)]);
+    }
+
+    private static function textWithWarnings(string $text, ?string ...$warnings): Htmlable
+    {
+        $html = e($text);
+
+        foreach (array_filter($warnings) as $warning) {
+            $html .= '<br><br><strong>'.e($warning).'</strong>';
+        }
+
+        return new HtmlString($html);
     }
 
     private static function actor(): ?User

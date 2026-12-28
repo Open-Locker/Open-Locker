@@ -24,6 +24,7 @@ class LockerProvisioningService
 
     public function __construct(
         private readonly MqttUserService $mqttUserService,
+        private readonly AuthorizedChange $authorizedChange,
     ) {}
 
     /**
@@ -33,39 +34,46 @@ class LockerProvisioningService
      */
     public function restart(LockerBank $lockerBank, User $actor): string
     {
-        throw_unless(
-            $actor->can(Permission::LockerBankConfigure->value, $lockerBank),
-            AuthorizationException::class,
-            'You are not allowed to restart locker bank provisioning.',
-        );
-
         $issuedAt = CarbonImmutable::now();
 
-        $token = DB::transaction(function () use ($lockerBank, $actor, $issuedAt): string {
-            $lockedLockerBank = LockerBank::query()
-                ->whereKey($lockerBank->getKey())
-                ->lockForUpdate()
-                ->firstOrFail();
+        $ensureCanRestart = function () use ($actor, $lockerBank): void {
+            throw_unless(
+                $actor->can(Permission::LockerBankConfigure->value, $lockerBank),
+                AuthorizationException::class,
+                'You are not allowed to restart locker bank provisioning.',
+            );
+        };
 
-            $token = Str::random(64);
-            $generation = (string) Str::uuid();
-            $tokenHmac = $this->hashToken($token);
+        $token = $this->authorizedChange->run(
+            $actor,
+            [],
+            authorize: $ensureCanRestart,
+            change: function () use ($lockerBank, $actor, $issuedAt): string {
+                $lockedLockerBank = LockerBank::query()
+                    ->whereKey($lockerBank->getKey())
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-            LockerBankAggregate::retrieve((string) $lockedLockerBank->id)
-                ->resetProvisioning($actor->id, $issuedAt)
-                ->issueProvisioningToken(
-                    $tokenHmac,
-                    $generation,
-                    $actor->id,
-                    $issuedAt,
-                    (int) $lockedLockerBank->organization_id,
-                )
-                ->persist();
+                $token = Str::random(64);
+                $generation = (string) Str::uuid();
+                $tokenHmac = $this->hashToken($token);
 
-            $this->mqttUserService->revokeForLockerBank((string) $lockedLockerBank->id);
+                LockerBankAggregate::retrieve((string) $lockedLockerBank->id)
+                    ->resetProvisioning($actor->id, $issuedAt)
+                    ->issueProvisioningToken(
+                        $tokenHmac,
+                        $generation,
+                        $actor->id,
+                        $issuedAt,
+                        (int) $lockedLockerBank->organization_id,
+                    )
+                    ->persist();
 
-            return $token;
-        });
+                $this->mqttUserService->revokeForLockerBank((string) $lockedLockerBank->id);
+
+                return $token;
+            },
+        );
 
         Log::info('Locker bank provisioning restarted.', [
             'locker_bank_id' => $lockerBank->id,

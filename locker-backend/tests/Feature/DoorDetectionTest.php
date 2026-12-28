@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Aggregates\UserRoleAggregate;
 use App\Enums\CompartmentOpenRequestStatus;
-use App\Enums\Role;
 use App\Models\Compartment;
 use App\Models\CompartmentOpenRequest;
 use App\Models\LockerBank;
@@ -24,6 +22,7 @@ use App\StorableEvents\DeviceEventReceived;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Spatie\EventSourcing\StoredEvents\Models\EloquentStoredEvent;
+use Tests\Support\MakesManagers;
 use Tests\TestCase;
 
 /**
@@ -31,6 +30,7 @@ use Tests\TestCase;
  */
 class DoorDetectionTest extends TestCase
 {
+    use MakesManagers;
     use RefreshDatabase;
 
     private LockerBank $lockerBank;
@@ -421,10 +421,7 @@ class DoorDetectionTest extends TestCase
         $admin = User::factory()->create();
         $admin->makeAdmin();
 
-        $manager = User::factory()->create();
-        UserRoleAggregate::retrieve(UserRoleAggregate::aggregateUuidFor($manager->id))
-            ->grantRole($manager->id, Role::Manager->value, $admin->id, now())
-            ->persist();
+        $manager = $this->makeManager();
 
         return [$admin->fresh(), $manager->fresh()];
     }

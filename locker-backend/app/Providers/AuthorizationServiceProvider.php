@@ -22,8 +22,8 @@ use Illuminate\Support\ServiceProvider;
  * - `platform_admin` is the super-role: it passes every check unconditionally, so
  *   "platform admin is a strict superset" holds independent of static catalog bindings.
  * - Any ability that is a Permission enum value resolves to `$user->hasPermission()`.
- * - ADR-0067 decision 10: an organization admin also holds the permissions of
- *   {@see OrganizationRole::Admin} inside its own organization. The
+ * - ADR-0067 decision 10: an organization admin or manager also holds the
+ *   permissions of the {@see OrganizationRole} inside its own organization. The
  *   organization is the one of the resource when one is passed, else the one
  *   the admin panel set (decision 11), else none.
  * - Other abilities fall through (return null) to normal Gates/Policies.
@@ -50,13 +50,13 @@ class AuthorizationServiceProvider extends ServiceProvider
                 return true;
             }
 
-            if (! in_array($permission, OrganizationRole::Admin->permissions(), true)) {
+            if ($permission->isInstallationScoped()) {
                 return false;
             }
 
             $organizationId = $this->organizationIdFor($arguments);
 
-            return $organizationId !== null && $user->isAdminOfOrganization($organizationId);
+            return $organizationId !== null && $user->hasPermissionIn($organizationId, $permission);
         });
     }
 

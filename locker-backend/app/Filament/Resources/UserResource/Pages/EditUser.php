@@ -9,12 +9,13 @@ use App\Enums\Permission;
 use App\Enums\Role;
 use App\Filament\Resources\UserResource;
 use App\Models\User;
-use App\Services\AuthService;
 use App\Services\UserAdministrationService;
 use Filament\Actions;
 use Filament\Forms\Components\Radio;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Enums\Width;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
@@ -57,7 +58,8 @@ class EditUser extends EditRecord
     {
         abort_unless($record instanceof User, 404);
 
-        return app(AuthService::class)->updateProfile(
+        return app(UserAdministrationService::class)->updateProfile(
+            self::currentUser(),
             $record,
             (string) $data['first_name'],
             (string) $data['last_name'],
@@ -145,20 +147,27 @@ class EditUser extends EditRecord
                     ->icon('heroicon-o-identification')
                     ->modalHeading(__('Change user role'))
                     ->fillForm(fn (User $record): array => [
-                        'role' => self::currentRole($record)->value,
+                        'role' => self::currentRole($record),
                     ])
                     ->form([
                         Radio::make('role')
                             ->label(__('Role'))
                             ->required()
-                            ->options(self::roleOptions()),
+                            ->live()
+                            ->options(fn (User $record): array => self::roleOptions($record))
+                            ->helperText(fn (User $record): ?string => self::currentRole($record) === null
+                                ? (string) __('This person is an organization admin. The roles User and Manager take that role away.')
+                                : null),
+                        TextEntry::make('alertWarning')
+                            ->hiddenLabel()
+                            ->color('danger')
+                            ->state(fn (User $record, Get $get): ?string => self::roleChangeWarning($record, $get('role')))
+                            ->visible(fn (User $record, Get $get): bool => self::roleChangeWarning($record, $get('role')) !== null),
                     ])
                     ->action(function (User $record, array $data): void {
-                        $changed = app(UserAdministrationService::class)->changeRole(
-                            actor: self::currentUser(),
-                            target: $record,
-                            role: Role::from($data['role']),
-                        );
+                        [$role, $roleInDefault] = self::rolesOf($data['role']);
+
+                        $changed = app(UserAdministrationService::class)->changeRole(self::currentUser(), $record, $role, $roleInDefault);
 
                         if (! $changed) {
                             Notification::make()
@@ -176,6 +185,22 @@ class EditUser extends EditRecord
                             ->success()
                             ->send();
                     }),
+                self::organizationRoleAction('makeManager', OrganizationRole::Manager)
+                    ->label(__('Make manager'))
+                    ->icon('heroicon-o-user-plus')
+                    ->visible(fn (User $record): bool => UserResource::canManageOrganizationRoles() && self::isMember($record)
+                        && ! $record->isManagerOfOrganization(UserResource::tenant()->id)
+                        && ! $record->isAdminOfOrganization(UserResource::tenant()->id))
+                    ->modalDescription(fn (User $record): string => __(':name can then manage the users and groups of :organization and open its compartments.', ['name' => $record->fullName(), 'organization' => UserResource::tenant()->name])),
+                self::organizationRoleAction('removeManager', OrganizationRole::Member)
+                    ->label(__('Remove manager role'))
+                    ->icon('heroicon-o-user-minus')
+                    ->color('danger')
+                    ->visible(fn (User $record): bool => UserResource::canManageOrganizationRoles() && $record->isManagerOfOrganization(UserResource::tenant()->id))
+                    ->modalDescription(fn (User $record): Htmlable => UserResource::managerLossConfirmation(
+                        __(':name stays a member of :organization.', ['name' => $record->fullName(), 'organization' => UserResource::tenant()->name]),
+                        $record,
+                    )),
                 self::organizationRoleAction('makeOrganizationAdmin', OrganizationRole::Admin)
                     ->label(__('Make organization admin'))
                     ->icon('heroicon-o-shield-check')
@@ -190,6 +215,7 @@ class EditUser extends EditRecord
                         __(':name stays a member of :organization.', ['name' => $record->fullName(), 'organization' => UserResource::tenant()->name]),
                         [$record],
                         UserResource::tenant(),
+                        staysMember: true,
                     )),
             ])
                 ->label(__('Actions'))
@@ -263,34 +289,60 @@ class EditUser extends EditRecord
     }
 
     /**
-     * The user's effective single role for the picker; admin wins over
-     * manager for users that still hold both from the old multi-role UI.
+     * The user's effective single role for the picker. With one organization,
+     * the picker also offers the manager role of that organization. It has no
+     * option for an organization admin. For such a user, no role is selected,
+     * so an unchanged save does not take the admin role away.
      */
-    private static function currentRole(User $record): Role
+    private static function currentRole(User $record): ?string
     {
-        if ($record->isPlatformAdmin()) {
-            return Role::PlatformAdmin;
-        }
+        $isSingleOrganization = ! config('organizations.multi_organization');
 
-        if ($record->hasRole(Role::Manager->value)) {
-            return Role::Manager;
-        }
-
-        return Role::User;
+        return match (true) {
+            $record->isPlatformAdmin() => Role::PlatformAdmin->value,
+            $isSingleOrganization && $record->isManagerOfOrganization(UserResource::tenant()->id) => OrganizationRole::Manager->value,
+            $isSingleOrganization && $record->isAdminOfOrganization(UserResource::tenant()->id) => null,
+            default => Role::User->value,
+        };
     }
 
     /**
+     * The platform role and the role in the default organization that an
+     * option of the picker stands for.
+     *
+     * @return array{Role, OrganizationRole}
+     */
+    private static function rolesOf(string $option): array
+    {
+        return $option === OrganizationRole::Manager->value
+            ? [Role::User, OrganizationRole::Manager]
+            : [Role::from($option), OrganizationRole::Member];
+    }
+
+    /**
+     * The dialog renders this before it validates the option.
+     */
+    private static function roleChangeWarning(User $record, ?string $option): ?string
+    {
+        return $option === null || ! array_key_exists($option, self::roleOptions($record))
+            ? null
+            : UserResource::alertWarning(app(UserAdministrationService::class)->organizationsLeftWithoutAlertRecipientByRole($record, ...self::rolesOf($option)));
+    }
+
+    /**
+     * The manager role is a role in the organization, so only a member can get it.
+     *
      * @return array<string, string>
      */
-    private static function roleOptions(): array
+    private static function roleOptions(User $record): array
     {
-        $options = [];
+        $offersManager = ! config('organizations.multi_organization') && self::isMember($record);
 
-        foreach (Role::cases() as $role) {
-            $options[$role->value] = $role->label();
-        }
-
-        return $options;
+        return [
+            Role::User->value => Role::User->label(),
+            ...($offersManager ? [OrganizationRole::Manager->value => (string) __('Manager')] : []),
+            Role::PlatformAdmin->value => Role::PlatformAdmin->label(),
+        ];
     }
 
     private static function currentUserCanManageRoles(): bool

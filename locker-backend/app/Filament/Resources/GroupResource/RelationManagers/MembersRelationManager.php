@@ -6,6 +6,7 @@ namespace App\Filament\Resources\GroupResource\RelationManagers;
 
 use App\Enums\Permission;
 use App\Filament\Support\AccessPickerOptions;
+use App\Filament\Support\TenantScope;
 use App\Models\Group;
 use App\Models\User;
 use App\Services\GroupAccessService;
@@ -97,7 +98,7 @@ class MembersRelationManager extends RelationManager
                     ->color('danger')
                     ->icon('heroicon-m-user-minus')
                     ->visible(fn (User $record): bool => $this->currentUserCanManageGroups()
-                        && (Filament::auth()->user()?->mayActOnAdminAccountOf($record, reducesAccess: true) ?? false))
+                        && (Filament::auth()->user()?->mayActOnAdminAccountOf($record, reducesAccessIn: TenantScope::organizationId()) ?? false))
                     ->requiresConfirmation()
                     ->action(function (User $record): void {
                         /** @var Group $group */
