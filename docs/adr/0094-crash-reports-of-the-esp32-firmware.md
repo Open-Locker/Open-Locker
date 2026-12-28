@@ -59,15 +59,19 @@ of Wi-Fi, MQTT and updates.
 
 ### Positive
 
-- The reason for a restart is in the log and at the collector.
+- The reason for a restart is in the log. A unit with a collector also sends it.
 
 ### Negative
 
 - 128 KiB of flash. A development build uses a few KiB more internal RAM.
+- Until #387, a release build logs only the type of the restart, not the place in
+  the code.
 
 ### Risks
 
 - A crash before ESP-IDF has prepared the partition leaves no core dump.
+- The collector is not a complete record of restarts. A unit in bench mode sends
+  nothing, and a full log ring drops its oldest lines (ADR-0092).
 
 ## Rollout / Migration
 

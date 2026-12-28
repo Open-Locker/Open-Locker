@@ -48,9 +48,11 @@ after each command:
 
 ### Alternative A: Compact on an idle tick when the index is almost full
 
-- Pros: no more RAM.
-- Cons: 279 compactions instead of 148 for the same commands.
-- Why not chosen: it keeps the unlock fast, but wears the flash faster.
+- Pros: needs no additional RAM.
+- Cons: a compaction still leaves room for only 32 new commands, so a longer
+  burst can still be refused. The 5000 commands need 279 compactions, not 24.
+- Why not chosen: it does not help in a burst. The larger index costs 8960 bytes,
+  which HW-C9 must confirm.
 
 ### Alternative B: A larger journal partition
 
@@ -81,6 +83,9 @@ after each command:
 - A firmware with the old index reads more than 288 transactions as a corrupt
   journal and refuses all commands. A unit must not go back to such a firmware
   without erasing the journal.
+- The erase also forgets which commands were executed, so a late duplicate would
+  open a door again. Before the erase, make sure that no command waits in the
+  backend queue or at the broker.
 - Internal RAM with Wi-Fi and TLS is not measured with this index.
 
 ## Rollout / Migration

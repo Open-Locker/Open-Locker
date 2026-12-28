@@ -38,8 +38,9 @@ ignores `traceparent` and keeps its log on the USB console.
    priority sends them. When a ring is full, the oldest entry is lost and
    counted. No task waits for the collector. The ports and counters of the
    tracer stay in internal RAM, so an unlock follows no pointer in PSRAM.
-5. Tracing is off on a unit without a working PSRAM, and on a unit without a collector.
-   A unit in bench mode records but sends nothing. The console command `trace`
+5. Tracing is off on a unit without a working PSRAM. A unit in service also
+   needs a collector: without one it records nothing. A unit in bench mode needs
+   no collector: it records and never sends. The console command `trace`
    shows the newest spans.
 6. The installer enters the collector URL and one optional header at
    commissioning. The setup network carries them as two new optional items of
@@ -86,7 +87,7 @@ writer.
 - Pros: one record.
 - Cons: the record changes its size, so each unit loses its settings after an
   upgrade.
-- Why not chosen: it takes deployed units off the network.
+- Why not chosen: an upgrade would take units off the network.
 
 ## Consequences
 
@@ -100,17 +101,26 @@ writer.
 - A second TLS connection while data is sent.
 - About 4.2 MiB of PSRAM. The queued commands take 1 KiB more internal RAM.
 - An older firmware refuses an `ol-config` with a collector.
+- The collector overlay of this repository serves plain HTTP. A release build
+  needs HTTPS in front of it.
 
 ### Risks
 
 - The header is a secret in NVS. NVS is not encrypted before #387.
+- With an `http://` collector, a development build sends the header without
+  encryption. Use only a test key there.
 - A wrong collector URL or header loses data. `trace` shows the count.
 - Log lines can hold the name of the Wi-Fi network.
 
 ## Rollout / Migration
 
-Nothing changes for a unit without a collector. To add one, run
-`commission.py --traces` again. The enrollment stays.
+Nothing changes for a unit without a collector. How to add one to an enrolled
+unit depends on the build:
+
+- Development build: run `commission.py --usb --traces`. The enrollment stays.
+- Release build: reset the unit, then run `commission.py --softap --traces` with a
+  new token. The setup network opens only after a reset
+  ([ADR-0074](0074-esp32-softap-provisioning.md)).
 
 ## Confirmation
 
