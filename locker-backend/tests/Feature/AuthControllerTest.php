@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\URL;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class AuthControllerTest extends TestCase
@@ -279,6 +280,38 @@ class AuthControllerTest extends TestCase
         $this->assertSame('new@example.com', $changed->email);
         $this->assertFalse($changed->hasVerifiedEmail());
         Notification::assertSentTo($user, WebVerifyEmailNotification::class);
+    }
+
+    /**
+     * The tests above run on one connection, so they do not see the waiting.
+     * Each of the two changes must lock the account before it saves, and keep
+     * the lock in a transaction.
+     */
+    #[TestWith(['verification'])]
+    #[TestWith(['profile change'])]
+    public function test_a_verification_and_a_profile_change_lock_the_account_before_they_save(string $change): void
+    {
+        Notification::fake();
+        $user = User::factory()->unverified()->create();
+        $service = app(AuthService::class);
+        $outside = DB::transactionLevel();
+        $steps = [];
+        DB::listen(function (QueryExecuted $query) use (&$steps, $outside): void {
+            $step = match (true) {
+                str_contains($query->sql, 'from "users"') && str_ends_with($query->sql, 'for no key update') => 'lock',
+                str_starts_with($query->sql, 'update "users"') => 'save',
+                default => null,
+            };
+            if ($step !== null) {
+                $steps[] = DB::transactionLevel() > $outside ? $step : "$step outside a transaction";
+            }
+        });
+
+        $change === 'verification'
+            ? $service->markEmailAsVerified($user)
+            : $service->updateProfile($user, 'New', 'Name', 'new@example.com');
+
+        $this->assertSame(['lock', 'save'], $steps);
     }
 
     public function test_send_verification_email()
