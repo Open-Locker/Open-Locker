@@ -135,7 +135,8 @@ on SNTP time.
 ## Supersedes / Superseded By
 
 - Supersedes: none
-- Superseded by: none
+- Superseded by: [ADR-0093](0093-larger-index-of-the-esp32-command-journal.md)
+  in part (the size of the index)
 
 ## References
 
