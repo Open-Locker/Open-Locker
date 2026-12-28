@@ -7,19 +7,13 @@ namespace Tests\Feature;
 use App\Enums\OrganizationRole;
 use App\Enums\Role;
 use App\Exceptions\OrganizationMismatchException;
-use App\Filament\Resources\GroupResource;
-use App\Filament\Resources\GroupResource\Pages\EditGroup;
-use App\Filament\Resources\GroupResource\RelationManagers\MembersRelationManager;
-use App\Filament\Resources\UserResource;
-use App\Filament\Resources\UserResource\Pages\EditUser;
-use App\Filament\Resources\UserResource\Pages\ListUsers;
-use App\Filament\Resources\UserResource\RelationManagers\CompartmentAccessesRelationManager;
 use App\Models\Compartment;
 use App\Models\CompartmentAccess;
 use App\Models\Group;
 use App\Models\LockerBank;
 use App\Models\Organization;
 use App\Models\User;
+use App\Models\UserGroupCompartmentAccess;
 use App\Notifications\Auth\WebResetPasswordNotification;
 use App\Notifications\Auth\WebVerifyEmailNotification;
 use App\Services\CompartmentAccessService;
@@ -28,200 +22,205 @@ use App\Services\OrganizationContext;
 use App\Services\OrganizationMembershipService;
 use App\Services\UserAdministrationService;
 use Closure;
-use Filament\Actions\Testing\TestAction;
-use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
-use Livewire\Livewire;
+use Illuminate\Support\Facades\Schema;
+use PhpMqtt\Client\Facades\MQTT;
 use PHPUnit\Framework\Attributes\DataProvider;
-use ReflectionMethod;
+use Tests\Fakes\FakeMqttClient;
 use Tests\TestCase;
 use Throwable;
 
 /**
- * The executable specification of who may do what to which user account
- * (ADR-0067 decisions 9, 10, 13, 17 and 20, and ADR-0022 for platform admin
- * accounts).
+ * The executable specification of who may do what to which user account, and
+ * who may open which compartment. The rules come from ADR-0067 (decisions 3,
+ * 4, 9, 10, 13 and 20, notes of 2026-12-24 and 2026-12-25) and ADR-0022.
  *
- * Each table row is a target user, each column an action. Each cell runs
- * twice: against the services, which hold the real authorization, and
- * against the admin panel (HTTP and Livewire), which must not offer more.
+ * Each table row is a target user, each column an action. Each cell calls the
+ * service that does the action. An allowed action must have its effect. A
+ * refused action must throw the right exception and change nothing.
  *
  * Codes:
- * - Y: allowed. The service allows it, and the panel offers it and it works.
- * - N: refused. The service refuses it, and the panel does not offer it; a
- *   crafted call changes nothing.
- * - S: service only. A right in the installation or in the organization of the
- *   user allows it, but the panel of this tenant does not show the user
- *   (decision 17).
+ * - Y: allowed.
+ * - N: refused.
  * - M: not a member. The service refuses the grant or the role because the
- *   user is not a member of the organization (decision 4); the panel does not
- *   offer it.
+ *   user is not a member of the organization (decision 4).
  * - -: not applicable, for example a revoke when the user can hold no grant,
  *   or the removal of a person who is not a member, which changes nothing.
  *
  * The world of every case: organization A (the default) and B. All actors
  * and targets exist in every case. The setup admin stays a platform admin, so
  * the last-admin rule never decides a case (decision 13).
+ *
+ * One test runs all cases of one actor in one world, and undoes each case. A
+ * failure lists each wrong case by its full name.
  */
 class OrganizationAuthorizationMatrixTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const ACTIONS = ['view', 'edit profile', 'change email', 'delete', 'send password reset', 'send verification email', 'grant access', 'revoke access', 'add to group', 'remove from group', 'change role', 'give admin role', 'take admin role', 'give manager role', 'take manager role', 'remove from organization'];
+    private const ACTIONS = ['edit profile', 'change email', 'delete', 'send password reset', 'send verification email', 'grant access', 'revoke access', 'add to group', 'remove from group', 'change role', 'give admin role', 'take admin role', 'give manager role', 'take manager role', 'remove from organization'];
 
-    /** Actions that use only the account, run in tenant A too. */
-    private const ACCOUNT_ACTIONS = ['view', 'edit profile', 'change email', 'delete', 'send password reset', 'send verification email', 'change role', 'give admin role', 'take admin role', 'give manager role', 'take manager role', 'remove from organization'];
+    /** Actions that use only the account, run in organization A too. */
+    private const ACCOUNT_ACTIONS = ['edit profile', 'change email', 'delete', 'send password reset', 'send verification email', 'change role', 'give admin role', 'take admin role', 'give manager role', 'take manager role', 'remove from organization'];
 
     /**
-     * Tenant B. Grants use a compartment of B, groups are groups of B.
+     * Organization B. Grants use a compartment of B, groups are groups of B.
      */
-    private const TENANT_B = [
-        //                                          view edit mail del  reset verif grant revok add  rem  role give take mgr+ mgr- leave
+    private const ORGANIZATION_B = [
+        //                                          edit mail del  reset verif grant revok add  rem  role give take mgr+ mgr- leave
         'platform admin' => [
-            'user only in A' => '                   N    S    S    S    S     S     M     -     M    -    S    M    M    M    M    -',
-            'user only in B' => '                   Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    Y    Y    Y    Y    Y    Y',
-            'user in A and B' => '                  Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    Y    Y    Y    Y    Y    Y',
-            'manager in B' => '                     Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    Y    Y    Y    Y    Y    Y',
-            'platform admin' => '                   Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    Y    Y    Y    Y    Y    Y',
-            'another admin of A and B' => '         Y    Y    Y    Y    Y     Y     Y     Y     Y    Y    Y    Y    Y    Y    Y    Y',
-            'the actor' => '                        N    S    S    S    S     -     M     -     M    -    S    M    M    M    M    -',
+            'user only in A' => '                   Y    Y    Y    Y     Y     M     -     M    -    Y    M    M    M    M    -',
+            'user only in B' => '                   Y    Y    Y    Y     Y     Y     Y     Y    Y    Y    Y    Y    Y    Y    Y',
+            'user in A and B' => '                  Y    Y    Y    Y     Y     Y     Y     Y    Y    Y    Y    Y    Y    Y    Y',
+            'manager in B' => '                     Y    Y    Y    Y     Y     Y     Y     Y    Y    Y    Y    Y    Y    Y    Y',
+            'platform admin' => '                   Y    Y    Y    Y     Y     Y     Y     Y    Y    Y    Y    Y    Y    Y    Y',
+            'another admin of A and B' => '         Y    Y    Y    Y     Y     Y     Y     Y    Y    Y    Y    Y    Y    Y    Y',
+            'the actor' => '                        Y    Y    Y    Y     -     M     -     M    -    Y    M    M    M    M    -',
         ],
         'manager of B' => [
-            'user only in A' => '                   N    N    N    N    N     N     M     -     M    -    N    N    N    N    N    -',
-            'user only in B' => '                   Y    Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    Y',
-            'user in A and B' => '                  Y    N    N    N    N     N     Y     Y     Y    Y    N    N    N    N    N    Y',
-            'manager in B' => '                     Y    N    N    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    N',
-            'platform admin' => '                   Y    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
-            'another admin of A and B' => '         Y    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
-            'the actor' => '                        Y    Y    Y    N    Y     -     Y     Y     Y    Y    N    N    N    N    N    N',
+            'user only in A' => '                   N    N    N    N     N     M     -     M    -    N    N    N    N    N    -',
+            'user only in B' => '                   Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    Y',
+            'user in A and B' => '                  N    N    N    N     N     Y     Y     Y    Y    N    N    N    N    N    Y',
+            'manager in B' => '                     N    N    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    N',
+            'platform admin' => '                   N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'another admin of A and B' => '         N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'the actor' => '                        Y    Y    N    Y     -     Y     Y     Y    Y    N    N    N    N    N    N',
         ],
         'manager of A' => [
-            'user only in A' => '                   N    N    N    N    N     N     N     -     N    -    N    N    N    N    N    N',
-            'user only in B' => '                   N    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
-            'user in A and B' => '                  N    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
-            'manager in B' => '                     N    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
-            'platform admin' => '                   N    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
-            'another admin of A and B' => '         N    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
-            'the actor' => '                        N    N    N    N    N     -     N     -     N    -    N    N    N    N    N    N',
+            'user only in A' => '                   N    N    N    N     N     N     -     N    -    N    N    N    N    N    N',
+            'user only in B' => '                   N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'user in A and B' => '                  N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'manager in B' => '                     N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'platform admin' => '                   N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'another admin of A and B' => '         N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'the actor' => '                        N    N    N    N     -     N     -     N    -    N    N    N    N    N    N',
         ],
         'organization admin of B' => [
-            'user only in A' => '                   N    N    N    N    N     N     M     -     M    -    N    N    N    N    N    -',
-            'user only in B' => '                   Y    Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    Y',
-            'user in A and B' => '                  Y    N    N    N    N     N     Y     Y     Y    Y    N    N    N    N    N    Y',
-            'manager in B' => '                     Y    Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    Y',
-            'platform admin' => '                   Y    N    N    N    N     N     N     Y     N    Y    N    N    N    N    N    Y',
-            'another admin of A and B' => '         Y    N    N    N    N     N     N     Y     N    Y    N    N    N    N    N    N',
-            // Decision 20: no panel action on the own account; the self-service profile covers it.
-            'the actor' => '                        Y    N    N    N    N     -     N     N     N    N    N    N    N    N    N    N',
+            'user only in A' => '                   N    N    N    N     N     M     -     M    -    N    N    N    N    N    -',
+            'user only in B' => '                   Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    Y',
+            'user in A and B' => '                  N    N    N    N     N     Y     Y     Y    Y    N    N    N    N    N    Y',
+            'manager in B' => '                     Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    Y',
+            'platform admin' => '                   N    N    N    N     N     N     Y     N    Y    N    N    N    N    N    Y',
+            'another admin of A and B' => '         N    N    N    N     N     N     Y     N    Y    N    N    N    N    N    N',
+            // Decision 20: an admin does not act on the own account; the self-service profile covers it.
+            'the actor' => '                        N    N    N    N     -     N     N     N    N    N    N    N    N    N    N',
         ],
         'organization admin of A and B' => [
-            'user only in A' => '                   N    S    S    N    S     S     M     -     M    -    N    N    N    N    N    -',
-            'user only in B' => '                   Y    Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    Y',
-            'user in A and B' => '                  Y    Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    Y',
-            'manager in B' => '                     Y    Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    Y',
-            'platform admin' => '                   Y    N    N    N    N     N     N     Y     N    Y    N    N    N    N    N    Y',
-            'another admin of A and B' => '         Y    N    N    N    N     N     N     Y     N    Y    N    N    N    N    N    N',
-            // Decision 20: no panel action on the own account; the self-service profile covers it.
-            'the actor' => '                        Y    N    N    N    N     -     N     N     N    N    N    N    N    N    N    N',
+            'user only in A' => '                   Y    Y    N    Y     Y     M     -     M    -    N    N    N    N    N    -',
+            'user only in B' => '                   Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    Y',
+            'user in A and B' => '                  Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    Y',
+            'manager in B' => '                     Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    Y',
+            'platform admin' => '                   N    N    N    N     N     N     Y     N    Y    N    N    N    N    N    Y',
+            'another admin of A and B' => '         N    N    N    N     N     N     Y     N    Y    N    N    N    N    N    N',
+            // Decision 20: an admin does not act on the own account; the self-service profile covers it.
+            'the actor' => '                        N    N    N    N     -     N     N     N    N    N    N    N    N    N    N',
         ],
         // The admin role of A gives no right in B. There, the actor has only the
         // rights of a manager, also for a revoke or a removal. But as the actor
         // is an admin, decision 20 covers the own account.
         'admin of A, manager of B' => [
-            'user only in A' => '                   N    S    S    N    S     S     M     -     M    -    N    N    N    N    N    -',
-            'user only in B' => '                   Y    Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    Y',
-            'user in A and B' => '                  Y    Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    Y',
-            'manager in B' => '                     Y    N    N    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    N',
-            'platform admin' => '                   Y    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
-            'another admin of A and B' => '         Y    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
-            'the actor' => '                        Y    N    N    N    N     -     N     N     N    N    N    N    N    N    N    N',
+            'user only in A' => '                   Y    Y    N    Y     Y     M     -     M    -    N    N    N    N    N    -',
+            'user only in B' => '                   Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    Y',
+            'user in A and B' => '                  Y    Y    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    Y',
+            'manager in B' => '                     N    N    N    Y     Y     Y     Y     Y    Y    N    N    N    N    N    N',
+            'platform admin' => '                   N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'another admin of A and B' => '         N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'the actor' => '                        N    N    N    N     -     N     N     N    N    N    N    N    N    N    N',
         ],
         // The default organization has no special right in another one.
         'organization admin of A' => [
-            'user only in A' => '                   N    N    N    N    N     N     N     -     N    -    N    N    N    N    N    N',
-            'user only in B' => '                   N    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
-            'user in A and B' => '                  N    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
-            'manager in B' => '                     N    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
-            'platform admin' => '                   N    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
-            'another admin of A and B' => '         N    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
-            'the actor' => '                        N    N    N    N    N     -     N     -     N    -    N    N    N    N    N    N',
+            'user only in A' => '                   N    N    N    N     N     N     -     N    -    N    N    N    N    N    N',
+            'user only in B' => '                   N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'user in A and B' => '                  N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'manager in B' => '                     N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'platform admin' => '                   N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'another admin of A and B' => '         N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'the actor' => '                        N    N    N    N     -     N     -     N    -    N    N    N    N    N    N',
         ],
         'member of B' => [
-            'user only in A' => '                   N    N    N    N    N     N     N     -     N    -    N    N    N    N    N    N',
-            'user only in B' => '                   N    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
-            'user in A and B' => '                  N    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
-            'manager in B' => '                     N    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
-            'platform admin' => '                   N    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
-            'another admin of A and B' => '         N    N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
-            'the actor' => '                        N    N    N    N    N     -     N     N     N    N    N    N    N    N    N    N',
+            'user only in A' => '                   N    N    N    N     N     N     -     N    -    N    N    N    N    N    N',
+            'user only in B' => '                   N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'user in A and B' => '                  N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'manager in B' => '                     N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'platform admin' => '                   N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'another admin of A and B' => '         N    N    N    N     N     N     N     N    N    N    N    N    N    N    N',
+            'the actor' => '                        N    N    N    N     -     N     N     N    N    N    N    N    N    N    N',
         ],
     ];
 
     /**
-     * Tenant A, account actions only. An organization admin or manager of B has
-     * no access to tenant A and no rights in it.
+     * Organization A, account actions only. An organization admin or manager of
+     * B has no rights in it.
      */
-    private const TENANT_A = [
-        //                                          view edit mail del  reset verif role give take mgr+ mgr- leave
+    private const ORGANIZATION_A = [
+        //                                          edit mail del  reset verif role give take mgr+ mgr- leave
         'manager of A' => [
-            'user only in A' => '                   Y    Y    Y    N    Y     Y     N    N    N    N    N    Y',
-            'user only in B' => '                   N    N    N    N    N     N     N    N    N    N    N    -',
-            'user in A and B' => '                  Y    N    N    N    N     N     N    N    N    N    N    Y',
-            'manager in B' => '                     N    N    N    N    N     N     N    N    N    N    N    -',
-            'platform admin' => '                   Y    N    N    N    N     N     N    N    N    N    N    N',
-            'another admin of A and B' => '         Y    N    N    N    N     N     N    N    N    N    N    N',
-            'the actor' => '                        Y    Y    Y    N    Y     -     N    N    N    N    N    N',
+            'user only in A' => '                   Y    Y    N    Y     Y     N    N    N    N    N    Y',
+            'user only in B' => '                   N    N    N    N     N     N    N    N    N    N    -',
+            'user in A and B' => '                  N    N    N    N     N     N    N    N    N    N    Y',
+            'manager in B' => '                     N    N    N    N     N     N    N    N    N    N    -',
+            'platform admin' => '                   N    N    N    N     N     N    N    N    N    N    N',
+            'another admin of A and B' => '         N    N    N    N     N     N    N    N    N    N    N',
+            'the actor' => '                        Y    Y    N    Y     -     N    N    N    N    N    N',
         ],
         'manager of B' => [
-            'user only in A' => '                   N    N    N    N    N     N     N    N    N    N    N    N',
-            'user only in B' => '                   N    N    N    N    N     N     N    N    N    N    N    N',
-            'user in A and B' => '                  N    N    N    N    N     N     N    N    N    N    N    N',
-            'manager in B' => '                     N    N    N    N    N     N     N    N    N    N    N    N',
-            'platform admin' => '                   N    N    N    N    N     N     N    N    N    N    N    N',
-            'another admin of A and B' => '         N    N    N    N    N     N     N    N    N    N    N    N',
-            'the actor' => '                        N    N    N    N    N     -     N    N    N    N    N    N',
+            'user only in A' => '                   N    N    N    N     N     N    N    N    N    N    N',
+            'user only in B' => '                   N    N    N    N     N     N    N    N    N    N    N',
+            'user in A and B' => '                  N    N    N    N     N     N    N    N    N    N    N',
+            'manager in B' => '                     N    N    N    N     N     N    N    N    N    N    N',
+            'platform admin' => '                   N    N    N    N     N     N    N    N    N    N    N',
+            'another admin of A and B' => '         N    N    N    N     N     N    N    N    N    N    N',
+            'the actor' => '                        N    N    N    N     -     N    N    N    N    N    N',
         ],
         'organization admin of B' => [
-            'user only in A' => '                   N    N    N    N    N     N     N    N    N    N    N    N',
-            'user only in B' => '                   N    N    N    N    N     N     N    N    N    N    N    N',
-            'user in A and B' => '                  N    N    N    N    N     N     N    N    N    N    N    N',
-            'manager in B' => '                     N    N    N    N    N     N     N    N    N    N    N    N',
-            'platform admin' => '                   N    N    N    N    N     N     N    N    N    N    N    N',
-            'another admin of A and B' => '         N    N    N    N    N     N     N    N    N    N    N    N',
-            'the actor' => '                        N    N    N    N    N     -     N    N    N    N    N    N',
+            'user only in A' => '                   N    N    N    N     N     N    N    N    N    N    N',
+            'user only in B' => '                   N    N    N    N     N     N    N    N    N    N    N',
+            'user in A and B' => '                  N    N    N    N     N     N    N    N    N    N    N',
+            'manager in B' => '                     N    N    N    N     N     N    N    N    N    N    N',
+            'platform admin' => '                   N    N    N    N     N     N    N    N    N    N    N',
+            'another admin of A and B' => '         N    N    N    N     N     N    N    N    N    N    N',
+            'the actor' => '                        N    N    N    N     -     N    N    N    N    N    N',
         ],
         'organization admin of A' => [
-            'user only in A' => '                   Y    Y    Y    N    Y     Y     N    N    N    N    N    Y',
-            'user only in B' => '                   N    N    N    N    N     N     N    N    N    N    N    -',
-            'user in A and B' => '                  Y    N    N    N    N     N     N    N    N    N    N    Y',
-            'manager in B' => '                     N    N    N    N    N     N     N    N    N    N    N    -',
-            'platform admin' => '                   Y    N    N    N    N     N     N    N    N    N    N    Y',
-            'another admin of A and B' => '         Y    N    N    N    N     N     N    N    N    N    N    N',
-            'the actor' => '                        Y    N    N    N    N     -     N    N    N    N    N    N',
+            'user only in A' => '                   Y    Y    N    Y     Y     N    N    N    N    N    Y',
+            'user only in B' => '                   N    N    N    N     N     N    N    N    N    N    -',
+            'user in A and B' => '                  N    N    N    N     N     N    N    N    N    N    Y',
+            'manager in B' => '                     N    N    N    N     N     N    N    N    N    N    -',
+            'platform admin' => '                   N    N    N    N     N     N    N    N    N    N    Y',
+            'another admin of A and B' => '         N    N    N    N     N     N    N    N    N    N    N',
+            'the actor' => '                        N    N    N    N     -     N    N    N    N    N    N',
         ],
         'organization admin of A and B' => [
-            'user only in A' => '                   Y    Y    Y    N    Y     Y     N    N    N    N    N    Y',
-            'user only in B' => '                   N    S    S    N    S     S     N    N    N    N    N    -',
-            'user in A and B' => '                  Y    Y    Y    N    Y     Y     N    N    N    N    N    Y',
-            'manager in B' => '                     N    S    S    N    S     S     N    N    N    N    N    -',
-            'platform admin' => '                   Y    N    N    N    N     N     N    N    N    N    N    Y',
-            'another admin of A and B' => '         Y    N    N    N    N     N     N    N    N    N    N    N',
-            'the actor' => '                        Y    N    N    N    N     -     N    N    N    N    N    N',
+            'user only in A' => '                   Y    Y    N    Y     Y     N    N    N    N    N    Y',
+            'user only in B' => '                   Y    Y    N    Y     Y     N    N    N    N    N    -',
+            'user in A and B' => '                  Y    Y    N    Y     Y     N    N    N    N    N    Y',
+            'manager in B' => '                     Y    Y    N    Y     Y     N    N    N    N    N    -',
+            'platform admin' => '                   N    N    N    N     N     N    N    N    N    N    Y',
+            'another admin of A and B' => '         N    N    N    N     N     N    N    N    N    N    N',
+            'the actor' => '                        N    N    N    N     -     N    N    N    N    N    N',
         ],
     ];
 
     /**
-     * Cells where the current code and the ADRs disagree, or where the ADRs
-     * disagree with each other. The table keeps the ADR-0067 expectation; the
-     * test reports the observed result and skips the cell until the maintainer
-     * decides.
-     *
-     * @var array<string, string>
+     * Who opens a compartment of A and of B: without a grant, with a direct
+     * grant, and with a grant through a group. A grant counts only for a member
+     * of the organization (ADR-0067 decisions 3 and 4). A platform admin opens
+     * every compartment (note of 2026-12-24).
      */
-    private const OPEN = [];
+    private const OPEN = [
+        //                                   A: none direct group  B: none direct group
+        'platform admin' => '                   Y    Y      Y         Y    Y      Y',
+        'manager of A' => '                     Y    Y      Y         N    N      N',
+        'manager of B' => '                     N    N      N         Y    Y      Y',
+        'organization admin of A' => '          Y    Y      Y         N    N      N',
+        'organization admin of B' => '          N    N      N         Y    Y      Y',
+        'organization admin of A and B' => '    Y    Y      Y         Y    Y      Y',
+        'admin of A, manager of B' => '         Y    Y      Y         Y    Y      Y',
+        'member of B' => '                      N    N      N         N    Y      Y',
+    ];
 
     private Organization $organizationA;
 
@@ -243,76 +242,71 @@ class OrganizationAuthorizationMatrixTest extends TestCase
 
     private User $setupAdmin;
 
+    private FakeMqttClient $mqtt;
+
     /**
-     * @return iterable<string, array{0: string, 1: string, 2: string, 3: string, 4: string}>
+     * @return iterable<string, array{string, string}>
      */
-    public static function cells(): iterable
+    public static function actorsInOrganizations(): iterable
     {
-        foreach (['B' => [self::TENANT_B, self::ACTIONS], 'A' => [self::TENANT_A, self::ACCOUNT_ACTIONS]] as $tenant => [$table, $actions]) {
-            foreach ($table as $actor => $rows) {
-                foreach ($rows as $target => $line) {
-                    $codes = preg_split('/\s+/', trim($line)) ?: [];
-                    self::assertCount(count($actions), $codes, "Tenant $tenant, $actor, $target: wrong number of cells.");
-
-                    foreach ($actions as $index => $action) {
-                        $code = $codes[$index];
-
-                        if ($code === '-') {
-                            continue;
-                        }
-
-                        yield sprintf('%s · %s · %s → %s (tenant %s)', $actor, $target, $action, self::describe($code), $tenant) => [$tenant, $actor, $target, $action, $code];
-                    }
-                }
+        foreach (['B' => self::ORGANIZATION_B, 'A' => self::ORGANIZATION_A] as $organization => $table) {
+            foreach (array_keys($table) as $actor) {
+                yield "$actor, organization $organization" => [$organization, $actor];
             }
         }
     }
 
-    #[DataProvider('cells')]
-    public function test_cell(string $tenant, string $actor, string $target, string $action, string $code): void
+    #[DataProvider('actorsInOrganizations')]
+    public function test_actions_on_users(string $organizationName, string $actor): void
     {
-        $actual = $this->observe($tenant, $actor, $target, $action);
-        $this->assertCell($tenant, $actor, $target, $action, $code, $actual);
-    }
+        [$rows, $actions] = $organizationName === 'B'
+            ? [self::ORGANIZATION_B[$actor], self::ACTIONS]
+            : [self::ORGANIZATION_A[$actor], self::ACCOUNT_ACTIONS];
+        $organization = $organizationName === 'B' ? $this->organizationB : $this->organizationA;
+        $expected = $cases = [];
 
-    /**
-     * @param  array{service: ?string, panel: string}  $actual
-     */
-    protected function assertCell(string $tenant, string $actor, string $target, string $action, string $code, array $actual): void
-    {
-        $key = "$tenant|$actor|$target|$action";
-        $expected = self::expectedFor($action, $code);
+        foreach ($rows as $target => $line) {
+            foreach ($this->codes($line, count($actions)) as $index => $code) {
+                if ($code === '-') {
+                    continue;
+                }
 
-        if (array_key_exists($key, self::OPEN)) {
-            $this->markTestSkipped(sprintf('Open question (%s): ADR expects %s, observed %s.', self::OPEN[$key], json_encode($expected), json_encode($actual)));
+                $action = $actions[$index];
+                $case = "$actor · $action · $target (organization $organizationName)";
+                $expected[$case] = $code === 'M' ? 'not a member' : $this->allowedOrRefused($code);
+                $cases[$case] = fn (): string => $this->act($organization, $actor, $target, $action);
+            }
         }
 
-        $this->assertSame($expected, $actual);
+        $this->assertResults($expected, $cases);
     }
 
     /**
-     * @return array{service: ?string, panel: string}
+     * @return iterable<string, array{string}>
      */
-    protected static function expectedFor(string $action, string $code): array
+    public static function openingActors(): iterable
     {
-        return [
-            'service' => $action === 'view' ? null : match ($code) {
-                'Y', 'S' => 'allowed',
-                'M' => 'not a member',
-                default => 'refused',
-            },
-            'panel' => $code === 'Y' ? 'allowed' : 'refused',
-        ];
+        foreach (array_keys(self::OPEN) as $actor) {
+            yield $actor => [$actor];
+        }
     }
 
-    protected static function describe(string $code): string
+    #[DataProvider('openingActors')]
+    public function test_opening_a_compartment(string $actor): void
     {
-        return match ($code) {
-            'Y' => 'allowed',
-            'S' => 'service only',
-            'M' => 'not a member',
-            default => 'refused',
-        };
+        $compartments = ['A' => $this->compartmentIn($this->organizationA), 'B' => $this->compartmentIn($this->organizationB)];
+        $codes = $this->codes(self::OPEN[$actor], 6);
+        $expected = $cases = [];
+
+        foreach ($compartments as $organizationName => $compartment) {
+            foreach (['no grant', 'direct grant', 'group grant'] as $grant) {
+                $case = "$actor · open · compartment of $organizationName · $grant";
+                $expected[$case] = $this->allowedOrRefused(array_shift($codes));
+                $cases[$case] = fn (): string => $this->open($this->fresh($this->actors[$actor]), $compartment, $grant);
+            }
+        }
+
+        $this->assertResults($expected, $cases);
     }
 
     protected function setUp(): void
@@ -320,8 +314,9 @@ class OrganizationAuthorizationMatrixTest extends TestCase
         parent::setUp();
 
         config()->set('organizations.multi_organization', true);
-        Filament::setCurrentPanel('admin');
         Notification::fake();
+        $this->mqtt = new FakeMqttClient;
+        MQTT::shouldReceive('connection')->with('publisher')->andReturn($this->mqtt);
 
         $this->organizationA = Organization::query()->where('slug', Organization::DEFAULT_SLUG)->firstOrFail();
         $this->organizationB = Organization::query()->create(['name' => 'Stadtwerke', 'slug' => 'stadtwerke']);
@@ -349,48 +344,160 @@ class OrganizationAuthorizationMatrixTest extends TestCase
 
         $this->targets['another admin of A and B'] = $this->userIn([$this->organizationA, $this->organizationB], OrganizationRole::Admin, verified: false);
 
-        $this->grantCompartment = $this->compartmentInB();
-        $this->revokeCompartment = $this->compartmentInB();
+        $this->grantCompartment = $this->compartmentIn($this->organizationB);
+        $this->revokeCompartment = $this->compartmentIn($this->organizationB);
         $groups = app(GroupAccessService::class);
         $this->addGroup = Group::query()->findOrFail($groups->createGroup('Add', actor: $this->setupAdmin, organization: $this->organizationB)->id);
         $this->removeGroup = Group::query()->findOrFail($groups->createGroup('Remove', actor: $this->setupAdmin, organization: $this->organizationB)->id);
     }
 
     /**
-     * @return array{service: ?string, panel: string}
+     * @param  array<string, string>  $expected  The result of each case, by its name.
+     * @param  array<string, Closure(): string>  $cases
      */
-    protected function observe(string $tenant, string $actorName, string $targetName, string $action): array
+    private function assertResults(array $expected, array $cases): void
     {
-        $organization = $tenant === 'A' ? $this->organizationA : $this->organizationB;
-        $targetId = ($targetName === 'the actor' ? $this->actors[$actorName] : $this->targets[$targetName])->id;
-        $actorId = $this->actors[$actorName]->id;
-        $this->prepareTarget($organization, $targetId, $action);
+        $this->assertGreaterThan(0, $this->rowsWritten(), 'PostgreSQL does not count the written rows.');
+        $before = $this->databaseState();
 
-        DB::beginTransaction();
-        $panel = $this->panelResult($organization, $this->fresh($actorId), $this->fresh($targetId), $action);
-        DB::rollBack();
+        $this->assertSame($expected, array_map($this->undone(...), $cases));
+        $this->assertSame($before, $this->databaseState(), 'A case was not undone.');
+    }
 
-        $service = null;
-        if ($action !== 'view') {
-            Notification::fake();
-            $this->actingAs($this->fresh($actorId));
-            app(OrganizationContext::class)->set($organization);
-            $service = $this->serviceResult($organization, $this->fresh($actorId), $this->fresh($targetId), $action);
+    /**
+     * Run one case and undo it, so that the next case sees no change of this
+     * one. Each case loads its users again, because a user keeps its roles.
+     *
+     * This savepoint is plain SQL on purpose. Laravel does not count it, so a
+     * service still commits as in production. The jobs and emails that wait for
+     * the commit then run. DB::beginTransaction() would hold back the open
+     * command.
+     *
+     * @param  Closure(): string  $case
+     */
+    private function undone(Closure $case): string
+    {
+        DB::unprepared('SAVEPOINT matrix_case');
+
+        try {
+            $result = $case();
+        } catch (Throwable $exception) {
+            $result = $exception::class.': '.$exception->getMessage();
         }
 
-        return ['service' => $service, 'panel' => $panel];
+        DB::unprepared('ROLLBACK TO SAVEPOINT matrix_case; RELEASE SAVEPOINT matrix_case');
+        app()->forgetScopedInstances();
+        Notification::fake();
+        $this->mqtt->published = [];
+
+        return $result;
+    }
+
+    private function act(Organization $organization, string $actorName, string $targetName, string $action): string
+    {
+        $targetModel = $targetName === 'the actor' ? $this->actors[$actorName] : $this->targets[$targetName];
+        $this->prepareTarget($organization, $this->fresh($targetModel), $action, isActor: $targetName === 'the actor');
+
+        $actor = $this->fresh($this->actors[$actorName]);
+        $target = $this->fresh($targetModel);
+        $this->actingAs($actor);
+        app(OrganizationContext::class)->set($organization);
+
+        [$call, $hasEffect] = $this->callAndEffect($organization, $actor, $target, $action);
+        $before = $this->rowsWritten();
+
+        try {
+            $call();
+        } catch (AuthorizationException|OrganizationMismatchException $exception) {
+            $result = $exception instanceof AuthorizationException ? 'refused' : 'not a member';
+
+            return $this->rowsWritten() === $before && Notification::sentNotifications() === []
+                ? $result
+                : "$result, but something changed";
+        }
+
+        return $hasEffect() ? 'allowed' : 'allowed, but without the effect';
+    }
+
+    /**
+     * The service call of an action, and the check of its effect.
+     *
+     * @return array{Closure(): mixed, Closure(): bool}
+     */
+    private function callAndEffect(Organization $organization, User $actor, User $target, string $action): array
+    {
+        $administration = app(UserAdministrationService::class);
+        $access = app(CompartmentAccessService::class);
+        $groups = app(GroupAccessService::class);
+
+        $newEmail = "changed-{$target->id}@example.test";
+        $newRole = $target->isPlatformAdmin() ? Role::User : Role::PlatformAdmin;
+        $holds = fn (Compartment $compartment): bool => $access->hasActiveDirectAccess($this->fresh($target), $compartment);
+        $isIn = fn (Group $group): bool => $group->activeMembers()->whereKey($target->id)->exists();
+        $changeRole = fn (OrganizationRole $role): array => [
+            fn () => $administration->changeOrganizationRole($actor, $target, $organization, $role),
+            fn (): bool => $this->roleIn($organization, $target) === $role->value,
+        ];
+
+        return match ($action) {
+            'edit profile' => [
+                fn () => $administration->updateProfile($actor, $target, 'Changed', $target->last_name, $target->email),
+                fn (): bool => $this->fresh($target)->first_name === 'Changed',
+            ],
+            'change email' => [
+                fn () => $administration->updateProfile($actor, $target, $target->first_name, $target->last_name, $newEmail),
+                fn (): bool => $this->fresh($target)->email === $newEmail && Notification::sent($target, WebVerifyEmailNotification::class)->count() === 1,
+            ],
+            'delete' => [
+                fn () => $administration->deleteUser($actor, $target),
+                fn (): bool => User::query()->whereKey($target->id)->doesntExist(),
+            ],
+            'send password reset' => [
+                fn () => $administration->sendPasswordResetLink($actor, $target),
+                fn (): bool => Notification::sent($target, WebResetPasswordNotification::class)->count() === 1,
+            ],
+            'send verification email' => [
+                fn () => $administration->sendVerificationEmail($actor, $target),
+                fn (): bool => Notification::sent($target, WebVerifyEmailNotification::class)->count() === 1,
+            ],
+            'grant access' => [
+                fn () => $access->grantAccess($target, $this->grantCompartment, actor: $actor),
+                fn (): bool => $holds($this->grantCompartment),
+            ],
+            'revoke access' => [
+                fn () => $access->revokeAccess($target, $this->revokeCompartment, $actor),
+                fn (): bool => ! $holds($this->revokeCompartment),
+            ],
+            'add to group' => [
+                fn () => $groups->addUser($this->addGroup, $target, actor: $actor),
+                fn (): bool => $isIn($this->addGroup),
+            ],
+            'remove from group' => [
+                fn () => $groups->removeUser($this->removeGroup, $target, $actor),
+                fn (): bool => ! $isIn($this->removeGroup),
+            ],
+            'change role' => [
+                fn () => $administration->changeRole($actor, $target, $newRole),
+                fn (): bool => $this->fresh($target)->isPlatformAdmin() === ($newRole === Role::PlatformAdmin),
+            ],
+            'give admin role' => $changeRole(OrganizationRole::Admin),
+            'give manager role' => $changeRole(OrganizationRole::Manager),
+            'take admin role', 'take manager role' => $changeRole(OrganizationRole::Member),
+            'remove from organization' => [
+                fn () => $administration->removeMembers($actor, $organization, [$target]),
+                fn (): bool => $this->roleIn($organization, $target) === null && User::query()->whereKey($target->id)->exists(),
+            ],
+        };
     }
 
     /**
      * Give the target the grant, the group membership or the organization role
      * that the action takes or changes.
      */
-    private function prepareTarget(Organization $organization, int $targetId, string $action): void
+    private function prepareTarget(Organization $organization, User $target, string $action, bool $isActor): void
     {
-        $target = $this->fresh($targetId);
-
-        // The role changes in the panel need the other role first. Someone who
-        // is no member stays without a role.
+        // A new role must differ from the present one. Someone who is no member
+        // stays without a role. The actor keeps the role that the case is about.
         $roleBefore = match ($action) {
             'give admin role', 'give manager role' => OrganizationRole::Member,
             'take admin role' => OrganizationRole::Admin,
@@ -398,7 +505,7 @@ class OrganizationAuthorizationMatrixTest extends TestCase
             default => null,
         };
 
-        if ($roleBefore !== null) {
+        if ($roleBefore !== null && ! $isActor) {
             app(OrganizationMembershipService::class)->changeRole($organization, $target, $roleBefore);
         }
 
@@ -411,207 +518,113 @@ class OrganizationAuthorizationMatrixTest extends TestCase
         }
     }
 
-    private function serviceResult(Organization $organization, User $actor, User $target, string $action): string
-    {
-        $administration = app(UserAdministrationService::class);
-        $access = app(CompartmentAccessService::class);
-        $groups = app(GroupAccessService::class);
-
-        try {
-            $allowed = match ($action) {
-                'edit profile', 'change email' => $administration->canChangeProfile($actor, $target),
-                'delete' => $administration->deleteUser($actor, $target),
-                'send password reset' => $administration->sendPasswordResetLink($actor, $target) !== '',
-                'send verification email' => $administration->sendVerificationEmail($actor, $target),
-                'grant access' => $this->succeeds(fn () => $access->grantAccess($target, $this->grantCompartment, actor: $actor)),
-                'revoke access' => $this->succeeds(fn () => $access->revokeAccess($target, $this->revokeCompartment, $actor)),
-                'add to group' => $this->succeeds(fn () => $groups->addUser($this->addGroup, $target, actor: $actor)),
-                'remove from group' => $this->succeeds(fn () => $groups->removeUser($this->removeGroup, $target, $actor)),
-                'change role' => $administration->changeRole($actor, $target, Role::PlatformAdmin),
-                'give admin role' => $this->succeeds(fn () => $administration->changeOrganizationRole($actor, $target, $organization, OrganizationRole::Admin)),
-                'give manager role' => $this->succeeds(fn () => $administration->changeOrganizationRole($actor, $target, $organization, OrganizationRole::Manager)),
-                'take admin role', 'take manager role' => $this->succeeds(fn () => $administration->changeOrganizationRole($actor, $target, $organization, OrganizationRole::Member)),
-                'remove from organization' => $this->succeeds(fn () => $administration->removeMembers($actor, $organization, [$target])),
-            };
-        } catch (AuthorizationException) {
-            return 'refused';
-        } catch (OrganizationMismatchException) {
-            return 'not a member';
-        }
-
-        return $allowed ? 'allowed' : 'refused';
-    }
-
-    private function panelResult(Organization $tenant, User $actor, User $target, string $action): string
-    {
-        // The real entry: panel access, tenant access and the record lookup.
-        if ($this->actingAs($actor)->get(UserResource::getUrl('index', tenant: $tenant))->status() !== 200) {
-            return 'refused';
-        }
-
-        $page = $this->actingAs($actor)->get(UserResource::getUrl('edit', ['record' => $target], tenant: $tenant))->status();
-        Filament::setTenant($tenant);
-        $this->actingAs($actor);
-
-        if (in_array($action, ['add to group', 'remove from group'], true)) {
-            return $this->groupPanelResult($target, $action === 'add to group');
-        }
-
-        if ($page !== 200) {
-            return 'refused';
-        }
-
-        return match ($action) {
-            'view' => $this->listShows($target) ? 'allowed' : 'refused',
-            'edit profile' => $this->saves($target, ['first_name' => 'Changed'], fn (User $user): bool => $user->first_name === 'Changed') ? 'allowed' : 'refused',
-            'change email' => $this->saves($target, ['email' => 'changed-'.$target->id.'@example.test'], fn (User $user): bool => $user->email === 'changed-'.$target->id.'@example.test') ? 'allowed' : 'refused',
-            'delete' => $this->editPageAction($target, 'delete', [], fn (): bool => User::query()->whereKey($target->id)->doesntExist()),
-            'send password reset' => $this->editPageAction($target, 'sendPasswordResetLink', [], fn (): bool => $this->wasNotified($target, WebResetPasswordNotification::class)),
-            'send verification email' => $this->editPageAction($target, 'sendVerificationEmail', [], fn (): bool => $this->wasNotified($target, WebVerifyEmailNotification::class)),
-            'change role' => $this->changesRole($target),
-            'give admin role' => $this->editPageAction($target, 'makeOrganizationAdmin', [], fn (): bool => $this->fresh($target->id)->isAdminOfOrganization($tenant->id)),
-            'take admin role' => $this->editPageAction($target, 'removeOrganizationAdmin', [], fn (): bool => ! $this->fresh($target->id)->isAdminOfOrganization($tenant->id)),
-            'give manager role' => $this->editPageAction($target, 'makeManager', [], fn (): bool => $this->fresh($target->id)->isManagerOfOrganization($tenant->id)),
-            'take manager role' => $this->editPageAction($target, 'removeManager', [], fn (): bool => ! $this->fresh($target->id)->isManagerOfOrganization($tenant->id)),
-            'remove from organization' => $this->editPageAction($target, 'removeFromOrganization', [], fn (): bool => ! $this->fresh($target->id)->isMemberOfOrganization($tenant->id)),
-            'grant access' => $this->grantsOnUserPage($target),
-            'revoke access' => $this->revokesOnUserPage($target),
-        };
-    }
-
     /**
-     * The new role differs from the current one, so a refused call cannot
-     * look like an effect.
+     * Ask for the opening as the app does, and look at what the locker gets.
      */
-    private function changesRole(User $target): string
+    private function open(User $actor, Compartment $compartment, string $grant): string
     {
-        $before = $target->roleNames();
-        $role = in_array(Role::PlatformAdmin->value, $before, true) ? Role::User : Role::PlatformAdmin;
+        $this->giveGrant($actor, $compartment, $grant);
 
-        return $this->editPageAction($target, 'changeRole', ['role' => $role->value], fn (): bool => $this->fresh($target->id)->roleNames() !== $before);
-    }
+        $decision = app(CompartmentAccessService::class)->requestOpen($this->fresh($actor), $compartment, requireAcceptedTerms: true);
 
-    /**
-     * Visibility and effect are separate results. "allowed" needs both,
-     * "refused" needs neither. Any other mix is a defect of the panel.
-     */
-    private function outcome(bool $offered, bool $effect): string
-    {
+        $commands = array_map(function (array $message): array {
+            $payload = json_decode($message['payload'], true);
+
+            return [$message['topic'], $payload['action'], $payload['transaction_id'], $payload['data']['compartment_number']];
+        }, $this->mqtt->published);
+
+        $openCommand = ["locker/{$compartment->locker_bank_id}/command", 'open_compartment', $decision['command_id'], $compartment->number];
+
         return match (true) {
-            $offered && $effect => 'allowed',
-            ! $offered && ! $effect => 'refused',
-            $offered => 'offered without effect',
-            default => 'changed while not offered',
+            $decision['authorized'] && $commands === [$openCommand] => 'allowed',
+            $decision['reason'] === 'missing_active_access' && $commands === [] => 'refused',
+            default => json_encode(['decision' => $decision, 'commands' => $commands], JSON_THROW_ON_ERROR),
         };
     }
 
-    private function listShows(User $target): bool
+    /**
+     * The services refuse a grant for a user who is not a member. Such a user
+     * gets it as a member and then leaves, and the grant stays stored.
+     */
+    private function giveGrant(User $user, Compartment $compartment, string $grant): void
     {
-        $records = Livewire::test(ListUsers::class)->instance()->getTableRecords();
+        if ($grant === 'no grant') {
+            return;
+        }
 
-        return collect($records->items())->contains(fn (User $user): bool => $user->is($target));
+        $organization = $compartment->organization;
+        $memberships = app(OrganizationMembershipService::class);
+        $isMember = $user->isMemberOfOrganization($organization->id);
+        $memberships->addMember($organization, $user);
+
+        if ($grant === 'direct grant') {
+            app(CompartmentAccessService::class)->grantAccess($user, $compartment, actor: $this->setupAdmin);
+        } else {
+            $groups = app(GroupAccessService::class);
+            $group = $groups->createGroup('Open', actor: $this->setupAdmin, organization: $organization);
+            $groups->addUser($group, $user, actor: $this->setupAdmin);
+            $groups->grantCompartmentAccess($group, $compartment, actor: $this->setupAdmin);
+        }
+
+        if (! $isMember) {
+            $memberships->removeMember($organization, $user);
+        }
+
+        $stored = $grant === 'direct grant' ? CompartmentAccess::query() : UserGroupCompartmentAccess::query();
+        $this->assertTrue($stored->active()->where('user_id', $user->id)->where('compartment_id', $compartment->id)->exists());
     }
 
     /**
-     * @param  array<string, string>  $data
-     * @param  Closure(User): bool  $changed
+     * How many rows this test has inserted, updated or deleted until now.
      */
-    private function saves(User $target, array $data, Closure $changed): bool
+    private function rowsWritten(): int
     {
-        $this->attempt(fn () => Livewire::test(EditUser::class, ['record' => $target->getKey()])->fillForm($data)->call('save'));
-
-        return $changed($this->fresh($target->id));
+        return (int) DB::scalar('select sum(n_tup_ins + n_tup_upd + n_tup_del) from pg_stat_xact_user_tables');
     }
 
     /**
-     * A hidden action is still called, as a crafted request would.
-     *
-     * @param  array<string, string>  $data
-     * @param  Closure(): bool  $effect
+     * A fingerprint of every row in the database.
      */
-    private function editPageAction(User $target, string $name, array $data, Closure $effect): string
+    private function databaseState(): string
     {
-        $visible = $this->attempt(fn () => Livewire::test(EditUser::class, ['record' => $target->getKey()])->assertActionVisible($name));
-        $this->attempt(fn () => Livewire::test(EditUser::class, ['record' => $target->getKey()])->callAction($name, $data));
+        $tables = array_map(
+            static fn (string $table): string => "(select md5(coalesce(string_agg(t::text, '|' order by t::text), '')) from $table t)",
+            Schema::getTableListing(schemaQualified: false),
+        );
 
-        return $this->outcome($visible, $effect());
-    }
-
-    private function grantsOnUserPage(User $target): string
-    {
-        $component = Livewire::test(CompartmentAccessesRelationManager::class, ['ownerRecord' => $target, 'pageClass' => EditUser::class]);
-        $visible = $this->attempt(fn () => $component->assertActionVisible(TestAction::make('grantAccess')->table()));
-        $offered = array_key_exists((string) $this->grantCompartment->id, (new ReflectionMethod(CompartmentAccessesRelationManager::class, 'grantableCompartmentOptions'))->invoke($component->instance()));
-        $this->attempt(fn () => $component->callAction(TestAction::make('grantAccess')->table(), data: ['compartment_ids' => [(string) $this->grantCompartment->id]]));
-
-        return $this->outcome($visible && $offered, app(CompartmentAccessService::class)->hasActiveDirectAccess($target, $this->grantCompartment));
-    }
-
-    private function revokesOnUserPage(User $target): string
-    {
-        $grant = CompartmentAccess::query()->where('user_id', $target->id)->where('compartment_id', $this->revokeCompartment->id)->sole();
-        $component = Livewire::test(CompartmentAccessesRelationManager::class, ['ownerRecord' => $target, 'pageClass' => EditUser::class]);
-        $visible = $this->attempt(fn () => $component->assertActionVisible(TestAction::make('revokeAccess')->table($grant)));
-        $this->attempt(fn () => $component->callAction(TestAction::make('revokeAccess')->table($grant)));
-
-        return $this->outcome($visible, ! app(CompartmentAccessService::class)->hasActiveDirectAccess($target, $this->revokeCompartment));
-    }
-
-    private function groupPanelResult(User $target, bool $add): string
-    {
-        $group = $add ? $this->addGroup : $this->removeGroup;
-
-        if ($this->get(GroupResource::getUrl('edit', ['record' => $group], tenant: $this->organizationB))->status() !== 200) {
-            return 'refused';
-        }
-
-        Filament::setTenant($this->organizationB);
-        $component = Livewire::test(MembersRelationManager::class, ['ownerRecord' => $group, 'pageClass' => EditGroup::class]);
-        $isMember = fn (): bool => $group->activeMembers()->whereKey($target->id)->exists();
-
-        if ($add) {
-            $visible = $this->attempt(fn () => $component->assertActionVisible(TestAction::make('addMember')->table()));
-            $offered = array_key_exists((string) $target->id, (new ReflectionMethod(MembersRelationManager::class, 'addableUserOptions'))->invoke($component->instance()));
-            $this->attempt(fn () => $component->callAction(TestAction::make('addMember')->table(), data: ['user_ids' => [(string) $target->id]]));
-
-            return $this->outcome($visible && $offered, $isMember());
-        }
-
-        $visible = $this->attempt(fn () => $component->assertActionVisible(TestAction::make('removeMember')->table($target)));
-        $this->attempt(fn () => $component->callAction(TestAction::make('removeMember')->table($target)));
-
-        return $this->outcome($visible, ! $isMember());
+        return (string) DB::scalar('select concat_ws(\' \', '.implode(', ', $tables).')');
     }
 
     /**
-     * @param  class-string  $notification
+     * @return list<string>
      */
-    private function wasNotified(User $target, string $notification): bool
+    private function codes(string $line, int $count): array
     {
-        return Notification::sent($target, $notification)->isNotEmpty();
+        $codes = preg_split('/\s+/', trim($line)) ?: [];
+        $this->assertCount($count, $codes, "Wrong number of cells: $line");
+
+        return $codes;
     }
 
-    private function attempt(Closure $call): bool
+    private function allowedOrRefused(?string $code): string
     {
-        try {
-            $call();
-
-            return true;
-        } catch (Throwable) {
-            return false;
-        }
+        return match ($code) {
+            'Y' => 'allowed',
+            'N' => 'refused',
+        };
     }
 
-    private function succeeds(Closure $call): bool
+    private function roleIn(Organization $organization, User $user): ?string
     {
-        $call();
-
-        return true;
+        return DB::table('organization_user')
+            ->where('organization_id', $organization->id)
+            ->where('user_id', $user->id)
+            ->value('role');
     }
 
-    private function fresh(int $id): User
+    private function fresh(User $user): User
     {
-        return User::query()->findOrFail($id);
+        return User::query()->findOrFail($user->id);
     }
 
     /**
@@ -628,10 +641,10 @@ class OrganizationAuthorizationMatrixTest extends TestCase
         return $user;
     }
 
-    private function compartmentInB(): Compartment
+    private function compartmentIn(Organization $organization): Compartment
     {
         return Compartment::factory()
-            ->for(LockerBank::factory()->create(['organization_id' => $this->organizationB->id]))
+            ->for(LockerBank::factory()->create(['organization_id' => $organization->id]))
             ->create();
     }
 }
