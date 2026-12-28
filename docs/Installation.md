@@ -325,7 +325,18 @@ docker compose exec app php artisan first-admin:create admin@example.com
 ```
 
 Mail delivery must work so the administrator can set a password. The Filament 5
-admin panel is available under `/admin` on the configured backend URL.
+admin panel is available under `/admin` on the configured backend URL. It opens
+`/admin/default/...`: each panel URL contains the slug of an organization.
+
+### 7. Optional: several organizations
+
+Leave `MULTI_ORGANIZATION=false` for one operator. To let independent
+organizations share the installation, set it to `true` and create each one with
+`php artisan organizations:create`. You cannot turn the mode off again after you
+create a second organization. Follow
+[Multiple organizations](https://open-locker.org/dokumentation/operations/#multiple-organizations)
+in the operations guide: it has the backup, the steps, the roles and the checks
+after an update.
 
 ## Locker client setup (Raspberry Pi)
 
