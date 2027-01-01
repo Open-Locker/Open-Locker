@@ -11,8 +11,8 @@
   },
   "dependencies": {
     "@astrojs/starlight": "^0.43.4",
-    "@lucide/astro": "^1.94.0",
-    "astro": "^7.5.3",
+    "@lucide/astro": "^1.96.0",
+    "astro": "^7.5.4",
     "astro-mermaid": "^2.2.2",
     "mermaid": "^12.4.1"
   },
